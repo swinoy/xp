@@ -2,7 +2,9 @@
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. This
 file is the contract for changing it. The spec is `docs/` (D17): what the docs say is what xp does, and a
-change that makes them false fixes them in the same pull request.
+change that makes them false fixes them in the same pull request. Read
+[docs/principles.md](docs/principles.md) before changing behaviour, and
+[docs/decisions.md](docs/decisions.md) before reopening a settled question.
 
 **The repo is private until Level 2, then public with its whole history, issues and pull requests**
 (D14). Everything below is written so that day costs nothing.

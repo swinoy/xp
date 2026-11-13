@@ -1,0 +1,223 @@
+# Architecture
+
+How xp is put together: the layers a run reads, the skills and how they call each other, the scripts,
+the repo, and the checks that guard it. [product.md](product.md) says what xp does; this file says how.
+Each part is marked with the level that builds it. At Level 0 only the manifests and the checks exist.
+
+## At a glance
+
+- **A Claude Code plugin,** `xp`, in a marketplace named `swinoy` (D30), so people will install
+  `xp@swinoy` from Level 2. Until then it is never installed: Claude Code loads it from the working tree
+  with `--plugin-dir`.
+- **Eighteen skills** at launch, one for every stage of the quest map plus the disciplines, the game and
+  setup (D16). `quest` picks the issue and walks the stage skills in order; each stage also runs alone.
+- **Four small Node scripts** with no dependencies (D11): facts, proof, save and the status line.
+- **Four layers** of knowledge about a repo, read through one validating script, so nothing in them can
+  turn into an instruction.
+- **XP is computed after turn-in** from receipts the scripts recorded. No skill mentions XP, so the agent
+  plays blind.
+
+## The layers: how xp fits any GitHub repo (Level 1)
+
+Any language, any stack, any team size, as long as the work lives in GitHub issues. Four layers, each
+owned by someone different. Facts and preferences are read only through the facts script, which
+validates them, so nothing in either can turn into an instruction.
+
+| Layer | Where it lives | Owned by | Rule |
+|---|---|---|---|
+| **Detected** | read fresh every run | the repo | Only ever proposes. Nothing detected is stored as a fact until you confirm it. |
+| **Facts** | `.claude/xp.md`, committed | the repo | Six keys. An unknown key is refused by name. A missing fact the run needs stops the run; it is never guessed. |
+| **House rules** | `CLAUDE.md`, `.claude/rules/` | the repo | Whatever the project already wrote down about itself. Claude Code loads it; skills obey it and never repeat it. This is where people add their own rules, so there is nothing new to learn. |
+| **Preferences** | `~/.claude/xp/preferences.md` | you | Follows you between repos. From Level 3 a repo can require review settings, and there the facts win. |
+
+What gets detected: the GitHub remote, the base branch, the package manager, test command candidates,
+CI, how many people merge, and what queue the repo already uses.
+
+### The six facts
+
+| Key | Values | Proposed from |
+|---|---|---|
+| `gate` | one command, or none | the test commands the probe finds |
+| `base_branch` | a branch name | `origin/HEAD` |
+| `queue` | `open`, `label:<name>`, `milestone`, or `board:<n>/<column>` | a Ready column, a dated milestone or a ready label the repo already has |
+| `review` | `none` or `human` | asked; from Level 3, the party size |
+| `protected_paths` | globs | `.env*`, `.github/workflows/**` |
+| `backlog` | a file, a folder, or none | a backlog file or folder in the repo |
+
+Facts start at six keys and grow only when a real user needs one more. The repo itself is read from the
+GitHub remote, never stored.
+
+### Your preferences
+
+| Key | Values | Default |
+|---|---|---|
+| `class` | `knight`, `ranger`, `scout`, `custom` | `ranger` |
+| `flavour` | `on` or `off` | `on` |
+| `worktrees` | `on` or `off` | `on` |
+| `background` | free text, such as "Rails developer" | asked by `learn` |
+| `quiz` | `on` or `off`, from Level 3 | `off` |
+
+A preference you never set is its default. That is the whole rule. There is no language setting:
+everything ships in English, and Claude's own replies follow the language you write in (D10).
+
+### The zero-config promise (Level 2)
+
+`/xp:quest 12` works in a GitHub repo that never ran setup. It checks what xp needs, detects what it can,
+asks at most three questions, and offers to save the answers. `setup` is that same step, run on its own.
+Until Level 2, the facts file is filled in by hand from the template.
+
+## The skills
+
+| Skill | What it does | Who starts it | Level |
+|---|---|---|---|
+| **The run** | | | |
+| `/xp:quest` | Picks an issue from your queue, or takes the one you name, and runs it through the whole map to a draft pull request | you | 1 |
+| `/xp:challenge` | Should this issue be worked at all? Too big becomes a questline of thin slices | you or Claude | 1 |
+| `/xp:plan` | Writes the contract for one issue (the ask, its acceptance criteria, what is out of scope) and the approach, then reaches save point 1 | you or Claude | 1 |
+| `/xp:build` | Branches off a fresh base and builds one behaviour at a time through `test-first` or `diagnose`, recording every red and green run | you or Claude | 1 |
+| `/xp:gate` | Runs the project's gate and reports pass or fail. Changes nothing | you or Claude | 1 |
+| `/xp:docs` | Fixes the prose the change made false, in separate commits on the same branch | you or Claude | 1 |
+| `/xp:sync` | Merges the remote base into the branch, resolves conflicts by intent, and gates the merged tree again | you or Claude | 1 |
+| `/xp:review` | The capped review-and-fix loop on a built branch, running the built-in `/code-review` each round | you or Claude | 1 |
+| `/xp:turn-in` | Proves a branch complete, then pushes once on your typed OK and opens the draft pull request | you or Claude | 1 |
+| **Disciplines** | | | |
+| `/xp:test-first` | Every test seen failing before the code that makes it pass, one behaviour at a time, through public interfaces | you or Claude | 1 |
+| `/xp:diagnose` | A feedback loop first, then ranked hypotheses, then a fix with a regression test | you or Claude | 1 |
+| `/xp:scribe` | Issue and pull request bodies that open in plain language and get technical later. Waits before touching GitHub | you or Claude | 1 |
+| `/xp:learn` | Learn a concept from your own code, ending with a short quiz; from Level 3, one question after each quest if you switch it on | you or Claude | 1 |
+| **Setup and game** | | | |
+| `/xp:menu` | Every skill and what it does, read from the plugin's own manifest | you or Claude | 1 |
+| `/xp:setup` | Checks what xp needs, asks at most three questions, saves the facts; offers the status line, the built-in `/init` where the repo has no `CLAUDE.md`, and `/run-skill-generator` where it has an app | you | 2 |
+| `/xp:stats` | Your save file: level, XP, achievements, recent quests | you or Claude | 2 |
+| `/xp:side-quest` | One small thing: a finding the review wrote down, or a good first issue | you or Claude | 2 |
+| `/xp:tutorial` | A guided first quest on a small public demo repo | you | 2 |
+| **Later** | | | |
+| `/xp:quests` | Several issues at once: plans the batch, waits for one typed go, then runs them unattended to draft pull requests | you | 4 |
+
+**Who starts it.** Claude may start a skill only when starting it spends nothing you didn't ask for, and
+every remote write inside it waits for your typed OK. Skills only you start carry
+`disable-model-invocation: true`, which keeps them out of the model's context entirely
+([field-notes.md](field-notes.md)); that is never set on a skill another skill calls.
+
+**Names** follow the naming rule (D21): a name must work with flavour off, so game words appear only
+where they are also plain English, and the rest are plain engineering words like Claude Code's own
+built-ins.
+
+### How they call each other
+
+```text
+/xp:quest  picks the issue (the facts script reads the queue)
+ ├─ challenge    too big? scribe files the questline, on your OK
+ ├─ plan         save point 1
+ ├─ build        test-first or diagnose; every test run goes through the proof script
+ ├─ gate         the project's gate, then /verify where there's an app; commits; save point 2
+ ├─ docs
+ ├─ sync         the gate again on the merged tree
+ ├─ review       /code-review every round, /simplify for cleanups
+ └─ turn-in      /security-review when the diff needs it; scribe writes the body; one push on your OK
+then the save script scores the run, once the draft pull request exists
+```
+
+- **Skills call each other by full name** (`xp:gate`), so they never reach a skill of the same name from
+  another plugin.
+- **Every stage is a skill** (D16): it has its own eval, runs alone, and lets a stopped quest pick up at
+  its stage. `quest` works out which stage comes next from the branch and the proof records, never from
+  the save file's score, so the agent still plays blind.
+- **Built-ins, not third-party skills** (D6): `/code-review`, `/simplify`, `/verify`,
+  `/security-review`, `/init` and `/run-skill-generator` ship with Claude Code, so there is nothing else
+  to install.
+- **Two derived skills** (D24): `test-first` and `diagnose` are xp's own copies of `tdd` and
+  `diagnosing-bugs` from [mattpocock/skills](https://github.com/mattpocock/skills). Each footer names the
+  original skill, the commit it was copied from (`5beb35b`) and the MIT credit; the licence text goes in
+  `LICENSES/`. A weekly drift check goes red when those skills move past that commit, and anything worth
+  having is ported by hand, never synced. xp owns these two because they have to produce the evidence XP
+  counts: every test runs through the proof script. The rule: call what xp only reads the output of; own
+  what has to produce its evidence.
+
+## The scripts
+
+All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`.
+
+| Script | What it does | Level |
+|---|---|---|
+| `facts.mjs` | Reads and validates the facts and the preferences, refuses an unknown key by name, and is the only way a skill reads either | 1 |
+| `proof.mjs` | Wraps each test run during build and records the red runs and the green ones: the receipts XP is counted from | 1 |
+| `save.mjs` | After turn-in, reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file | 2 |
+| `statusline.mjs` | Prints the status line: class, level, quest, stage, XP | 2 |
+
+### Scoring: receipts in, XP out (Level 2)
+
+1. **Receipts while the quest runs.** The proof script's red and green runs, the gate's exit codes, the
+   stop the review wrote in its ledger, and the commits the docs stage made.
+2. **Scored after turn-in.** Once the draft pull request exists, `save.mjs` reads the receipts, the git
+   diff and the pull request, prices each against `game/xp.json`, and adds the total to
+   `~/.claude/xp/save.json`.
+3. **Derived, never stored.** Level and title are computed from XP each time, so the save file can't
+   disagree with itself.
+4. **The agent plays blind.** No skill text mentions XP or achievements, and the game files are read only
+   by scripts, so the model can't chase points, for example by refusing work to earn a Wise Refusal.
+
+## The repo
+
+A fresh repo with no imported history, private until Level 2 (D14), and its own marketplace. Parts that
+exist at Level 0 are marked ✓.
+
+```text
+xp/
+├── .claude-plugin/marketplace.json  ✓ the marketplace: swinoy, with one plugin
+├── plugins/xp/
+│   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
+│   ├── skills/                        quest/, the stages, the disciplines, setup and the game (Level 1 on)
+│   ├── classes/                       knight.md ranger.md scout.md (Level 2)
+│   ├── game/                          xp.json achievements.json titles.json (Level 2)
+│   ├── scripts/                       facts.mjs proof.mjs save.mjs statusline.mjs (Level 1 on)
+│   └── templates/                     facts and preferences examples (Level 1)
+├── evals/                             one suite per skill: the spec that runs (Level 1)
+├── tests/                           ✓ manifests, validation, version bump, scrub; detectors in tests/lib/
+├── docs/                            ✓ product, architecture, principles, decisions, field notes
+├── LICENSES/                          mattpocock's MIT text, for the two derived skills (Level 1)
+├── .github/workflows/               ✓ ci.yml; drift.yml at Level 1
+└── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md  CONTRIBUTING.md
+```
+
+### The manifests and the ship list
+
+- **`.claude-plugin/marketplace.json`** names the marketplace `swinoy`, its owner, and its one plugin,
+  `xp`, at `./plugins/xp`.
+- **`plugins/xp/.claude-plugin/plugin.json`** carries the name, the version, the author, the repository,
+  the MIT licence and the `skills` array.
+- **The promotion invariant.** A shipped skill is in the `skills` array (as `./skills/<name>`), has its
+  folder with a `SKILL.md` whose `name:` matches, and has a row in the README's `## Skills` section; a
+  skill that doesn't ship is in none of the three. The array is written out, never a directory scan.
+- **Every change under `plugins/xp/` bumps `version`,** because an installed plugin is a cache copy that
+  Claude Code copies again only when the version changes ([field-notes.md](field-notes.md)).
+
+## The checks, and where they run (D29)
+
+| Check | What it proves | Where | Costs |
+|---|---|---|---|
+| `node --test` | The scripts work, and runs every check below that has a test file | laptop, then each pull request | seconds |
+| Both manifest validations | The plugin loads, and every shipped skill is listed | laptop, then each pull request | seconds |
+| The version-bump check | Every change under `plugins/xp/` bumps the version, so an installed copy updates | laptop, then each pull request | seconds |
+| The scrub | No machine path or private name in any file, commit or pull request, and no commit email that isn't a GitHub noreply address | laptop, then each pull request | seconds |
+| Evals, with pressure prompts | Each skill does its job and holds its rule when pushed (Level 1) | laptop only, when a skill changes | model tokens, no minutes |
+| Sandbox runs | The skill works on a real repo with real issues (Level 1) | laptop only | model tokens |
+| The drift check | mattpocock's two skills haven't moved past the pinned commit (Level 1) | Actions, weekly | about a minute a week |
+
+**CI** is `.github/workflows/ci.yml`: one Ubuntu job on every pull request and every push to `main`,
+cancelled when a newer push replaces it. It checks out the whole history, sets up Node 22, installs
+Claude Code from npm for the two validations, and runs `node --test`. It never calls a model, so a run
+takes a minute or two.
+
+**The scrub** has three detectors, each proven by a planted control before its clean run counts:
+
+1. **Machine paths, by allow-list.** Every rooted path with a segment after the root fires, except the
+   roots that are the same on every machine and Claude Code's own `~/.claude` folders. A new kind of
+   machine root is caught by default.
+2. **Private names.** The names the repo must never contain live in a list outside the repo, because a
+   list in the repo would publish what it hunts: on the author's machine in
+   `~/.claude/xp/scrub-names.txt`, in CI in the `XP_SCRUB_NAMES` secret. It checks every file and file
+   path, every commit message and commit name, the branch, and on a pull request its title and body.
+   CI fails without the list; elsewhere, with no list, the scan is skipped and says so.
+3. **Commit emails.** Every commit's author and committer email is a GitHub noreply address, and so is
+   the email the next local commit will use.

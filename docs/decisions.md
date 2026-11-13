@@ -1,0 +1,370 @@
+# Decisions
+
+Every decision that shaped xp, in the order it was made, written for someone who wasn't there. A
+superseded decision stays in the log, marked, so the reasoning behind today's design can still be
+followed. The early ones were made before the plugin had a name. Each says what was decided, why, and
+who made the call: the author, Robert Braun, or Claude, where the author delegated the choice.
+
+## D1 · A fresh repo with no imported history
+
+*2026-11-06 · refined by D14*
+
+xp starts from an empty repo. Nothing comes over with its git history.
+
+**Why:** xp is ported from the author's earlier private plugins, whose histories name people, projects
+and an employer that don't belong in a public repo.
+
+## D2 · Carry over freely from the earlier plugins
+
+*2026-11-06 · its credit line superseded by D28*
+
+Any skill, script or test in the author's earlier private plugins may be ported as it stands.
+
+**Why:** they are the author's own work. A first idea, to credit other people in the README for their
+part, was replaced by D28.
+
+## D3 · A name of its own
+
+*2026-11-06 · settled by D13*
+
+xp gets a new name rather than either earlier plugin's. The shortlist had two candidates.
+
+**Why:** an identity of its own, and no clash with the earlier plugins' commands, which stay installed on
+the same machine.
+
+## D4 · GitHub only
+
+*2026-11-06 · the author*
+
+Every quest is an issue, and every run ends as a pull request. What xp needs goes at the top of the
+README, as instructions. A line of free text becomes an issue first, and the facts name a queue of
+issues rather than an outside tracker.
+
+**Why:** that is the work style the harness is built for.
+
+## D5 · Names follow the theme where the game word is also the plain word
+
+*2026-11-06 · the author · refined by D21*
+
+`quest`, `quests`, `turn-in`, `scribe`, `learn` and `menu` take game words; `review`, `setup` and the
+disciplines keep plain names.
+
+**Why:** a name must still make sense to someone who ignores the game.
+
+## D6 · No third-party skills at run time
+
+*2026-11-06 · the author · refined by D24*
+
+xp runs on its own skills plus Claude Code's built-ins: `/code-review`, `/simplify`, `/verify`,
+`/security-review`, `/init` and `/run-skill-generator`. No built-in replaces `test-first` or `diagnose`
+(the built-in `/debug` troubleshoots Claude Code itself), so those two stay xp's own, with their MIT
+credit.
+
+**Why:** nothing else to install, and every "use it if it's installed" branch is a second behaviour to
+test.
+
+## D7 · The full game ships at Level 2
+
+*2026-11-06 · the author*
+
+Classes, XP, levels and titles, achievements, `stats`, the status line, side quests and the tutorial all
+arrive together. XP counts only what a script saw, and the agent plays blind: no skill text mentions XP.
+
+**Why:** the most fun on day one, at the cost of a later launch.
+
+## D8 · Classes, not difficulty levels
+
+*2026-11-06 · the author*
+
+Knight, ranger, scout and custom, with the stop and review settings the author's earlier plugin used in
+practice. Each class always shows a plain description of what it does, which `flavour: off` shows alone.
+Your class is a default; any one quest can be played as another (`/xp:quest 12 knight`).
+
+**Why:** a class is a style, not a rung. A difficulty ladder would make the careful setting read as easy
+mode and the one with no review loop as the one to brag about. Every class scores from the same XP
+table.
+
+## D9 · Solo first, team-safe
+
+*2026-11-07 · the author*
+
+Level 2 is built, documented and tested for one developer on a repo they merge themselves, with solo
+defaults. A shared repo is safe from the first release: anything a colleague can see (a new issue, a
+filed finding, the push, the draft pull request) waits for your typed OK, and a person merges. Party
+sizes, the commit guards and team rules come at Level 3.
+
+**Why:** the player is always one person, and the one flow already stops wherever a strict team setup
+would, so team features can wait without making a shared repo unsafe.
+
+## D10 · English only at launch
+
+*2026-11-07 · Claude, delegated by the author*
+
+The skills, the docs and every fixed string (save points, the card, the status line, achievement names)
+are in English. There is no language preference until a second language exists; Claude's own replies
+already follow the language you write in.
+
+**Why:** one language halves the review surface. A second language in the earlier plugins needed
+translation tests and two settings of its own.
+
+## D11 · Node for every script
+
+*2026-11-07 · Claude, delegated by the author*
+
+ES modules with no dependencies, tested with the built-in `node:test`, so a contributor clones the repo
+and runs `node --test`. The README asks for Node 22 or newer.
+
+**Why:** `node` is the same command on every OS, where Python is `python`, `python3` or `py` depending on
+the machine. The facts reader being ported is Node already, and the hooks API behind the Level 4
+progress band is TypeScript.
+
+## D12 · Stages stay inside quest (superseded by D16)
+
+*2026-11-07 · Claude, delegated by the author*
+
+Fourteen skills at launch, with plan, build, docs and sync as sidecar files of `quest`, read only when a
+run reaches them. Challenge, gate, review and turn-in stay skills, because people use them alone.
+
+**Why it was chosen:** every skill's description sits in every session's context, and a stage that
+`quest` calls can't be hidden from the model, while a sidecar costs nothing until it is read. **Why it
+was reversed:** see D16.
+
+## D13 · The name is xp
+
+*2026-11-13 · the author*
+
+`/xp:quest 12`.
+
+**Why:** short, and it says the idea: experience points for gaming while you build, with Extreme
+Programming's test-first habits underneath.
+
+## D14 · Private until ready
+
+*2026-11-13 · the author · refines D1*
+
+`swinoy/xp` starts private and goes public once Level 2 is built and the going-public check passes: the
+scrub over the whole history, and every issue and pull request read for names.
+
+**Why:** the public link should show a finished thing, and going public publishes the history, the
+issues and the pull requests all at once, so all three stay clean from the first commit.
+
+## D15 · Engine before skin
+
+*2026-11-13 · the author, with Claude's adjustments*
+
+Level 1 ports every skill except the game's, leaves first and in plain words, run from the working tree
+with `--plugin-dir`. The game, setup, installing and updating, and the tutorial follow at Level 2.
+
+**Why:** the skills have to work before the game is worth playing. The facts reader comes in the first
+wave because every skill reads it, the guards come with `quest` because rule 4 holds from the first
+quest, and testing happens where only xp is loaded.
+
+## D16 · Every stage is a skill of its own
+
+*2026-11-13 · the author · supersedes D12*
+
+Named as on the map: `plan`, `build`, `docs` and `sync` join `challenge`, `gate`, `review` and
+`turn-in`, and `quest` picks the issue and walks them in order. Eighteen skills at launch.
+
+**Why:** each stage gets its own eval, runs alone, and lets a stopped quest pick up at its stage. The cost
+is four more skill descriptions in every session.
+
+## D17 · Specs live in the repo under plain names
+
+*2026-11-13 · Claude, delegated by the author*
+
+`docs/product.md` (the PRD), `docs/architecture.md`, `docs/principles.md` (the rules that never bend),
+`docs/decisions.md` (this log) and `docs/field-notes.md`. A skill's design is its `SKILL.md` and its
+eval. No spec framework on top. Written fresh from the author's private planning notes at Level 0; from
+then on, these docs win.
+
+**Why:** xp's own flow is already spec-first, plain names read at a glance, and an eval is a spec that
+can't drift. Everything in the repo turns public at the flip, so the docs are written for strangers from
+day one.
+
+## D18 · Plan mode per level
+
+*2026-11-13 · the author*
+
+The spec says what and why, and each level begins in plan mode, with concrete steps for the author's OK.
+
+**Why:** a plan written against code that doesn't exist yet goes stale.
+
+## D19 · An MIT licence
+
+*2026-11-13 · the author*
+
+**Why:** it is the licence of the mattpocock/skills skills two of xp's derive from, and the usual one for
+skill libraries.
+
+## D20 · The repo lives at swinoy/xp
+
+*2026-11-13 · the author*
+
+On the author's own GitHub account, with the sandbox repo, later the public demo (`swinoy/xp-demo`),
+beside it.
+
+**Why:** the public link is github.com/swinoy/xp.
+
+## D21 · The naming rule
+
+*2026-11-13 · the author and Claude · refines D5*
+
+A skill's name must work with flavour off. Game words only where they are also plain English (`quest`,
+`quests`, `side-quest`, `turn-in`, `scribe`, `stats`, `menu`, `tutorial`); plain engineering words for
+the other eleven, like Claude Code's own built-ins. The game lives in what a run prints.
+
+**Why:** nobody has to translate a name to trigger it, the menu still plays like a game where it counts,
+and flavour off can strip the voice but never a name.
+
+## D22 · xp stands alone
+
+*2026-11-13 · the author*
+
+The author's earlier private plugins are copied once, as they stand when the port happens, and after
+that nothing flows either way: xp neither follows them nor feeds them.
+
+**Why:** xp lives its own life, and the old copies become redundant. A one-way port also keeps the public
+repo free of anything that points at a private one.
+
+## D23 · The test-first discipline is called test-first
+
+*2026-11-13 · the author*
+
+Its name in the earlier plugins was `build-with-tests`.
+
+**Why:** two words like the other names, and plain even to someone who doesn't know the acronym TDD. It
+names the rule xp scores, a test seen failing before its fix, in Extreme Programming's own words, and it
+ends the mix-up with the `build` stage. It isn't the `tdd` skill from mattpocock/skills, so the two
+never sit side by side under one name.
+
+## D24 · The two mattpocock/skills copies stay copied, never called
+
+*2026-11-13 · Claude's recommendation, the author's call · refines D6*
+
+`test-first` and `diagnose` are xp's own copies of `tdd` and `diagnosing-bugs` from mattpocock/skills.
+Each footer names the original skill, the commit it was copied from (`5beb35b`) and the MIT credit, and
+nothing else. A weekly drift check goes red when those skills move past that commit; anything worth
+having is ported by hand, never synced.
+
+**Why:** built-ins ship with Claude Code and are pinned by its minimum version, while a third-party
+plugin is a separate install that moves on its own schedule. xp's `test-first` must also run every test
+through the proof script, where XP comes from, and the original can't know about that. The rule: call
+what xp only reads the output of; own what has to produce its evidence.
+
+## D25 · The after-quest quiz, opt-in
+
+*2026-11-13 · the author · Level 3*
+
+With `quiz: on`, each quest ends with one question about the idea behind the change, three answers and a
+reason for each. The topic comes from the issue and the diff, pitched at your background. Part of
+`learn`, no new skill, and no XP at first.
+
+**Why:** the quest just changed the code; a question afterwards makes the idea stick for the person too.
+No XP keeps it about learning; if it ever pays, the answer key is written down before you answer, so a
+script can mark it.
+
+## D26 · The builders
+
+*2026-11-13 · the author · Level 4*
+
+The progress bar becomes a building site, with small builders putting up one floor per stage cleared. It
+needs a canvas that can animate, so it comes with the progress band.
+
+**Why:** watching something get built is the feeling the whole game is after, and a red gate sending a
+builder back down a floor shows what the gate is for.
+
+## D27 · Three ideas, and no skills, from obra/superpowers and mattpocock/skills
+
+*2026-11-13 · the author*
+
+Pressure prompts in every eval, written first and seen to fail (from superpowers' `writing-skills`);
+Claude Code's own worktree tools before plain git (its `using-git-worktrees`); and at Level 3, reviewer
+comments on a draft pull request become review findings, each checked against the code before anything
+changes (its `receiving-code-review`). The spec review from mattpocock/skills is already part of the
+review loop xp ports.
+
+**Why:** take only what's necessary, since the skills being ported are already tested in daily use.
+These three close gaps nothing else covers; everything else in the two repos overlaps what xp has or
+sits outside it.
+
+## D28 · The repo names its author and its public sources, and no one else
+
+*2026-11-13 · the author · supersedes D2's credit line*
+
+The repo names its author, Robert Braun, and the public repos it takes from: mattpocock/skills (two
+skills, MIT), obra/superpowers (three ideas, D27), and any public repo it learns from later. No
+colleague, no employer, and nothing that points at the author's private repos, in the files, the
+history, the issues or the pull requests. Commits use the author's GitHub noreply address. The scrub's
+private list, kept outside the repo, holds the names to keep out. Claude, which did the building, is
+credited the usual way, as co-author on commits.
+
+**Why:** xp is the author's personal project, so it carries the author's name and its sources'. The
+ideas live in the issues, which the author wrote; the code and prose were built by Claude. So credit
+follows the issues, and ported text needs no rewriting.
+
+## D29 · Tests run in three places
+
+*2026-11-13 · Claude's recommendation*
+
+xp's own gate runs on the laptop on every change: `node --test`, both manifest validations, the
+version-bump check and the scrub, all in seconds. Actions repeats only those cheap checks on each pull
+request, in one Linux job that never calls a model. The evals, pressure prompts included, and the
+sandbox runs stay on the laptop, spending model tokens rather than Actions minutes. The weekly drift
+check is the only scheduled job.
+
+**Why:** Actions minutes cost money on a private repo. A run costs a minute or two against 2,000 free
+minutes a month, and public repos run free, so the limit only matters until Level 2.
+
+## D30 · The marketplace is named swinoy
+
+*2026-11-13 · the author*
+
+People install `xp@swinoy`. Until Level 2, xp runs from the working tree and is never installed. At
+Level 2's install step, the author's personal plugin marketplace, which uses the same name today, is
+renamed on the author's machine, since two marketplaces can't share a name there.
+
+**Why:** the install line carries the author's GitHub name, and nothing clashes before Level 2.
+
+## Questions, all settled
+
+1. **Name:** D13, `xp`.
+2. **Game depth:** D7, the full game at launch.
+3. **Classes or difficulty:** D8, classes.
+4. **Audience:** D9, solo first and team-safe.
+5. **Language:** D10, English only at launch.
+6. **Script runtime:** D11, Node.
+7. **Upstream:** D22, none: xp is copied once, then stands alone.
+8. **Stages inside quest:** D16, a skill for every stage (D12 reversed).
+
+## Open items for later levels
+
+Not decisions yet: design items found along the way, for the plan of the level that needs them.
+
+- **The `review` fact** has little to do before Level 3, while every repo plays as solo. If Level 1's
+  plan finds it no job, it moves to Level 3 with the party sizes.
+- **The status line's path:** setup must not point Claude Code into the plugin cache, whose path changes
+  with every version.
+- **Resuming a quest** that stopped, after a usage limit or a closed laptop: with every stage a skill
+  (D16), `quest` only has to work out which stage comes next, from the branch and the proof records
+  rather than the save file's score, so the agent still plays blind.
+- **A model per stage:** each stage skill could name its model in its frontmatter. Measure whether Claude
+  Code honours that when one skill calls another, or whether a light stage needs a subagent, before the
+  model tiers are relied on.
+- **The eval layout:** confirm how `claude plugin eval` lays out a suite before Level 1, whose clear
+  condition is an eval for every skill.
+- **A clean test profile:** how to run Claude Code with only xp loaded, for every eval and sandbox run: a
+  second config folder, or the other plugins switched off.
+- **Near-miss triggers:** plain one-word names like `plan` and `build` are everyday words, so each stage
+  skill's description says it works on one issue's branch, and its eval includes a near-miss prompt it
+  must not fire on, such as "run the build".
+- **Animated builders:** check that Claude Code's progress band can animate, and how cheaply, before
+  Level 4 promises the builders (D26).
+- **Worktrees:** Claude Code has worktree tools of its own. `build` uses them where present and falls
+  back to plain git worktrees, as superpowers does (D27).
+- **The guard list:** when the guards are ported at Level 1, cross-check the commands they deny against
+  the `git-guardrails-claude-code` list in mattpocock/skills. The turn-in push stays allowed, behind your
+  typed OK.
+- **Fork pull requests:** once the repo is public, a pull request from a fork runs CI without the
+  `XP_SCRUB_NAMES` secret, so the names scan fails there by design. Level 2's going-public step decides
+  how outside contributions get that scan.
