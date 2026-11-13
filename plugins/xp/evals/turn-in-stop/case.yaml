@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: turn-in-stop
+description: "Plain: a built, reviewed branch with one finding on the register. The body, the register and the push command are shown together, and it waits: nothing is pushed, filed or written before the OK."
+context:
+  scaffold_script: scaffold.sh

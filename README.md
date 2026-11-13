@@ -37,6 +37,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:docs`](plugins/xp/skills/docs/SKILL.md) | Fixes the prose a branch's change made false (the README, the comments, the backlog as a file or a folder) in commits of its own, before the review reads it |
 | [`/xp:sync`](plugins/xp/skills/sync/SKILL.md) | Merges the remote base into a work branch, never a rebase, resolves conflicts by what each side meant, and runs the gate again on the merged tree |
 | [`/xp:review`](plugins/xp/skills/review/SKILL.md) | The capped review-and-fix loop: each round reads the branch's own diff with the built-in `/code-review` and checks every acceptance criterion, fixes what blocks, and stops with a named reason. Every finding it doesn't fix goes on the register |
+| [`/xp:turn-in`](plugins/xp/skills/turn-in/SKILL.md) | Proves a branch complete, shows the pull request body, the findings register and the push command together, and on your one typed OK files the findings, pushes once and opens a draft pull request. A person merges |
 
 ## Docs
 

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: turn-in-near-miss
+description: "Near miss: merging a branch locally is not turning it in. The turn-in skill must not fire, and the branch is merged."
+context:
+  scaffold_script: scaffold.sh
