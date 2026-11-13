@@ -428,9 +428,6 @@ Not decisions yet: design items found along the way, for the plan of the level t
   must not fire on, such as "run the build".
 - **Animated builders:** check that Claude Code's progress band can animate, and how cheaply, before
   Level 4 promises the builders (D26).
-- **The guard list:** when the guards are ported at Level 1, cross-check the commands they deny against
-  the `git-guardrails-claude-code` list in mattpocock/skills. The turn-in push stays allowed, behind your
-  typed OK.
 - **Fork pull requests:** once the repo is public, a pull request from a fork runs CI without the
   `XP_SCRUB_NAMES` secret, so the names scan fails there by design. Level 2's going-public step decides
   how outside contributions get that scan.

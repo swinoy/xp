@@ -199,15 +199,26 @@ Hooks inside the plugin (D35): `plugins/xp/hooks/hooks.json` registers one Node 
 before every shell command (the `Bash` and `PowerShell` tools) and every file edit. It loads in every
 session where xp is loaded, which at Level 1 means only the clean test profile.
 
-- **Deny, in every class** (rule 4): force pushes in every flag position, skipping git's hooks with
-  `--no-verify` or `commit -n`, `git reset --hard`, `git clean -f`, and `rm -rf`. The list starts from the
-  author's earlier plugin's, and is cross-checked against `git-guardrails-claude-code` in mattpocock/skills
-  when the guard is built.
-- **Ask:** every `git push` and every `gh pr merge`, so the turn-in push still happens, behind your typed
-  OK. And every edit inside one of the `protected_paths` globs, which the guard reads through the facts
-  reader.
+- **Deny, in every class** (rule 4): a force push in any spelling (`--force`, `-f` in a cluster such as
+  `-fu`, `--force-with-lease`, a `+` refspec, `--mirror`); skipping git's hooks with `--no-verify` or
+  `commit -n`; `git reset --hard`; `git clean -f`; `git branch -D`; `git checkout .` and `git restore .`;
+  `rm -rf`, and PowerShell's `Remove-Item -Recurse -Force`. The list is the author's earlier plugin's,
+  cross-checked against `git-guardrails-claude-code` in mattpocock/skills, which added `git branch -D`,
+  `git checkout .` and `git restore .`. That list blocks every push; xp asks instead.
+- **Ask:** every `git push` and every pull request merge (`gh pr merge`, or the merge endpoint through
+  `gh api`), so the turn-in push still happens, behind your typed OK. And every edit inside one of the
+  `protected_paths` globs of the repo that holds the file, read through the facts reader, so a worktree is
+  guarded by its own copy. A repo without facts protects nothing; facts the reader refuses make every edit
+  there ask.
+- **Commands are read as words,** the way a shell splits them, not matched as text: `git -C . push -f`
+  is a force push, and `git commit -m "explain rm -rf"` deletes nothing. The guard reads each command in
+  a chain, inside `$(...)` and backticks, and the script handed to `bash -c`, `pwsh -Command` or `cmd /c`.
+  An alias, a script file or a variable is beyond what a hook can see, which is why a rule on GitHub that
+  requires a pull request is still recommended.
 - **Fail closed:** a crash, a timeout or an input the guard can't read blocks the tool call rather than
   letting it through. The hook runs in exec form, with no shell between Claude Code and Node.
+- **Tested both ways:** `tests/guard.test.mjs` plants every denied command in each spelling, every push
+  and merge, and the near misses that must stay silent, then runs the hook as Claude Code does.
 - **Rule 3** (no commit on the base branch) is kept by the facts reader: `facts.mjs --work-branch` refuses
   a checkout on the base branch, and every step that commits runs it first. A hook that also stops your own
   commits there is Level 3's commit guard (D9).
@@ -223,13 +234,13 @@ xp/
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
 │   ├── skills/                        quest/, the stages, the disciplines, setup and the game (Level 1 on)
-│   ├── hooks/                         hooks.json guard.mjs: the guards (Level 1)
+│   ├── hooks/                       ✓ hooks.json guard.mjs: the guards
 │   ├── evals/                         one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
 │   ├── scripts/                     ✓ facts.mjs entry.mjs; proof.mjs (Level 1), save.mjs statusline.mjs (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, facts; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, facts, guards; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── LICENSES/                          mattpocock's MIT text, for the two derived skills (Level 1)
 ├── .github/workflows/               ✓ ci.yml; drift.yml at Level 1

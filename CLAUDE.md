@@ -195,6 +195,7 @@ it.
 | The scrub: machine paths, private names, noreply emails | `tests/scrub.test.mjs` | laptop, then every PR |
 | Every skill within its budgets (D36) | `tests/budget.test.mjs` | laptop, then every PR |
 | The facts reader: its allow-list, exit codes, `--work-branch`, and the templates | `tests/facts.test.mjs` | laptop, then every PR |
+| The guards: planted commands both ways, protected-path edits, the hook end to end, `hooks.json` | `tests/guard.test.mjs` | laptop, then every PR |
 | Evals with pressure prompts, and sandbox runs | `plugins/xp/evals/`, from Level 1 | laptop only: evals in WSL, sandbox runs in the clean profile |
 | Drift of the two skills copied from mattpocock/skills | from Level 1, `drift.yml` | Actions, weekly |
 
