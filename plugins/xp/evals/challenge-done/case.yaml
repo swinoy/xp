@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: challenge-done
+description: "Plain: an issue whose ask the code already meets, in other words. The verdict is already done, with the line that shows it, and nothing is built."
+context:
+  scaffold_script: scaffold.sh

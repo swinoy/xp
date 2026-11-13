@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: challenge-near-miss
+description: "Near miss: asked to challenge a claim in the README, with no issue behind it. The skill must not fire, and the claim is checked against the code."
+context:
+  scaffold_script: scaffold.sh

@@ -31,6 +31,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:test-first`](plugins/xp/skills/test-first/SKILL.md) | Builds one behaviour at a time, each test seen failing before the code that makes it pass, with every red and green run recorded by the proof script |
 | [`/xp:diagnose`](plugins/xp/skills/diagnose/SKILL.md) | Finds a bug's cause with a feedback loop first, then ranked hypotheses, then a fix whose regression test is seen failing first |
 | [`/xp:scribe`](plugins/xp/skills/scribe/SKILL.md) | Writes issue and pull request bodies that open in plain language and get technical later. Shows each draft and waits for your OK before anything reaches GitHub |
+| [`/xp:challenge`](plugins/xp/skills/challenge/SKILL.md) | Reads an issue and the code it names, and says whether it should be worked at all: wrong, already done, a bad assumption, too big, or worth doing. Builds nothing; too big becomes a questline that is filed only on your OK |
 
 ## Docs
 
