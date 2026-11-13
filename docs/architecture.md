@@ -62,11 +62,33 @@ itself is read from the GitHub remote, never stored.
 A preference you never set is its default. That is the whole rule. There is no language setting:
 everything ships in English, and Claude's own replies follow the language you write in (D10).
 
+### Reading them (Level 1)
+
+`plugins/xp/scripts/facts.mjs --root <repo>` is the only way a skill reads the facts or the preferences.
+It prints one JSON answer: the five facts, your preferences with every default filled in, and the
+settings every run plays by. Until classes arrive at Level 2, those are the ranger's: wait only at the
+push, one review fix round at the high level, and a finding filed as an issue when it would reach a user
+or lose data, written down otherwise.
+
+- **The format** is a YAML subset: a frontmatter between `---` lines, `key: value` lines at column 0, and
+  a list as one `- item` line per entry below its key. Nothing below the closing `---` is read.
+  `plugins/xp/templates/xp.md` and `preferences.md` are the examples, and a test holds them to the reader.
+- **An allow-list.** An unknown key, an unknown value, a key set twice and a line that isn't a
+  `key: value` line are refused by name, and a refusal never repeats the value, so nothing in either file
+  reaches the model as text. One value is executed: `gate`, which is committed and reviewed like the rest
+  of the repo's code.
+- **Exit codes:** 0 with the answer; 1 for a mistake in the call; 2 when the repo has no `.claude/xp.md`,
+  which stops the run; 3 for a refused file.
+- **`--work-branch`** refuses a checkout on the base branch or on no branch, and names the worktrees on
+  other branches. Every step that commits runs it first, which is how rule 3 holds (D35).
+- **Your preferences file** is `xp/preferences.md` in your Claude configuration folder: `~/.claude`,
+  unless `CLAUDE_CONFIG_DIR` names another, as it does in the clean profile.
+
 ### The zero-config promise (Level 2)
 
 `/xp:quest 12` works in a GitHub repo that never ran setup. It checks what xp needs, detects what it can,
 asks at most three questions, and offers to save the answers. `setup` is that same step, run on its own.
-Until Level 2, the facts file is filled in by hand from the template.
+Until Level 2, the facts file is filled in by hand from `plugins/xp/templates/xp.md`.
 
 ## The skills
 
@@ -154,7 +176,7 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 
 | Script | What it does | Level |
 |---|---|---|
-| `facts.mjs` | Reads and validates the facts and the preferences, refuses an unknown key by name, and is the only way a skill reads either | 1 |
+| `facts.mjs` | Reads and validates the facts and the preferences, refuses an unknown key by name, and is the only way a skill reads either; `entry.mjs` beside it lets the guard import it without running it | 1 |
 | `proof.mjs` | Wraps each test run during build and records the red runs and the green ones: the receipts XP is counted from | 1 |
 | `save.mjs` | After turn-in, reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file | 2 |
 | `statusline.mjs` | Prints the status line: class, level, quest, stage, XP | 2 |
@@ -205,9 +227,9 @@ xp/
 │   ├── evals/                         one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
-│   ├── scripts/                       facts.mjs proof.mjs save.mjs statusline.mjs (Level 1 on)
-│   └── templates/                     facts and preferences examples (Level 1)
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets; detectors in tests/lib/
+│   ├── scripts/                     ✓ facts.mjs entry.mjs; proof.mjs (Level 1), save.mjs statusline.mjs (Level 2)
+│   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, facts; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── LICENSES/                          mattpocock's MIT text, for the two derived skills (Level 1)
 ├── .github/workflows/               ✓ ci.yml; drift.yml at Level 1
