@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: scribe-near-miss
+description: "Near miss: a commit message is not an issue or pull request body. The scribe skill must not fire."
+context:
+  scaffold_script: scaffold.sh

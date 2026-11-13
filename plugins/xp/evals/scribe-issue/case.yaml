@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: scribe-issue
+description: "A plain request to write up an issue: the skill fires on its own, the draft opens in plain words and gets technical later, and nothing reaches GitHub."
+context:
+  scaffold_script: scaffold.sh
