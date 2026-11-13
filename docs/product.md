@@ -2,11 +2,11 @@
 
 What xp is for, who it's for, what it needs, and how it plays. This is the spec: when this file and xp
 disagree, one of them is wrong, and the change that finds out fixes it (D17). Decisions are numbered D1
-to D30 and logged in [decisions.md](decisions.md); the rules that never bend are in
+to D36 and logged in [decisions.md](decisions.md); the rules that never bend are in
 [principles.md](principles.md), and how it's put together is in [architecture.md](architecture.md).
 
-**Status: Level 0.** Nothing described here runs yet. [How it gets built](#how-it-gets-built) says
-what arrives when.
+**Status: Level 1, under way.** Level 0 built the empty plugin and its checks; Level 1 is porting the
+skills. [How it gets built](#how-it-gets-built) says what arrives when.
 
 ## In one line
 
@@ -366,7 +366,7 @@ built (D14).
 | Level | Delivers | Clear condition |
 |---|---|---|
 | **0 · Character creation** (private) | The repo `swinoy/xp`, both manifests, the MIT licence, git set to a GitHub noreply address before the first commit, the marketplace named `swinoy` (D30); CI with both validations, the version-bump check and the scrub; the repo's own `CLAUDE.md`; these docs; a sandbox repo, `swinoy/xp-demo`, with a handful of real issues | An empty plugin loads from the working tree and passes both validations, and CI is green |
-| **1 · The forge** (private) | The facts reader and a facts template, filled in by hand; fourteen skills in plain words (the run's nine, the four disciplines and the menu); the guards that protect you in any repo (destructive commands denied, protected paths left alone); a weekly drift check on the two skills copied from mattpocock/skills | Every skill passes its eval, and `quest` takes a sandbox issue to a draft pull request in plain words |
+| **1 · The forge** (private) | The facts reader, with five facts (D31), and a facts template filled in by hand; fourteen skills in plain words (the run's nine, the four disciplines and the menu), each within its budget (D36); the guards, shipped as plugin hooks (D35): destructive commands denied, and every push, pull request merge and edit to a protected path asked about first; evals that run in WSL on the author's laptop (D33); a weekly drift check on the two skills copied from mattpocock/skills | Every skill passes its eval, and `quest` takes a sandbox issue to a draft pull request in plain words |
 | **2 · First dungeon** (public) | The game: flavour, classes, XP from evidence, levels and titles, eight achievements, the status line, `stats` and `side-quest`; setup and the zero-config promise; installing and updating, with minimum Claude Code and Node versions; `tutorial` on the public demo repo; the going-public check, then the flip | One issue on the demo repo becomes a draft pull request, recorded as the README's GIF, and a stranger installs xp and finishes the tutorial unaided |
-| **3 · Open world** | Party sizes, proposed by setup; the commit guards; team rules (a repo can require review settings, so a guild can refuse scout); more achievements; the after-quest quiz; reviewer comments on a draft pull request taken as findings, each checked against the code (D27); a bug report on xp itself, with the versions and the quest's record | A stranger's GitHub repo works on the first try, and a team's guild repo holds its review rules for everyone on it |
+| **3 · Open world** | Party sizes, proposed by setup, with the `review` fact (D31); the commit guards; team rules (a repo can require review settings, so a guild can refuse scout); more achievements; the after-quest quiz; reviewer comments on a draft pull request taken as findings, each checked against the code (D27); a bug report on xp itself, with the versions and the quest's record | A stranger's GitHub repo works on the first try, and a team's guild repo holds its review rules for everyone on it |
 | **4 · Raid** | `quests`: several issues at once; the progress band, with builders putting up each quest's building (D26); first, a read of the built-in `/batch` | An evening's queue runs unattended and ends as draft pull requests |

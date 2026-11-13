@@ -6,3 +6,6 @@ Thumbs.db
 # Claude Code: personal settings and worktrees stay on the machine that made them
 .claude/settings.local.json
 .claude/worktrees/
+
+# Eval results stay on the machine that ran them
+plugins/xp/evals/results/

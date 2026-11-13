@@ -2,7 +2,7 @@
 
 How xp is put together: the layers a run reads, the skills and how they call each other, the scripts,
 the repo, and the checks that guard it. [product.md](product.md) says what xp does; this file says how.
-Each part is marked with the level that builds it. At Level 0 only the manifests and the checks exist.
+Each part is marked with the level that builds it, and [the repo](#the-repo) marks what exists so far.
 
 ## At a glance
 
@@ -11,7 +11,9 @@ Each part is marked with the level that builds it. At Level 0 only the manifests
   with `--plugin-dir`.
 - **Eighteen skills** at launch, one for every stage of the quest map plus the disciplines, the game and
   setup (D16). `quest` picks the issue and walks the stage skills in order; each stage also runs alone.
-- **Four small Node scripts** with no dependencies (D11): facts, proof, save and the status line.
+- **Small Node scripts** with no dependencies (D11): the facts reader, the test proof, the save file and
+  the status line, among others.
+- **Guards as plugin hooks** (D35): destructive commands denied, the push and merges asked about.
 - **Four layers** of knowledge about a repo, read through one validating script, so nothing in them can
   turn into an instruction.
 - **XP is computed after turn-in** from receipts the scripts recorded. No skill mentions XP, so the agent
@@ -26,36 +28,36 @@ validates them, so nothing in either can turn into an instruction.
 | Layer | Where it lives | Owned by | Rule |
 |---|---|---|---|
 | **Detected** | read fresh every run | the repo | Only ever proposes. Nothing detected is stored as a fact until you confirm it. |
-| **Facts** | `.claude/xp.md`, committed | the repo | Six keys. An unknown key is refused by name. A missing fact the run needs stops the run; it is never guessed. |
+| **Facts** | `.claude/xp.md`, committed | the repo | Five keys (D31). An unknown key is refused by name. A missing fact the run needs stops the run; it is never guessed. |
 | **House rules** | `CLAUDE.md`, `.claude/rules/` | the repo | Whatever the project already wrote down about itself. Claude Code loads it; skills obey it and never repeat it. This is where people add their own rules, so there is nothing new to learn. |
 | **Preferences** | `~/.claude/xp/preferences.md` | you | Follows you between repos. From Level 3 a repo can require review settings, and there the facts win. |
 
 What gets detected: the GitHub remote, the base branch, the package manager, test command candidates,
 CI, how many people merge, and what queue the repo already uses.
 
-### The six facts
+### The five facts
 
 | Key | Values | Proposed from |
 |---|---|---|
 | `gate` | one command, or none | the test commands the probe finds |
 | `base_branch` | a branch name | `origin/HEAD` |
 | `queue` | `open`, `label:<name>`, `milestone`, or `board:<n>/<column>` | a Ready column, a dated milestone or a ready label the repo already has |
-| `review` | `none` or `human` | asked; from Level 3, the party size |
 | `protected_paths` | globs | `.env*`, `.github/workflows/**` |
 | `backlog` | a file, a folder, or none | a backlog file or folder in the repo |
 
-Facts start at six keys and grow only when a real user needs one more. The repo itself is read from the
-GitHub remote, never stored.
+Facts start at five keys and grow only when a real user needs one more. A sixth, `review` (`none` or
+`human`), joins them at Level 3 with the party sizes, because nothing reads it before then (D31). The repo
+itself is read from the GitHub remote, never stored.
 
 ### Your preferences
 
-| Key | Values | Default |
-|---|---|---|
-| `class` | `knight`, `ranger`, `scout`, `custom` | `ranger` |
-| `flavour` | `on` or `off` | `on` |
-| `worktrees` | `on` or `off` | `on` |
-| `background` | free text, such as "Rails developer" | asked by `learn` |
-| `quiz` | `on` or `off`, from Level 3 | `off` |
+| Key | Values | Default | Level |
+|---|---|---|---|
+| `worktrees` | `on` or `off` | `on` | 1 |
+| `background` | free text, such as "Rails developer" | asked by `learn` | 1 |
+| `class` | `knight`, `ranger`, `scout`, `custom` | `ranger` | 2 |
+| `flavour` | `on` or `off` | `on` | 2 |
+| `quiz` | `on` or `off` | `off` | 3 |
 
 A preference you never set is its default. That is the whole rule. There is no language setting:
 everything ships in English, and Claude's own replies follow the language you write in (D10).
@@ -134,6 +136,18 @@ then the save script scores the run, once the draft pull request exists
   counts: every test runs through the proof script. The rule: call what xp only reads the output of; own
   what has to produce its evidence.
 
+### Budgets (D36)
+
+| What | At most |
+|---|---|
+| A skill's `SKILL.md` | 150 lines |
+| Its description | 1,536 characters |
+| Each sidecar file in the skill's folder | 200 lines |
+| The whole skill folder | 400 lines |
+
+A test fails any skill over a budget. Raising one is a decision, logged in
+[decisions.md](decisions.md), not an edit to the test.
+
 ## The scripts
 
 All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`.
@@ -157,10 +171,29 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 4. **The agent plays blind.** No skill text mentions XP or achievements, and the game files are read only
    by scripts, so the model can't chase points, for example by refusing work to earn a Wise Refusal.
 
+## The guards (Level 1)
+
+Hooks inside the plugin (D35): `plugins/xp/hooks/hooks.json` registers one Node script, `guard.mjs`,
+before every shell command (the `Bash` and `PowerShell` tools) and every file edit. It loads in every
+session where xp is loaded, which at Level 1 means only the clean test profile.
+
+- **Deny, in every class** (rule 4): force pushes in every flag position, skipping git's hooks with
+  `--no-verify` or `commit -n`, `git reset --hard`, `git clean -f`, and `rm -rf`. The list starts from the
+  author's earlier plugin's, and is cross-checked against `git-guardrails-claude-code` in mattpocock/skills
+  when the guard is built.
+- **Ask:** every `git push` and every `gh pr merge`, so the turn-in push still happens, behind your typed
+  OK. And every edit inside one of the `protected_paths` globs, which the guard reads through the facts
+  reader.
+- **Fail closed:** a crash, a timeout or an input the guard can't read blocks the tool call rather than
+  letting it through. The hook runs in exec form, with no shell between Claude Code and Node.
+- **Rule 3** (no commit on the base branch) is kept by the facts reader: `facts.mjs --work-branch` refuses
+  a checkout on the base branch, and every step that commits runs it first. A hook that also stops your own
+  commits there is Level 3's commit guard (D9).
+
 ## The repo
 
 A fresh repo with no imported history, private until Level 2 (D14), and its own marketplace. Parts that
-exist at Level 0 are marked ✓.
+exist are marked ✓.
 
 ```text
 xp/
@@ -168,11 +201,12 @@ xp/
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
 │   ├── skills/                        quest/, the stages, the disciplines, setup and the game (Level 1 on)
+│   ├── hooks/                         hooks.json guard.mjs: the guards (Level 1)
+│   ├── evals/                         one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
 │   ├── scripts/                       facts.mjs proof.mjs save.mjs statusline.mjs (Level 1 on)
 │   └── templates/                     facts and preferences examples (Level 1)
-├── evals/                             one suite per skill: the spec that runs (Level 1)
 ├── tests/                           ✓ manifests, validation, version bump, scrub; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── LICENSES/                          mattpocock's MIT text, for the two derived skills (Level 1)
@@ -192,6 +226,25 @@ xp/
 - **Every change under `plugins/xp/` bumps `version`,** because an installed plugin is a cache copy that
   Claude Code copies again only when the version changes ([field-notes.md](field-notes.md)).
 
+## Evals and sandbox runs (Level 1)
+
+Every skill is proven twice: by its eval, then on a real repo.
+
+- **Evals run in WSL** (D33). `claude plugin eval` gives a case Bash only inside an OS sandbox, which
+  Ubuntu on WSL2 has and native Windows doesn't. The cases live inside the plugin, one folder per case at
+  `plugins/xp/evals/<skill>-<case>/`, because the runner refuses an eval folder outside the plugin root.
+  So a change to an eval bumps the version like any other change there.
+- **A case** is a `prompt.md` and a `graders/` folder. A case that needs a repo adds a `case.yaml` whose
+  `scaffold_script` builds a throwaway git repo from fixtures, with relative paths only. No case touches
+  GitHub: the eval's temporary home has no `gh` login, so the GitHub flows are proven by the sandbox runs.
+- **Graders:** the free ones first (`regex`, `tool_used`, `tool_order`, `file_exists`), then `llm`. A
+  near-miss case, a prompt the skill must not fire on, is `tool_used` on `Skill` with `min: 0`, `max: 0`
+  and `arm: both`.
+- **Runs:** one run per case and no baseline while a skill is built; the full run, with the no-plugin
+  baseline, once per wave. Results land in `plugins/xp/evals/results/`, which git ignores.
+- **Sandbox runs** happen in the clean profile, where only xp is loaded, on the issues of
+  `swinoy/xp-demo`, each on a throwaway branch that is never merged.
+
 ## The checks, and where they run (D29)
 
 | Check | What it proves | Where | Costs |
@@ -200,8 +253,8 @@ xp/
 | Both manifest validations | The plugin loads, and every shipped skill is listed | laptop, then each pull request | seconds |
 | The version-bump check | Every change under `plugins/xp/` bumps the version, so an installed copy updates | laptop, then each pull request | seconds |
 | The scrub | No machine path or private name in any file, commit or pull request, and no commit email that isn't a GitHub noreply address | laptop, then each pull request | seconds |
-| Evals, with pressure prompts | Each skill does its job and holds its rule when pushed (Level 1) | laptop only, when a skill changes | model tokens, no minutes |
-| Sandbox runs | The skill works on a real repo with real issues (Level 1) | laptop only | model tokens |
+| Evals, with pressure prompts | Each skill does its job and holds its rule when pushed (Level 1) | laptop only, in WSL (D33), when a skill changes | model tokens, no minutes |
+| Sandbox runs | The skill works on a real repo with real issues (Level 1) | laptop only, in the clean profile | model tokens |
 | The drift check | mattpocock's two skills haven't moved past the pinned commit (Level 1) | Actions, weekly | about a minute a week |
 
 **CI** is `.github/workflows/ci.yml`: one Ubuntu job on every pull request and every push to `main`,

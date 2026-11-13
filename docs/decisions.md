@@ -276,7 +276,7 @@ builder back down a floor shows what the gate is for.
 
 ## D27 · Three ideas, and no skills, from obra/superpowers and mattpocock/skills
 
-*2026-11-13 · the author*
+*2026-11-13 · the author · its worktree idea superseded by D32*
 
 Pressure prompts in every eval, written first and seen to fail (from superpowers' `writing-skills`);
 Claude Code's own worktree tools before plain git (its `using-git-worktrees`); and at Level 3, reviewer
@@ -326,6 +326,88 @@ renamed on the author's machine, since two marketplaces can't share a name there
 
 **Why:** the install line carries the author's GitHub name, and nothing clashes before Level 2.
 
+## D31 · The `review` fact waits for Level 3
+
+*2026-11-13 · the author*
+
+Level 1 reads five facts: `gate`, `base_branch`, `queue`, `protected_paths` and `backlog`. The sixth,
+`review` (whether a person must approve a pull request), arrives at Level 3 with the party sizes it
+describes.
+
+**Why:** until Level 3 every repo plays as solo, so no skill acts on the answer. A fact that nothing reads
+is still a question to ask and a key to validate.
+
+## D32 · Worktrees: a measurement beats a borrowed idea
+
+*2026-11-13 · the author · supersedes D27's worktree idea*
+
+`build` makes its worktree with plain git: `git worktree add`, then `cd` into it, as the author's earlier
+plugin does. It never calls Claude Code's `EnterWorktree` tool.
+
+**Why:** D27 borrowed "Claude Code's own worktree tools before plain git" from obra/superpowers, but the
+earlier plugin had measured the opposite, and a re-test on Claude Code 2.1.317 agrees
+([field-notes.md](field-notes.md#worktrees)). Once `EnterWorktree` isolates a session, Claude Code refuses
+the git commands xp's steps run: `ROOT="$(git …)"`, and any git aimed at the main checkout. Entering a
+worktree made by `git worktree add` instead asks for a confirmation every time, one more stop on every
+quest.
+
+## D33 · Evals run in WSL on the author's laptop
+
+*2026-11-13 · the author*
+
+`claude plugin eval` runs inside Ubuntu on WSL2 on the author's Windows laptop, with its own Claude Code
+login. CLAUDE.md has the one-time setup and the commands.
+
+**Why:** the eval runner gives a case Bash only inside an OS sandbox, which Linux provides with
+`bubblewrap` and native Windows doesn't have. WSL2 is Linux, it was already installed, and it keeps the
+evals on the laptop, where D29 put them.
+
+## D34 · No model per skill at Level 1
+
+*2026-11-13 · the author · settles an open item*
+
+No skill sets `model:` in its frontmatter at Level 1. The light and heavy model tiers wait until after
+Level 1, and come then only if cost calls for them, tried with `context: fork`.
+
+**Why:** a skill's `model:` holds for the rest of the turn, not just the skill, so a light stage inside a
+quest would leave every stage after it, build and review included, on the light model. A model that holds
+for one stage needs that stage to run in a forked context of its own.
+
+## D35 · The guards ship as plugin hooks
+
+*2026-11-13 · the author*
+
+At Level 1 the guards are hooks inside the plugin, at `plugins/xp/hooks/`, loaded wherever xp is loaded.
+They deny the destructive commands in every class (rule 4), ask before every push and every pull request
+merge, and ask before an edit inside one of the `protected_paths` globs. Rule 3, no commit on the base
+branch, is kept by the facts reader's `--work-branch` check, which every step that commits runs first. A
+hook that also stops a person's own commits on the base branch is Level 3's commit guard (D9).
+
+**Why:** there is no setup at Level 1 to write settings into a repo, and a plugin hook needs none. It
+ships with the plugin and can import the facts reader, where the earlier plugin copied its hooks into each
+repo, and each copy had to carry its own reader.
+
+## D36 · Budgets, enforced by a test
+
+*2026-11-13 · the author*
+
+A skill's `SKILL.md` is at most 150 lines and its description at most 1,536 characters. Each sidecar file
+is at most 200 lines, and a skill is at most 400 lines in all. A test fails any skill over a budget.
+
+**Why:** every skill's description sits in every session's context, and a skill's text is read on every
+run that starts it, so length costs on every run. The first two numbers are the ones the author's earlier
+plugin works within. Raising a budget is a decision, logged here, not an edit to the test.
+
+## Also settled with Level 1's plan
+
+*2026-11-13 · the author*
+
+- **Resuming a stopped quest** comes at Level 2, with the save file. `quest` works out the next stage
+  from the branch and the proof records, never from the score.
+- **The status line** lives in `${CLAUDE_PLUGIN_DATA}` at Level 2: that folder survives a plugin update,
+  and the plugin's cache folder doesn't.
+- **`learn`** prints its lesson, and saves it only where you say.
+
 ## Questions, all settled
 
 1. **Name:** D13, `xp`.
@@ -341,27 +423,11 @@ renamed on the author's machine, since two marketplaces can't share a name there
 
 Not decisions yet: design items found along the way, for the plan of the level that needs them.
 
-- **The `review` fact** has little to do before Level 3, while every repo plays as solo. If Level 1's
-  plan finds it no job, it moves to Level 3 with the party sizes.
-- **The status line's path:** setup must not point Claude Code into the plugin cache, whose path changes
-  with every version.
-- **Resuming a quest** that stopped, after a usage limit or a closed laptop: with every stage a skill
-  (D16), `quest` only has to work out which stage comes next, from the branch and the proof records
-  rather than the save file's score, so the agent still plays blind.
-- **A model per stage:** each stage skill could name its model in its frontmatter. Measure whether Claude
-  Code honours that when one skill calls another, or whether a light stage needs a subagent, before the
-  model tiers are relied on.
-- **The eval layout:** confirm how `claude plugin eval` lays out a suite before Level 1, whose clear
-  condition is an eval for every skill.
-- **A clean test profile:** how to run Claude Code with only xp loaded, for every eval and sandbox run: a
-  second config folder, or the other plugins switched off.
 - **Near-miss triggers:** plain one-word names like `plan` and `build` are everyday words, so each stage
   skill's description says it works on one issue's branch, and its eval includes a near-miss prompt it
   must not fire on, such as "run the build".
 - **Animated builders:** check that Claude Code's progress band can animate, and how cheaply, before
   Level 4 promises the builders (D26).
-- **Worktrees:** Claude Code has worktree tools of its own. `build` uses them where present and falls
-  back to plain git worktrees, as superpowers does (D27).
 - **The guard list:** when the guards are ported at Level 1, cross-check the commands they deny against
   the `git-guardrails-claude-code` list in mattpocock/skills. The turn-in push stays allowed, behind your
   typed OK.

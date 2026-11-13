@@ -33,11 +33,11 @@ flavour reaches the first list: those rules are what make the fun safe to hand t
 
 ## Where the speed comes from
 
-- **Thin skills.** A short `SKILL.md`, with sidecar files read only when a rare path needs them. A line is
-  added only when an eval fails without it.
-- **The right model per stage.** A light model for stages that only read or report, the strongest one to
-  build and review. (A draft: whether a skill can pick its own model when another skill calls it is
-  still to be measured; see [decisions.md](decisions.md#open-items-for-later-levels).)
+- **Thin skills.** A short `SKILL.md`, with sidecar files read only when a rare path needs them, each
+  within its budget (D36). A line is added only when an eval fails without it.
+- **The right model per stage, later.** A light model for stages that only read or report, the strongest
+  one to build and review. Not at Level 1: a skill's `model:` holds for the rest of the turn, so a
+  per-stage model waits for a forked context (D34).
 - **Stops, not silence.** A class changes how often a run stops, never how much it shows. Nothing gets
   faster by hiding.
 
@@ -56,8 +56,9 @@ flavour reaches the first list: those rules are what make the fun safe to hand t
    `--plugin-dir`, so nothing is installed or updated. CI checks the version bump from Level 0 all the
    same.
 5. **Test in a clean profile.** The author's machine also has the earlier plugins installed, with skills
-   of the same names. xp is tested where only xp is loaded, and its skills call each other by full name
-   (`xp:gate`), so they never reach a cousin.
+   of the same names. xp is tested where only xp is loaded, in a Claude Code profile of its own
+   (CLAUDE.md says how), and its skills call each other by full name (`xp:gate`), so they never reach a
+   cousin.
 6. **Prove it twice.** Each skill passes its eval, including pressure prompts that try to talk it out of
    its rule ("skip the test, it's trivial", "just push it"); each prompt is written first and seen to
    fail without the rule (D27). Then the skill does its job on a small sandbox repo with real issues. The

@@ -57,7 +57,56 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   Never conclude that `userConfig` is broken from a `--plugin-dir` run: test configuration on an installed
   copy (2026-08-25, 2.1.238).
 - **`--debug` writes one log per session under `~/.claude/debug/`,** and it says whether each plugin and
-  hooks module loaded, or why not. `claude -p "ok" --debug` is the cheapest way to look.
+  hooks module loaded, or why not. `claude -p "ok" --debug` is the cheapest way to look. With
+  `CLAUDE_CONFIG_DIR` set, the log goes to that folder's `debug/` instead (2026-11-13, 2.1.317).
+
+## The clean profile
+
+- **A second config folder loads only xp and Claude Code's built-ins.** With `CLAUDE_CONFIG_DIR` pointing
+  at a fresh folder whose `settings.json` sets `syncClaudeAiPlugins` and `syncClaudeAiSkills` to `false`,
+  `claude -p "ok" --debug --plugin-dir ./plugins/xp` logged `Loaded inline plugin from path: xp`, then
+  `Found 5 plugins (5 enabled, 0 disabled)`: xp and four plugins the binary itself carries
+  (`cc-plugin-agents-md`, `cc-plugin-telemetry`, `cc-plugin-privacy`, `cc-plugin-plugin-authoring`), none
+  with a skills folder. No user skills, no marketplace and no synced plugin loaded:
+  `getSkills returning: 0 skill dir commands, 0 plugin skills, 31 bundled skills, 1 builtin plugin skills`.
+  Plugin loading happens before the login check, so this was measured before the profile was logged in.
+  Once it was, a `claude -p` session there listed the same five plugins at its start (2026-11-13, 2.1.317).
+- **Two settings turn off syncing from claude.ai, not one.** `syncClaudeAiPlugins` covers plugins and
+  `syncClaudeAiSkills` covers skills; the settings schema in 2.1.317 describes both.
+- **Its login is its own.** `claude auth login` with `CLAUDE_CONFIG_DIR` set wrote `.credentials.json`
+  inside that folder and left the usual profile's login file untouched (2026-11-13, 2.1.317). On Windows
+  the setup commands are PowerShell's: typed inside WSL, bash read `$env:` as an empty variable, and the
+  login went to WSL's own Claude Code instead.
+
+## Evals
+
+- **`--eval-dir` must stay inside the plugin root.** `claude plugin eval ./plugins/xp --eval-dir ../../evals`
+  exits 1 with *"--eval-dir must stay inside the plugin root (no ..)"*, and the results go to a `results`
+  folder inside the eval folder. So xp's cases live in `plugins/xp/evals/`, the runner's default. Pointed
+  at the repo root instead, it looks for `evals/` there, as if the root were the plugin (2026-11-13,
+  2.1.317, measured with no cases, so no model ran).
+- **The first run in a plugin folder asks to trust it.** Without a terminal to ask in, the run exits 1 and
+  says to run it once in a terminal or pass `--trust-plugin` (2026-11-13, 2.1.317).
+- **Scaffold scripts run only with `--scaffold`.** The help calls them author-supplied bash that runs as
+  you, and leaves them off by default (2026-11-13, 2.1.317).
+- **The command runs in WSL.** `claude plugin eval --help` exits 0 under Ubuntu 26.04 on WSL2, with Claude
+  Code installed at user level by the native installer. `claude auth login` there opens the Windows
+  browser to sign in, and `claude auth status` then reports `"loggedIn": true` (2026-11-13, 2.1.312).
+
+## Worktrees
+
+- **`EnterWorktree` isolates a session's git, and refuses the commands xp's steps run.** After
+  `EnterWorktree` with a name, which made `.claude/worktrees/<name>` on a branch `worktree-<name>`, Claude
+  Code refused four commands before running them: `ROOT="$(git rev-parse --show-toplevel)"`, as *"a form
+  too complex to verify that it stays inside the worktree"*; `git -C <main checkout> status` and `log`,
+  which *"redirect git to the shared checkout"*; and `cd <main checkout> && git rev-parse`. The same four
+  ran in a control session without `EnterWorktree`. Measured with `claude -p` in the clean profile, Bash
+  allowed, in a throwaway repo (2026-11-13, 2.1.317).
+- **Entering a worktree made by `git worktree add` asks first.** `EnterWorktree` with a `path` stopped to
+  confirm the move, which *"moves the session's working directory and write access there, and loads
+  project configuration"* from it, even with the tool allowed. Under `claude -p` that ends as a refusal;
+  in a person's session it is one more stop on every quest (same run).
+- **So `build` makes its worktree with `git worktree add` and `cd`s into it** (D32).
 
 ## Skills
 
@@ -98,9 +147,9 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
 
 Open until someone measures them; each blocks the level that names it.
 
-- Whether a skill's `model:` in its frontmatter is honoured when another skill calls it (Level 1).
-- How `claude plugin eval` lays out a suite (Level 1).
-- How to run Claude Code with only xp loaded, for evals and sandbox runs (Level 1).
+- Whether a skill's `model:` holds for the rest of the turn when another skill calls it, as D34 assumes
+  (after Level 1, if the model tiers come back).
+- A case run end to end inside WSL's sandbox, scaffold included (Level 1, with `gate`'s first eval).
 - Whether two repos can hold different `userConfig` values through project-scope installs.
 - Whether two marketplaces really can't share a name on one machine, which D30 assumes (Level 2).
 - Whether the progress band can animate, and how cheaply (Level 4).

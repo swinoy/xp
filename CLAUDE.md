@@ -17,6 +17,11 @@ messages, branch names, issues, pull requests. Never a colleague, an employer, i
 domain, or the private repos xp was ported from. Where an origin matters, write "the author's earlier
 private plugins" (D28).
 
+**Commit messages and pull request texts never name a private source either.** A port says it came from
+"the author's earlier plugin", never which one. The scrub reads every commit message, the branch name, and
+a pull request's title and body as well as the files, so a name there turns CI red, and the only fix for a
+commit message is rewriting history.
+
 The names to keep out live in a list **outside the repo**, because a list in the repo would publish what
 it hunts: `~/.claude/xp/scrub-names.txt` on the author's machine, and the `XP_SCRUB_NAMES` secret in CI.
 One name per line, `#` starts a comment, matched case-insensitively as a whole word. The scrub test reads
@@ -75,7 +80,20 @@ claude plugin validate ./plugins/xp --strict
 An installed plugin is a cache copy that Claude Code copies again only when `plugin.json`'s `version`
 changes, so an edit without a bump never reaches anyone, and the update command still reports success.
 `tests/version.test.mjs` fails a branch whose `plugins/xp/` changed since its base unless the version is
-greater than the base's.
+greater than the base's. At Level 1 every pull request bumps the patch (0.0.x); clearing Level 1 makes it
+0.1.0.
+
+## Budgets (D36)
+
+| What | At most |
+|---|---|
+| A skill's `SKILL.md` | 150 lines |
+| Its `description:` | 1,536 characters |
+| Each sidecar file in the skill's folder | 200 lines |
+| The whole skill folder | 400 lines |
+
+A port is cut to fit; it never fits by raising a number. Raising a budget is a decision with its own entry
+in `docs/decisions.md`, not an edit to the test.
 
 ## The dev loop
 
@@ -88,6 +106,59 @@ claude --plugin-dir ./plugins/xp
 `--plugin-dir` skips config resolution (a `${user_config.KEY}` stays literal), so configuration is tested
 on an installed copy, never here. Skills call each other by full name (`xp:gate`), and evals and sandbox
 runs happen where only xp is loaded, because the author's other plugins carry skills with the same names.
+
+### The clean profile, for sandbox runs
+
+A Claude Code profile of its own: `CLAUDE_CONFIG_DIR` points at a folder named `.claude-xp` in your user
+folder, which holds no plugins, no skills and its own login, apart from your usual one. Set it up once:
+create the folder with a `settings.json` that turns off syncing from claude.ai, then log in. The commands
+are PowerShell, run on Windows itself: inside WSL, bash reads `$env:` as an empty variable, and the login
+lands in WSL's own Claude Code instead.
+
+```json
+{
+  "syncClaudeAiPlugins": false,
+  "syncClaudeAiSkills": false
+}
+```
+
+```powershell
+$env:CLAUDE_CONFIG_DIR = "$env:USERPROFILE\.claude-xp"
+claude auth login
+```
+
+Then, with the variable set, start it from the xp checkout, or for a sandbox run from the `xp-demo`
+checkout beside it:
+
+```powershell
+claude --plugin-dir ./plugins/xp
+claude --plugin-dir ../xp/plugins/xp
+```
+
+Only xp and Claude Code's own built-in plugins load there. Its `--debug` log lands in the profile's own
+`debug/` folder.
+
+### Evals, in WSL (D33)
+
+`claude plugin eval` gives a case Bash only inside an OS sandbox, so evals run in Ubuntu on WSL2. Once:
+`sudo apt install bubblewrap socat`, Node 22 or newer, Claude Code installed at user level, and
+`claude auth login` inside Ubuntu. Then, from the checkout opened in Ubuntu, while a skill is built:
+
+```bash
+claude plugin eval ./plugins/xp --runs 1 --ablation none --scaffold --no-publish
+```
+
+and once per wave, the full run with the no-plugin baseline:
+
+```bash
+claude plugin eval ./plugins/xp --scaffold --no-publish
+```
+
+The cases live in `plugins/xp/evals/`, because the runner refuses an eval folder outside the plugin root.
+`--scaffold` runs each case's `scaffold_script`, which is off by default; `--case '<glob>'` picks cases.
+The first run in a checkout asks you to trust the plugin folder. Results land in
+`plugins/xp/evals/results/`, which git ignores. An eval spends model tokens: run the full suite once per
+wave, not after every edit.
 
 ## Porting a skill (Level 1)
 
@@ -121,7 +192,7 @@ it.
 | Both `--strict` validations (needs `claude` on PATH) | `tests/validate.test.mjs` | laptop, then every PR |
 | A version bump whenever `plugins/xp/` changed | `tests/version.test.mjs` | laptop, then every PR |
 | The scrub: machine paths, private names, noreply emails | `tests/scrub.test.mjs` | laptop, then every PR |
-| Evals with pressure prompts, and sandbox runs | from Level 1 | laptop only: model tokens |
+| Evals with pressure prompts, and sandbox runs | `plugins/xp/evals/`, from Level 1 | laptop only: evals in WSL, sandbox runs in the clean profile |
 | Drift of the two skills copied from mattpocock/skills | from Level 1, `drift.yml` | Actions, weekly |
 
 CI (`.github/workflows/ci.yml`) is one Ubuntu job on every pull request and every push to `main`. It

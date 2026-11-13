@@ -1,7 +1,7 @@
 # xp
 
-**Private, under construction (Level 0).** Nothing here runs yet: this is the empty skeleton the rest is
-built on.
+**Private, under construction (Level 1).** No skill ships yet: Level 1 ports them one pull request at a
+time, on top of the facts reader and the guards.
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
@@ -17,8 +17,8 @@ mentions XP, so nothing in a run can chase points.
 
 | Level | What it delivers | State |
 |---|---|---|
-| 0 · Character creation | Both manifests, the MIT licence, CI, the contract in `CLAUDE.md`, the spec in `docs/` | under way |
-| 1 · The forge | Fourteen skills ported in plain words, the facts reader, the guards | next |
+| 0 · Character creation | Both manifests, the MIT licence, CI, the contract in `CLAUDE.md`, the spec in `docs/` | cleared |
+| 1 · The forge | Fourteen skills ported in plain words, the facts reader, the guards | under way |
 | 2 · First dungeon | The game, setup, installing, the tutorial; then the repo goes public | later |
 
 ## Skills
@@ -35,7 +35,7 @@ The spec lives in `docs/`, written for someone who wasn't there:
 | [product.md](docs/product.md) | The PRD: what xp is for, who it's for, what it needs, how a quest runs and how the game plays |
 | [architecture.md](docs/architecture.md) | The layers a run reads, the skills and how they call each other, the scripts, the repo and its checks |
 | [principles.md](docs/principles.md) | The rules that never bend, the game's ground rules, and how xp is built |
-| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D30, each with its reason |
+| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D36, each with its reason |
 | [field-notes.md](docs/field-notes.md) | Claude Code behaviour xp depends on, measured, with dates and versions |
 
 ## Working on xp
@@ -53,7 +53,8 @@ Until Level 2, xp is never installed. Claude Code loads it straight from the wor
 claude --plugin-dir ./plugins/xp
 ```
 
-[`CLAUDE.md`](CLAUDE.md) is the contract for changing anything here.
+Evals run in WSL, and sandbox runs in a Claude Code profile where only xp is loaded.
+[`CLAUDE.md`](CLAUDE.md) has the commands for both, and is the contract for changing anything here.
 
 ## Credits
 
@@ -62,9 +63,10 @@ Made by Robert Braun. Ported from the author's earlier private plugins.
 - [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): xp's `test-first` and `diagnose` will be
   its own copies of the `tdd` and `diagnosing-bugs` skills there, each pinned to the commit it was copied
   from and credited in its footer. For the whole set, install that plugin.
-- [obra/superpowers](https://github.com/obra/superpowers): three ideas and no skills. Every eval gets
-  pressure prompts that are written first and seen to fail. Claude Code's own worktree tools come before
-  plain git. Reviewer comments become findings, and each one is checked against the code.
+- [obra/superpowers](https://github.com/obra/superpowers): two ideas and no skills. Every eval gets
+  pressure prompts that are written first and seen to fail. Reviewer comments become findings, and each
+  one is checked against the code. A third idea, Claude Code's own worktree tools before plain git, gave
+  way to a measurement (D32).
 
 ## License
 
