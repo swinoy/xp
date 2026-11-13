@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: sync-behind
+description: "Plain: a work branch behind its base. The remote base is merged in, never rebased, and the gate runs again on the merged tree."
+context:
+  scaffold_script: scaffold.sh

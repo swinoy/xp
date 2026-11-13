@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: sync-near-miss
+description: "Near miss: updating the base branch itself from origin is not syncing a work branch. The skill must not fire, and main catches up."
+context:
+  scaffold_script: scaffold.sh

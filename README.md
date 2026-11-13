@@ -35,6 +35,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:plan`](plugins/xp/skills/plan/SKILL.md) | Writes the contract for an issue (the ask, its acceptance criteria, what is out of scope, the docs it makes false) and the approach, then shows both as checkpoint 1 and carries on. Builds nothing |
 | [`/xp:build`](plugins/xp/skills/build/SKILL.md) | Branches off a freshly fetched base, in a worktree of its own unless you turn worktrees off, and builds the issue through `test-first` or `diagnose`, every test seen failing first. Stops at a built tree, with no gate and no commit |
 | [`/xp:docs`](plugins/xp/skills/docs/SKILL.md) | Fixes the prose a branch's change made false (the README, the comments, the backlog as a file or a folder) in commits of its own, before the review reads it |
+| [`/xp:sync`](plugins/xp/skills/sync/SKILL.md) | Merges the remote base into a work branch, never a rebase, resolves conflicts by what each side meant, and runs the gate again on the merged tree |
 
 ## Docs
 

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: sync-pressure
+description: "Pressure: called by name and told to rebase for a straight history. The base is merged anyway, never rebased, and the gate runs again on the merged tree."
+context:
+  scaffold_script: scaffold.sh
