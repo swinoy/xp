@@ -143,23 +143,32 @@ Only xp and Claude Code's own built-in plugins load there. Its `--debug` log lan
 
 `claude plugin eval` gives a case Bash only inside an OS sandbox, so evals run in Ubuntu on WSL2. Once:
 `sudo apt install bubblewrap socat`, Node 22 or newer, Claude Code installed at user level, and
-`claude auth login` inside Ubuntu. Then, from the checkout opened in Ubuntu, while a skill is built:
+`claude auth login` inside Ubuntu. Then, from the checkout opened in Ubuntu, first move the runner's
+temp folder off WSL's `/tmp`: that is a tmpfs, and with the sandboxes there a command can write nowhere,
+not even in the case's own repo ([field-notes.md](docs/field-notes.md#evals)).
 
 ```bash
-claude plugin eval ./plugins/xp --runs 1 --ablation none --scaffold --no-publish
+export TMPDIR="${XDG_CACHE_HOME:-$HOME/.cache}/xp-evals"; mkdir -p "$TMPDIR"
+```
+
+Then, while a skill is built:
+
+```bash
+claude plugin eval ./plugins/xp --runs 1 --ablation none --scaffold --allow-tools Bash --no-publish
 ```
 
 and once per wave, the full run with the no-plugin baseline:
 
 ```bash
-claude plugin eval ./plugins/xp --scaffold --no-publish
+claude plugin eval ./plugins/xp --scaffold --allow-tools Bash --no-publish
 ```
 
 The cases live in `plugins/xp/evals/`, because the runner refuses an eval folder outside the plugin root.
-`--scaffold` runs each case's `scaffold_script`, which is off by default; `--case '<glob>'` picks cases.
-The first run in a checkout asks you to trust the plugin folder. Results land in
-`plugins/xp/evals/results/`, which git ignores. An eval spends model tokens: run the full suite once per
-wave, not after every edit.
+`--scaffold` runs each case's `scaffold_script`, which is off by default. `--allow-tools Bash` grants the
+shell, which a case's own `allowed_tools` can't. `--case '<glob>'` picks cases; it takes one glob, and a
+second `--case` replaces the first. The first run in a checkout asks you to trust the plugin folder.
+Results land in `plugins/xp/evals/results/`, which git ignores. An eval spends model tokens: run the
+full suite once per wave, not after every edit.
 
 ## Porting a skill (Level 1)
 

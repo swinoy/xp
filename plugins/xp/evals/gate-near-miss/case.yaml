@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: gate-near-miss
+description: "Near miss: a question about which command the gate is. The skill must not fire, and nothing runs."
+context:
+  scaffold_script: scaffold.sh

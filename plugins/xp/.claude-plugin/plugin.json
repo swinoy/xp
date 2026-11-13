@@ -1,6 +1,6 @@
 {
   "name": "xp",
-  "version": "0.0.5",
+  "version": "0.0.6",
   "description": "Turns a GitHub issue into a draft pull request, one quest at a time: challenge, plan, build test-first, gate, review, turn in.",
   "author": {
     "name": "Robert Braun",
@@ -9,5 +9,7 @@
   "repository": "https://github.com/swinoy/xp",
   "license": "MIT",
   "keywords": ["github", "issues", "pull-requests", "test-first", "code-review", "game"],
-  "skills": []
+  "skills": [
+    "./skills/gate"
+  ]
 }

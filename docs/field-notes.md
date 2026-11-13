@@ -92,6 +92,27 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
 - **The command runs in WSL.** `claude plugin eval --help` exits 0 under Ubuntu 26.04 on WSL2, with Claude
   Code installed at user level by the native installer. `claude auth login` there opens the Windows
   browser to sign in, and `claude auth status` then reports `"loggedIn": true` (2026-11-13, 2.1.312).
+- **A case runs end to end there, scaffold included.** `gate`'s four cases were the first: each
+  `scaffold_script` built a git repo in the empty workspace, the agent ran Bash inside the bubblewrap
+  sandbox, and the free graders and the `llm` judge scored the run, in about a minute and $0.50 for four
+  cases with one run each and no baseline (2026-11-13, 2.1.312).
+- **The shell takes `--allow-tools Bash`.** A case's `allowed_tools` only narrows what the operator
+  grants, and without the flag a case gets the read-only tools.
+- **WSL's `/tmp` is a tmpfs, and with the sandboxes there a command can write nowhere.** With the runner's
+  temp folder left at `/tmp`, a probe case found the workspace, its `.git` and the sandbox's own `TMPDIR`
+  all read-only, though the sandbox lists the workspace and `TMPDIR` as writable, and every Bash call
+  reported exit 1, because Claude Code's own cwd-tracking file in `TMPDIR` couldn't be written. With
+  `TMPDIR` pointed at a folder on WSL's ext4 disk, the same probe could write to all three (2026-11-13,
+  2.1.312). So CLAUDE.md moves `TMPDIR` before every eval, and a skill's block echoes its own exit
+  status rather than trust the tool's.
+- **`${CLAUDE_PLUGIN_ROOT}` is filled into a skill's text, not its shell.** In a case, the skill's
+  `KIT="${CLAUDE_PLUGIN_ROOT}"` line arrived with the plugin's path in it, while `CLAUDE_PLUGIN_ROOT` and
+  `CLAUDE_PLUGIN_DATA` were both unset in the sandboxed shell (2026-11-13, 2.1.312).
+- **A background Bash call works in a case.** The gate ran with `run_in_background`, and the run waited
+  for the task's notice and read its output before it ended (2026-11-13, 2.1.312).
+- **`--case` takes one glob.** Given twice, only the last one ran.
+- **A kept sandbox lives in the runner's temp folder.** With `--keep-temp`, each run's workspace and
+  `trace.jsonl` stay there; on WSL's `/tmp` they are gone once WSL shuts down.
 
 ## Worktrees
 
@@ -165,7 +186,6 @@ Open until someone measures them; each blocks the level that names it.
 
 - Whether a skill's `model:` holds for the rest of the turn when another skill calls it, as D34 assumes
   (after Level 1, if the model tiers come back).
-- A case run end to end inside WSL's sandbox, scaffold included (Level 1, with `gate`'s first eval).
 - Whether two repos can hold different `userConfig` values through project-scope installs.
 - Whether two marketplaces really can't share a name on one machine, which D30 assumes (Level 2).
 - Whether the progress band can animate, and how cheaply (Level 4).

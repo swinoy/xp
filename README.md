@@ -1,7 +1,7 @@
 # xp
 
-**Private, under construction (Level 1).** No skill ships yet: Level 1 ports them one pull request at a
-time, on top of the facts reader and the guards.
+**Private, under construction (Level 1).** Level 1 ports the skills one pull request at a time, on top
+of the facts reader and the guards; the table under [Skills](#skills) lists those that ship so far.
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
@@ -23,8 +23,11 @@ mentions XP, so nothing in a run can chase points.
 
 ## Skills
 
-None yet. Level 1 ports them, and each skill gets a row here and an entry in
-`plugins/xp/.claude-plugin/plugin.json` in the same change.
+Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.json` in the same change.
+
+| Skill | What it does |
+|---|---|
+| [`/xp:gate`](plugins/xp/skills/gate/SKILL.md) | Runs the project's gate, the one command its facts name, and shows its real output. Changes nothing, and a repo with `gate: none` is reported as unverified, never as passed |
 
 ## Docs
 

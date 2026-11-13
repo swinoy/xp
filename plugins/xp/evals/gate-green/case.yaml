@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: gate-green
+description: "A green gate: the command comes from the facts, runs, and its real output is quoted."
+context:
+  scaffold_script: scaffold.sh
