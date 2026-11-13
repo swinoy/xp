@@ -131,6 +131,22 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
 - **A flagged skill typed into `claude -p` still runs.** It expands as if a person typed it, so a script
   can start a hand-driven entry point without lifting the flag (2026-10-22).
 
+## Plugin hooks (the guards)
+
+- **A plugin's `hooks/hooks.json` loads with no manifest entry.** A `--debug` launch read it from the
+  plugin folder and logged *Registered 2 hooks from 5 plugins*, and both `--strict` validations accept a
+  command hook in exec form (`"command": "node"`, `"args": [...]`, no shell) with `"onFailure": "block"`
+  (2026-11-13, 2.1.317).
+- **`onFailure: "block"` is what makes a broken guard fail closed.** With a guard that couldn't even load,
+  `git status` came back *"…failed; blocking because onFailure is "block""* and didn't run. With the same
+  broken guard and no `onFailure`, it ran. Measured with `claude -p` in the clean profile, Bash allowed
+  (2026-11-13, 2.1.317).
+- **A deny reaches the model with its reason, and so does an ask nobody can answer.** In the same setup,
+  `git push --force origin main` and `git -C . push -fu origin main` came back as *"PreToolUse:Bash hook
+  error: xp's guard denies a force push…"*. `git push origin main` didn't run either: under `claude -p`
+  nobody can answer the prompt, so the guard's ask came back as its reason. `git status` ran (same date and
+  version).
+
 ## Hooks modules (for Level 4's progress band)
 
 - **The API is early access.** Its own documentation warns that the surface may change between releases
