@@ -1,0 +1,17 @@
+{
+  "name": "swinoy",
+  "owner": {
+    "name": "Robert Braun",
+    "url": "https://github.com/swinoy"
+  },
+  "description": "Robert Braun's Claude Code plugins.",
+  "plugins": [
+    {
+      "name": "xp",
+      "source": "./plugins/xp",
+      "description": "Turns a GitHub issue into a draft pull request, one quest at a time: challenge, plan, build test-first, gate, review, turn in.",
+      "category": "engineering",
+      "keywords": ["github", "issues", "pull-requests", "test-first", "code-review", "game"]
+    }
+  ]
+}

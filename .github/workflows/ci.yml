@@ -1,0 +1,32 @@
+name: ci
+
+# The cheap checks, repeated on every pull request and every push to main (D29). One Linux job, no
+# model calls: install Claude Code for the two manifest validations, then the whole gate, node --test.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the whole history: the scrub reads every commit, the version check its base
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: node --test
+        env:
+          XP_SCRUB_NAMES: ${{ secrets.XP_SCRUB_NAMES }}

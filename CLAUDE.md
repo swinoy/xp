@@ -1,0 +1,119 @@
+# CLAUDE.md: xp
+
+xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. This
+file is the contract for changing it. The spec is `docs/` (D17): what the docs say is what xp does, and a
+change that makes them false fixes them in the same pull request.
+
+**The repo is private until Level 2, then public with its whole history, issues and pull requests**
+(D14). Everything below is written so that day costs nothing.
+
+## Names: the author and the public sources, no one else
+
+Only **Robert Braun**, the author, and the public repos xp takes from (**mattpocock/skills**,
+**obra/superpowers**, and any public repo it learns from later) are named anywhere: files, commit
+messages, branch names, issues, pull requests. Never a colleague, an employer, its GitHub organisation or
+domain, or the private repos xp was ported from. Where an origin matters, write "the author's earlier
+private plugins" (D28).
+
+The names to keep out live in a list **outside the repo**, because a list in the repo would publish what
+it hunts: `~/.claude/xp/scrub-names.txt` on the author's machine, and the `XP_SCRUB_NAMES` secret in CI.
+One name per line, `#` starts a comment, matched case-insensitively as a whole word. The scrub test reads
+it. Never copy a name from it into the repo, a test or a fixture.
+
+## Commit identity
+
+Before the first commit in any clone, set the repo-local identity and check it:
+
+```bash
+git config user.name "Robert Braun"
+git config user.email "28689242+swinoy@users.noreply.github.com"
+git config user.email
+```
+
+The scrub test checks the author and committer email of every commit, and the email the next commit will
+use; a GitHub noreply address is the only kind that passes. Claude is credited the usual way, as a
+co-author on commits.
+
+## The promotion invariant
+
+**A shipped skill is in `plugins/xp/.claude-plugin/plugin.json`'s `skills` array, has its folder at
+`plugins/xp/skills/<name>/` with a `SKILL.md` whose `name:` matches the folder, and has a row in the
+README's `## Skills` section. A skill that doesn't ship is in none of the three.** Change all three
+together, every time; `tests/manifests.test.mjs` checks them against each other in both directions.
+
+The array is the ship list, written out as `./skills/<name>` paths, never a directory scan. At Level 0 it
+is empty, and `--strict` accepts that. A README row reads `` | [`/xp:<name>`](plugins/xp/skills/<name>/SKILL.md) | what it does | ``.
+
+After touching either manifest, run both:
+
+```bash
+claude plugin validate . --strict
+claude plugin validate ./plugins/xp --strict
+```
+
+## Every change under `plugins/xp/` bumps `version`
+
+An installed plugin is a cache copy that Claude Code copies again only when `plugin.json`'s `version`
+changes, so an edit without a bump never reaches anyone, and the update command still reports success.
+`tests/version.test.mjs` fails a branch whose `plugins/xp/` changed since its base unless the version is
+greater than the base's.
+
+## The dev loop
+
+Until Level 2, xp is never installed. Claude Code loads it straight from the working tree:
+
+```bash
+claude --plugin-dir ./plugins/xp
+```
+
+`--plugin-dir` skips config resolution (a `${user_config.KEY}` stays literal), so configuration is tested
+on an installed copy, never here. Skills call each other by full name (`xp:gate`), and evals and sandbox
+runs happen where only xp is loaded, because the author's other plugins carry skills with the same names.
+
+## Porting a skill (Level 1)
+
+Port, don't rewrite: copy the source skill from the author's earlier private plugins once (the more
+general copy where two exist), cut it to its budget, generalise every name that points at a repo or a
+person, and keep only what its eval needs. Leaves first: a skill is ported after the skills it calls. One
+skill per pull request, each with its version bump, its README row and its eval. After the port, xp never
+looks back (D22): nothing flows to or from the old copies, and nothing points at them.
+
+## Naming (D21)
+
+A skill's name must work with flavour off. Game words only where they are also plain English (`quest`,
+`quests`, `side-quest`, `turn-in`, `scribe`, `stats`, `menu`, `tutorial`); plain engineering words for
+the rest (`plan`, `build`, `gate`, `review`, `test-first`, `diagnose` and the others), like Claude Code's
+own built-ins. The game lives in what a run prints, never in a name.
+
+## Spec first
+
+Every change begins as an issue with acceptance criteria. Each level begins in plan mode, with concrete
+steps for the author's OK (D18). A skill's design is its `SKILL.md` and its eval; the docs don't restate
+it.
+
+## Tests, and where they run (D29)
+
+`node --test` is the whole gate: no dependencies, Node 22 or newer, ES modules, `node:test` and
+`node:assert`.
+
+| Check | File | Where |
+|---|---|---|
+| Both manifests parse; names and version shape; the promotion invariant | `tests/manifests.test.mjs` | laptop, then every PR |
+| Both `--strict` validations (needs `claude` on PATH) | `tests/validate.test.mjs` | laptop, then every PR |
+| A version bump whenever `plugins/xp/` changed | `tests/version.test.mjs` | laptop, then every PR |
+| The scrub: machine paths, private names, noreply emails | `tests/scrub.test.mjs` | laptop, then every PR |
+| Evals with pressure prompts, and sandbox runs | from Level 1 | laptop only: model tokens |
+| Drift of the two skills copied from mattpocock/skills | from Level 1, `drift.yml` | Actions, weekly |
+
+CI (`.github/workflows/ci.yml`) is one Ubuntu job on every pull request and every push to `main`. It
+installs Claude Code, then runs `node --test` with the private list from the secret. It never calls a
+model.
+
+**Every detector is proven by a planted control before its clean run counts.** A check that has only
+ever been seen quiet can't be told apart from one that can't fire, so each detector's test first plants
+the shape it hunts and sees it fire, and only then scans the repo; the clean run fails if its control
+didn't pass first. A new detector comes with its control. A check that can't look (no base branch to
+compare with, no private list in CI) fails rather than passing quietly.
+
+The detectors live in `tests/lib/`, which `node --test` doesn't treat as test files, so importing them
+registers nothing twice.

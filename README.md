@@ -1,0 +1,65 @@
+# xp
+
+**Private, under construction (Level 0).** Nothing here runs yet: this is the empty skeleton the rest is
+built on.
+
+xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
+quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
+gate, fixes the docs the change made false, merges the base, reviews its own diff in capped rounds, and
+turns in a draft pull request once you type OK. A person always merges.
+
+The game sits on top of that. Your class decides how often a run stops for you. Experience points come
+only from evidence a script saw: a test seen failing before its fix, a review that converged, a small
+diff. On top of the points come levels, titles and achievements. The agent plays blind: no skill text
+mentions XP, so nothing in a run can chase points.
+
+## Status
+
+| Level | What it delivers | State |
+|---|---|---|
+| 0 · Character creation | Both manifests, the MIT licence, CI, the contract in `CLAUDE.md`, the spec in `docs/` | under way |
+| 1 · The forge | Fourteen skills ported in plain words, the facts reader, the guards | next |
+| 2 · First dungeon | The game, setup, installing, the tutorial; then the repo goes public | later |
+
+## Skills
+
+None yet. Level 1 ports them, and each skill gets a row here and an entry in
+`plugins/xp/.claude-plugin/plugin.json` in the same change.
+
+## Docs
+
+The spec lives in `docs/`: the product (what xp is for and how it plays), the architecture, the
+principles that never bend, the decision log and field notes on Claude Code. It arrives with the first
+pull request.
+
+## Working on xp
+
+Node 22 or newer, and no dependencies. One command runs every check: both manifest validations (they
+need `claude` on your PATH), the version-bump rule and the scrub.
+
+```bash
+node --test
+```
+
+Until Level 2, xp is never installed. Claude Code loads it straight from the working tree:
+
+```bash
+claude --plugin-dir ./plugins/xp
+```
+
+[`CLAUDE.md`](CLAUDE.md) is the contract for changing anything here.
+
+## Credits
+
+Made by Robert Braun. Ported from the author's earlier private plugins.
+
+- [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): xp's `test-first` and `diagnose` will be
+  its own copies of the `tdd` and `diagnosing-bugs` skills there, each pinned to the commit it was copied
+  from and credited in its footer. For the whole set, install that plugin.
+- [obra/superpowers](https://github.com/obra/superpowers): three ideas and no skills. Every eval gets
+  pressure prompts that are written first and seen to fail. Claude Code's own worktree tools come before
+  plain git. Reviewer comments become findings, and each one is checked against the code.
+
+## License
+
+MIT, see [LICENSE](LICENSE).
