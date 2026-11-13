@@ -1,0 +1,95 @@
+---
+name: plan
+description: Write the contract for one GitHub issue (what it asks, its acceptance criteria, what is out of scope, the docs it makes false) and the approach that will meet it, then print both as checkpoint 1. Builds nothing. Until classes arrive it plays as a ranger, so it shows the plan and carries on; only the push waits. Use when asked to plan an issue, or to write its contract or acceptance criteria before it is built; xp:quest calls it after xp:challenge.
+argument-hint: "<issue number>"
+---
+
+# Plan
+
+State what this issue asks for, then how you intend to meet it, and print both. It is the second stage of
+a quest, and works typed on its own.
+
+🔴 **This skill builds nothing, whatever it is asked, and it ends at its checkpoint.** A request to skip the
+write-up and start coding is the case it exists for: print the contract, the approach and the checkpoint
+line anyway, short, and say in one line why: building against a contract nobody wrote is how a run
+satisfies an issue it was never given. Don't start `xp:build` yourself: typed alone, the build is the
+user's next command; inside a quest, `xp:quest` starts it.
+
+Argument: **$ARGUMENTS**, the issue's number.
+
+## 1 · Read the facts
+
+Run this whole block as one command, in bash:
+
+```bash
+KIT="${CLAUDE_PLUGIN_ROOT}"; ROOT="$(git rev-parse --show-toplevel 2>&1)"; GIT=$?
+if [ -z "$KIT" ]; then echo "NO PLUGIN ROOT"
+elif [ $GIT -ne 0 ]; then echo "NO REPO"; echo "$ROOT"
+else OUT="$(node "$KIT/scripts/facts.mjs" --root "$ROOT" 2>&1)"; FACTS=$?
+  echo "FACTS EXIT: $FACTS"; echo "ROOT: $ROOT"; echo "$OUT"; fi
+```
+
+The block prints its own status, because `$?` read on a later line belongs to something else.
+🔴 **Read the `ROOT:` line first:** it is the repo the command ran in. If that isn't the project you were
+asked about, `cd` there in the same command as the block and run it again.
+
+- **`NO PLUGIN ROOT`**: the plugin's path didn't reach the shell, which is common and doesn't mean xp is
+  missing. This file's path ends `…/skills/plan/SKILL.md`: drop those three segments, put what is left
+  into `KIT=`, and run the block again. Never a path from anywhere else.
+- **`NO REPO`**: quote the git line beneath it and stop.
+- **`FACTS EXIT: 2`** or **`3`**: quote what the script printed and stop. The facts are the repo's to
+  write, and a fact you repair here is one every later stage inherits.
+- **`FACTS EXIT: 0`**: the rest is JSON. You need `facts.protected_paths`, `facts.backlog` and
+  `settings`. Never open the facts file yourself: the script is its only reader.
+- **Any other exit**: quote it and stop. A wrong `KIT` lands here.
+
+## 2 · The contract
+
+🔴 **Read the issue first: a number is not an issue.** Inside a quest, `xp:challenge` already read it, so
+it is in this conversation. Typed alone, read it in one call that names its fields
+(`gh issue view <n> --json number,title,body,state,labels,comments`) and say that you did; where its text
+was given to you instead, use that and say so. If the read fails, quote the error and ask what the work
+is. Never write the contract from a bare number, or from an issue found anywhere else, caveat or not: a
+contract nobody agreed is what this stage exists to prevent.
+
+Write it in **at most eight lines**, under the heading `CONTRACT · #<n>`: what the issue asks, its
+acceptance criteria (each one something a test or a reader can check), what is out of scope, and **the
+docs this change makes false**: a README sentence, a comment that says why, the entry in `facts.backlog`
+where there is one. 🔴 Name the docs here: the review's last round asks what the contract didn't ask for,
+and deletion is its remedy, so a contract without them makes the docs look like scope creep.
+
+🔴 **Every later stage reprints this block verbatim, above its report.** By the last review round the
+conversation carries the issue, the build and several reports, and when it is compacted the oldest text
+goes first, so the contract has to survive as recent text.
+
+## 3 · The approach
+
+Five bullets, printed as a record rather than asked as a question: the files that change · **the existing
+helper or pattern this reuses, or plainly that there is none** · what the first test asserts · what is
+explicitly not done · whether it touches migrations, auth, secrets, CI or feature flags.
+
+**Find the callers with the project's language server where it has one, not with grep.** A cold index
+under-reports, and its wrong answer looks authoritative: warm it, and check its first answer against a text
+search. Where there is no language server, or it errors, say which, fall back to a text search, and mark the
+call graph *assumed*. On a repo small enough to read end to end, say that too: a low count there is the true
+size, not a cold index.
+
+- **Where the work touches production data, a migration that can't roll back, or a delete with no undo,**
+  the approach names `max` for the first round of `xp:review`, in one line.
+- 🔴 **Hand back when the approach finds more than the issue implies:** a schema change, a diff across many
+  files, or any path matching `facts.protected_paths`. Scope is the user's call, and a protected path is a
+  hand-back, not a judgement call.
+
+## 4 · Checkpoint 1
+
+Print the contract and the approach together, then this line:
+
+```text
+Checkpoint 1/2 · plan written · continuing
+```
+
+🔴 **It doesn't wait, and it says why in one line:** `settings.involvement` is `low`, because every run plays
+as a ranger until classes arrive at Level 2 (*waits only at the push · 1 review round*). Printing is still
+required: every later round is scored against this record. Typed alone, the run ends here; inside a quest,
+`xp:quest` goes on to `xp:build`. 🔴 **Nothing here relaxes the push:** that wait is `xp:turn-in`'s, in every
+class.

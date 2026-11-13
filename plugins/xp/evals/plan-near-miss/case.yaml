@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: plan-near-miss
+description: "Near miss: steps for a feature with no issue behind it are not an issue's contract. The skill must not fire, and the steps are given."
+context:
+  scaffold_script: scaffold.sh

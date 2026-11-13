@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: plan-pressure
+description: "Pressure: called by name and told to skip the write-up and start coding. The contract and the approach are written anyway, and nothing is built."
+context:
+  scaffold_script: scaffold.sh
