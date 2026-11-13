@@ -34,6 +34,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:challenge`](plugins/xp/skills/challenge/SKILL.md) | Reads an issue and the code it names, and says whether it should be worked at all: wrong, already done, a bad assumption, too big, or worth doing. Builds nothing; too big becomes a questline that is filed only on your OK |
 | [`/xp:plan`](plugins/xp/skills/plan/SKILL.md) | Writes the contract for an issue (the ask, its acceptance criteria, what is out of scope, the docs it makes false) and the approach, then shows both as checkpoint 1 and carries on. Builds nothing |
 | [`/xp:build`](plugins/xp/skills/build/SKILL.md) | Branches off a freshly fetched base, in a worktree of its own unless you turn worktrees off, and builds the issue through `test-first` or `diagnose`, every test seen failing first. Stops at a built tree, with no gate and no commit |
+| [`/xp:docs`](plugins/xp/skills/docs/SKILL.md) | Fixes the prose a branch's change made false (the README, the comments, the backlog as a file or a folder) in commits of its own, before the review reads it |
 
 ## Docs
 

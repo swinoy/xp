@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: docs-falsified
+description: "Plain: a built branch whose change makes a README sentence and a backlog entry false. Both are fixed and committed on the branch."
+context:
+  scaffold_script: scaffold.sh

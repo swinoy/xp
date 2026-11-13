@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: docs-near-miss
+description: "Near miss: a typo fix asked for on its own is not the docs stage. The skill must not fire, and the typo is fixed."
+context:
+  scaffold_script: scaffold.sh
