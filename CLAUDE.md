@@ -36,16 +36,22 @@ The scrub test checks the author and committer email of every commit, and the em
 use; a GitHub noreply address is the only kind that passes. Claude is credited the usual way, as a
 co-author on commits.
 
-**Merging a pull request makes a commit too.** A merge on github.com is committed by GitHub
+**Merging a pull request can make a commit too.** A merge on github.com is committed by GitHub
 (`noreply@github.com`, which passes) but authored with whatever email the account picks, and that is the
 noreply address only while "Keep my email addresses private" is on in the account's email settings.
-Check that the merge box shows the noreply address before merging, or merge from the command line:
+Asked to use the noreply address anyway, GitHub refused it ("Invalid email address" from
+`gh pr merge --author-email`, 2026-11-13). So merge by fast-forward: it makes no new commit, and GitHub
+marks the pull request merged once `main` contains its head.
 
 ```bash
-gh pr merge <number> --merge --author-email 28689242+swinoy@users.noreply.github.com
+git fetch origin
+git switch main
+git merge --ff-only origin/<branch>
+git push origin main
 ```
 
-Any other address on `main` turns CI red, and the only fix is rewriting `main`.
+If `main` has moved on, merge `main` into the branch first and let CI pass again. Any address on `main`
+that isn't a noreply one turns CI red, and the only fix is rewriting `main`.
 
 ## The promotion invariant
 
