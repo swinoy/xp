@@ -1,0 +1,29 @@
+name: drift
+
+# The two skills xp copied from mattpocock/skills (D24): each footer's pin, compared with the upstream
+# folder it was copied from. Red when that folder has moved past its pin, so taking a change from there is
+# a decision, ported by hand, never a surprise; nothing is synced. It reaches the network, so it is not
+# part of ci.yml: weekly, the cadence a dependency bot uses, and on demand. It only turns red; it opens
+# no issue.
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The token lifts the GitHub API's limit for anonymous calls; it reads public repos only.
+      - run: node scripts/drift.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}

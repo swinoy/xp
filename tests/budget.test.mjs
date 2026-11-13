@@ -63,11 +63,16 @@ describe('the skill budgets (D36)', () => {
       [{ 'SKILL.md': skillText(20), 'SIDECAR.md': sidecar(BUDGETS.sidecarLines + 1) }, /skills\/planted\/SIDECAR\.md is 201 lines, over a sidecar's budget of 200/],
       [{ 'SKILL.md': skillText(20), 'scripts/deep/x.sh': sidecar(BUDGETS.sidecarLines + 1) }, /skills\/planted\/scripts\/deep\/x\.sh is 201 lines/],
       [{ ...atLimit, 'one-more.md': sidecar(1) }, /skills\/planted\/ is 401 lines in all, over a skill's budget of 400/],
+      // The closing `---` joined to the description: the next `---` alone is the body's footer rule.
+      [{ 'SKILL.md': '---\nname: planted\ndescription: Runs it.---\n\n# Planted\n\nSome text.\n\n---\n_A footer._\n' }, /SKILL\.md has a frontmatter that never closes: line 7 is not a `key: value` line/],
+      [{ 'SKILL.md': '---\nname: planted\ndescription: Runs it.\n' }, /never closes: no `---` line ends it/],
+      [{ 'SKILL.md': '# Planted\n\n---\nname: planted\n---\n' }, /has no frontmatter/],
+      [{ 'SKILL.md': '---\nname: planted\n# a comment\ndescription: >-\n  Runs it\n\n  and more.\n---\n# Planted\n' }, /never closes/, 'pass'],
     ];
     for (const [files, expected, pass] of planted) {
       const problems = budgetProblems('planted', Object.fromEntries(Object.entries(files).filter(([, t]) => t !== undefined)));
       if (pass) {
-        assert.deepEqual(problems, [], `a folded description of exactly ${BUDGETS.descriptionChars} characters is within budget`);
+        assert.deepEqual(problems, [], `planted ${Object.keys(files).join(", ")} is within every budget, so it must pass`);
         continue;
       }
       assert.ok(problems.some((p) => expected.test(p)), `planted ${Object.keys(files).join(', ')} should be named as ${expected}, got ${JSON.stringify(problems)}`);

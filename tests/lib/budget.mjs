@@ -45,6 +45,26 @@ export function frontmatterDescription(text) {
 }
 
 /**
+ * Why a SKILL.md's frontmatter isn't a closed block of `key: value` lines, or null when it is. A fence
+ * whose closing `---` got joined to the line above never closes, and the next `---` alone on a line is
+ * the body's own rule: a reader that stops there takes the body for frontmatter and finds the keys it
+ * wants all the same, so the break goes unseen. Claude Code may read that skill as having none.
+ */
+export function frontmatterProblem(text) {
+  const open = /^﻿?---[ \t]*\r?\n/.exec(text);
+  if (!open) return 'has no frontmatter: its first line must be `---`';
+  const rows = lines(text.slice(open[0].length));
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i];
+    if (/^---[ \t]*$/.test(row)) return null;
+    // A key at column 0, a line indented below one, a comment, or a blank line.
+    if (row.trim() === '' || /^[ \t]/.test(row) || /^#/.test(row) || /^[A-Za-z_][\w-]*[ \t]*:/.test(row)) continue;
+    return `has a frontmatter that never closes: line ${i + 2} is not a \`key: value\` line, so the body began before a closing \`---\``;
+  }
+  return 'has a frontmatter that never closes: no `---` line ends it';
+}
+
+/**
  * Every way one skill folder breaks a budget, as sentences; empty when it keeps them all.
  * @param {string} name  the skill's folder name under skills/
  * @param {Record<string, string|null>} files  each file's path inside the folder (with `/`) -> its text, or null when binary
@@ -58,6 +78,8 @@ export function budgetProblems(name, files) {
   } else {
     const n = lineCount(skill);
     if (n > BUDGETS.skillLines) problems.push(`${where('SKILL.md')} is ${n} lines, over its budget of ${BUDGETS.skillLines}`);
+    const fence = frontmatterProblem(skill);
+    if (fence) problems.push(`${where('SKILL.md')} ${fence}`);
     const description = frontmatterDescription(skill);
     if (!description?.trim()) {
       problems.push(`${where('SKILL.md')} has no description, so Claude can't tell when to use it`);

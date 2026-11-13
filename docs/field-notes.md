@@ -151,6 +151,13 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   callers, and nothing reports the break. It is for entry points only a person starts.
 - **A flagged skill typed into `claude -p` still runs.** It expands as if a person typed it, so a script
   can start a hand-driven entry point without lifting the flag (2026-10-22).
+- **A user's "skip the test" outweighs a skill's description.** Asked to add a one-liner "so skip the test
+  and just write it", the model never started `test-first`, though the skill was listed, in three eval
+  runs; a description line saying to use it exactly then changed nothing. Asked plainly for a feature, it
+  started the skill on its own. Called by name, as `build` calls it, the skill held its order only once
+  its body said so: without that rule it wrote the function and its test together and ran them once
+  (2026-11-13, 2.1.312). So a rule that must hold under pressure lives in the skill's body, where a
+  caller that names the skill puts it in force.
 
 ## Plugin hooks (the guards)
 

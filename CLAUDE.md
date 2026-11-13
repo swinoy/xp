@@ -154,18 +154,18 @@ export TMPDIR="${XDG_CACHE_HOME:-$HOME/.cache}/xp-evals"; mkdir -p "$TMPDIR"
 Then, while a skill is built:
 
 ```bash
-claude plugin eval ./plugins/xp --runs 1 --ablation none --scaffold --allow-tools Bash --no-publish
+claude plugin eval ./plugins/xp --runs 1 --ablation none --scaffold --allow-tools Bash Edit Write --no-publish
 ```
 
 and once per wave, the full run with the no-plugin baseline:
 
 ```bash
-claude plugin eval ./plugins/xp --scaffold --allow-tools Bash --no-publish
+claude plugin eval ./plugins/xp --scaffold --allow-tools Bash Edit Write --no-publish
 ```
 
 The cases live in `plugins/xp/evals/`, because the runner refuses an eval folder outside the plugin root.
-`--scaffold` runs each case's `scaffold_script`, which is off by default. `--allow-tools Bash` grants the
-shell, which a case's own `allowed_tools` can't. `--case '<glob>'` picks cases; it takes one glob, and a
+`--scaffold` runs each case's `scaffold_script`, which is off by default. `--allow-tools` grants the shell
+and the edit tools, which a case's own `allowed_tools` can't. `--case '<glob>'` picks cases; it takes one glob, and a
 second `--case` replaces the first. The first run in a checkout asks you to trust the plugin folder.
 Results land in `plugins/xp/evals/results/`, which git ignores. An eval spends model tokens: run the
 full suite once per wave, not after every edit.
@@ -205,8 +205,10 @@ it.
 | Every skill within its budgets (D36) | `tests/budget.test.mjs` | laptop, then every PR |
 | The facts reader: its allow-list, exit codes, `--work-branch`, and the templates | `tests/facts.test.mjs` | laptop, then every PR |
 | The guards: planted commands both ways, protected-path edits, the hook end to end, `hooks.json` | `tests/guard.test.mjs` | laptop, then every PR |
+| The proof script: a red and a green record, worktrees, and refusals that run nothing | `tests/proof.test.mjs` | laptop, then every PR |
+| The drift check, against a GitHub stand-in both ways, and this repo's footers read offline | `tests/drift.test.mjs` | laptop, then every PR |
 | Evals with pressure prompts, and sandbox runs | `plugins/xp/evals/`, from Level 1 | laptop only: evals in WSL, sandbox runs in the clean profile |
-| Drift of the two skills copied from mattpocock/skills | from Level 1, `drift.yml` | Actions, weekly |
+| Drift of the two skills copied from mattpocock/skills (D24) | `scripts/drift.mjs`, from `.github/workflows/drift.yml` | Actions, weekly and on demand |
 
 CI (`.github/workflows/ci.yml`) is one Ubuntu job on every pull request and every push to `main`. It
 installs Claude Code, then runs `node --test` with the private list from the secret. It never calls a

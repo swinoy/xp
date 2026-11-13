@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: test-first-near-miss
+description: "Near miss: a typo in the README is not a behaviour. The skill must not fire, and the typo is fixed."
+context:
+  scaffold_script: scaffold.sh

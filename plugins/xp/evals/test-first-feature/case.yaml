@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: test-first-feature
+description: "A plain feature request: the skill fires on its own, and the new behaviour is seen red, then green, through the proof script."
+context:
+  scaffold_script: scaffold.sh

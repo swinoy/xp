@@ -1,0 +1,140 @@
+// The proof script, plugins/xp/scripts/proof.mjs: it runs one test command and records it as red or
+// green, the receipts a later script reads instead of the chat. Run as a skill runs it, as a child
+// process, in throwaway repos: a failing command must leave a red record and a passing one a green
+// record, in that order; a call it refuses must run nothing at all.
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
+
+import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
+
+const SCRIPT = join(PLUGIN, 'scripts', 'proof.mjs');
+const proof = await import(pathToFileURL(SCRIPT).href);
+
+const made = [];
+after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+/** A repo on a work branch with one commit, and its folder. */
+function repo() {
+  const dir = fixtureRepo('xp-proof-');
+  made.push(dir);
+  writeFileSync(join(dir, 'README.md'), 'a repo for the proof script\n');
+  commitAll(dir, 'base');
+  git(dir, 'switch', '-q', '-c', 'feat/count-left');
+  return dir;
+}
+
+/** Runs the script as a skill does: `node proof.mjs <args>` in `cwd`. */
+const run = (cwd, ...args) => spawnSync(process.execPath, [SCRIPT, ...args], { cwd, encoding: 'utf8', timeout: 60_000 });
+const records = (dir) => proof.readRecords(join(dir, '.git', 'xp', 'proof.jsonl'));
+/** A command that leaves `ran.txt` behind, so a refusal can be shown to have run nothing. */
+const marker = ['node', '-e', "require('fs').writeFileSync('ran.txt', '')"];
+
+describe('proof.mjs records each test run', () => {
+  it('records a failing command as red and a passing one as green, in order, with the branch and commit', () => {
+    const dir = repo();
+    const red = run(dir, '--root', dir, '--behaviour', 'counts the to-dos left', '--', 'node', '-e', "console.log('the test ran'); process.exit(1)");
+    assert.equal(red.status, 1, red.stderr);
+    assert.match(red.stdout, /the test ran\n[\s\S]*PROOF: red \(exit 1\) · counts the to-dos left · recorded in /);
+    const green = run(dir, '--root', dir, '--behaviour', 'counts the to-dos left', '--', 'node', '-e', 'process.exit(0)');
+    assert.equal(green.status, 0, green.stderr);
+    assert.match(green.stdout, /PROOF: green \(exit 0\)/);
+    const [first, second] = records(dir);
+    const head = git(dir, 'rev-parse', 'HEAD');
+    assert.deepEqual(
+      [first, second].map((r) => [r.result, r.exit, r.behaviour, r.branch, r.head]),
+      [
+        ['red', 1, 'counts the to-dos left', 'feat/count-left', head],
+        ['green', 0, 'counts the to-dos left', 'feat/count-left', head],
+      ],
+    );
+    assert.ok(Date.parse(first.at) <= Date.parse(second.at));
+  });
+
+  it('takes one word as a command line as written, and quotes several again for the shell', () => {
+    assert.equal(proof.commandLine(['npm test -- --grep "adds a to-do"']), 'npm test -- --grep "adds a to-do"');
+    assert.equal(proof.commandLine(['node', '-e', "console.log('hi')"], 'posix'), `node -e 'console.log('\\''hi'\\'')'`);
+    assert.equal(proof.commandLine(['node', '--test', 'todo.test.js'], 'posix'), 'node --test todo.test.js');
+    assert.equal(proof.commandLine(['node', '-e', 'say("hi")'], 'cmd'), 'node -e "say(""hi"")"');
+    const dir = repo();
+    const r = run(dir, '--root', dir, '--behaviour', 'quoting', '--', 'node', '-e', "process.stdout.write('a b' + \"c\")");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^a bc/);
+  });
+
+  it("records a linked worktree's runs in the repo's common git folder, under the worktree's branch", () => {
+    const dir = repo();
+    const tree = mkdtempSync(join(tmpdir(), 'xp-proof-tree-'));
+    made.push(tree);
+    rmSync(tree, { recursive: true, force: true });
+    git(dir, 'worktree', 'add', '-q', '-b', 'feat/other', tree);
+    const r = run(tree, '--root', tree, '--behaviour', 'in a worktree', '--', 'node', '-e', 'process.exit(1)');
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.deepEqual(records(dir).map((x) => [x.branch, x.result]), [['feat/other', 'red']]);
+    const listed = JSON.parse(run(tree, '--root', tree, '--list').stdout);
+    assert.deepEqual(listed.records.map((x) => x.behaviour), ['in a worktree']);
+    assert.deepEqual(JSON.parse(run(dir, '--root', dir, '--list').stdout).records, [], 'another branch lists only its own');
+  });
+
+  it('skips a line it cannot read rather than trust it', () => {
+    const dir = repo();
+    run(dir, '--root', dir, '--behaviour', 'one', '--', 'node', '-e', 'process.exit(0)');
+    writeFileSync(join(dir, '.git', 'xp', 'proof.jsonl'), `${readFileSync(join(dir, '.git', 'xp', 'proof.jsonl'), 'utf8')}{not json\n`);
+    run(dir, '--root', dir, '--behaviour', 'two', '--', 'node', '-e', 'process.exit(1)');
+    assert.deepEqual(records(dir).map((x) => [x.behaviour, x.result]), [['one', 'green'], ['two', 'red']]);
+  });
+});
+
+describe('proof.mjs runs nothing it refuses', () => {
+  it('CONTROL: the marker command leaves its file when it does run', () => {
+    const dir = repo();
+    assert.equal(run(dir, '--root', dir, '--behaviour', 'marker', '--', ...marker).status, 0);
+    assert.ok(existsSync(join(dir, 'ran.txt')));
+  });
+
+  for (const [what, args, code] of [
+    ['no --root', ['--behaviour', 'x', '--', ...marker], 2],
+    ['no --behaviour', ['--root', '.', '--', ...marker], 2],
+    ['no command after --', ['--root', '.', '--behaviour', 'x', '--'], 2],
+    ['an unknown argument', ['--root', '.', '--behaviour', 'x', '--fast', '--', ...marker], 2],
+    ['--list with a command', ['--root', '.', '--list', '--', ...marker], 2],
+    ['--behaviour twice', ['--root', '.', '--behaviour', 'x', '--behaviour', 'y', '--', ...marker], 2],
+  ]) {
+    it(`exits ${code} on ${what}`, () => {
+      const dir = repo();
+      const r = run(dir, ...args);
+      assert.equal(r.status, code, r.stdout + r.stderr);
+      assert.match(r.stderr, /^proof\.mjs: .+\nusage: /);
+      assert.equal(existsSync(join(dir, 'ran.txt')), false);
+      assert.deepEqual(records(dir), []);
+    });
+  }
+
+  it('exits 3 outside a git repo, before the command runs', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'xp-proof-norepo-'));
+    made.push(dir);
+    const r = run(dir, '--root', dir, '--behaviour', 'x', '--', ...marker);
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.match(r.stdout, /PROOF: not recorded · .* is not inside a git repo/);
+    assert.equal(existsSync(join(dir, 'ran.txt')), false);
+  });
+
+  it('exits 3 on a command the guard would deny or ask about, and runs none of it', () => {
+    const dir = repo();
+    const victim = mkdtempSync(join(tmpdir(), 'xp-proof-victim-'));
+    made.push(victim);
+    const deny = run(dir, '--root', dir, '--behaviour', 'x', '--', 'rm', '-rf', victim);
+    assert.equal(deny.status, 3, deny.stdout + deny.stderr);
+    assert.match(deny.stdout, /PROOF: not recorded · .*guard would deny/);
+    assert.ok(existsSync(victim), 'the folder rm -rf named is still there');
+    const ask = run(dir, '--root', dir, '--behaviour', 'x', '--', 'npm test && git push origin feat/count-left');
+    assert.equal(ask.status, 3, ask.stdout + ask.stderr);
+    assert.match(ask.stdout, /guard would ask about/);
+    assert.deepEqual(records(dir), []);
+  });
+});
