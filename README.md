@@ -29,6 +29,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 |---|---|
 | [`/xp:gate`](plugins/xp/skills/gate/SKILL.md) | Runs the project's gate, the one command its facts name, and shows its real output. Changes nothing, and a repo with `gate: none` is reported as unverified, never as passed |
 | [`/xp:test-first`](plugins/xp/skills/test-first/SKILL.md) | Builds one behaviour at a time, each test seen failing before the code that makes it pass, with every red and green run recorded by the proof script |
+| [`/xp:diagnose`](plugins/xp/skills/diagnose/SKILL.md) | Finds a bug's cause with a feedback loop first, then ranked hypotheses, then a fix whose regression test is seen failing first |
 
 ## Docs
 
@@ -64,10 +65,10 @@ Evals run in WSL, and sandbox runs in a Claude Code profile where only xp is loa
 
 Made by Robert Braun. Ported from the author's earlier private plugins.
 
-- [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): xp's `test-first` is its own copy of the
-  `tdd` skill there, and `diagnose` will be its copy of `diagnosing-bugs`, each pinned to the commit it was
-  copied from and credited in its footer, with the licence text in [LICENSES/](LICENSES/mattpocock-MIT.txt).
-  A weekly check goes red when either moves on upstream. For the whole set, install that plugin.
+- [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): xp's `test-first` and `diagnose` are
+  its own copies of the `tdd` and `diagnosing-bugs` skills there, each pinned to the commit it was copied
+  from and credited in its footer, with the licence text in [LICENSES/](LICENSES/mattpocock-MIT.txt). A
+  weekly check goes red when either moves on upstream. For the whole set, install that plugin.
 - [obra/superpowers](https://github.com/obra/superpowers): two ideas and no skills. Every eval gets
   pressure prompts that are written first and seen to fail. Reviewer comments become findings, and each
   one is checked against the code. A third idea, Claude Code's own worktree tools before plain git, gave

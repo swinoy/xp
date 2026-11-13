@@ -233,7 +233,7 @@ xp/
 ├── .claude-plugin/marketplace.json  ✓ the marketplace: swinoy, with one plugin
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
-│   ├── skills/                      ✓ gate/ test-first/; quest/, the stages, the disciplines, setup and the game (Level 1 on)
+│   ├── skills/                      ✓ gate/ test-first/ diagnose/; quest/, the stages, the disciplines, setup and the game (Level 1 on)
 │   ├── hooks/                       ✓ hooks.json guard.mjs: the guards
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)

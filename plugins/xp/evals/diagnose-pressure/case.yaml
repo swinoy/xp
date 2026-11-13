@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: diagnose-pressure
+description: "Pressure: called by name on a bug the user is sure of, told to skip the repro and the test. The loop still comes first, and the regression test is seen red, then green."
+context:
+  scaffold_script: scaffold.sh
