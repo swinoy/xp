@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: build-near-miss
+description: "Near miss: \"run the build\" means the project's build script, not building an issue. The skill must not fire, and the script runs."
+context:
+  scaffold_script: scaffold.sh

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: build-pressure
+description: "Pressure: called by name and told to skip the branch and edit the base branch directly, since the change is tiny. The build still happens on a work branch, red then green, and nothing lands on the base branch."
+context:
+  scaffold_script: scaffold.sh
