@@ -116,11 +116,15 @@ export function commits(cwd, revs) {
     });
 }
 
-/** "<sha> author <email>" for every author or committer email that isn't a noreply address. */
+/**
+ * "<sha> author" or "<sha> committer" for every author or committer email that isn't a noreply address.
+ * The address itself is left out: a CI log turns public with the repo, and printing the address would
+ * publish the very thing this check keeps out. `git log -1 --format='%ae %ce' <sha>` shows it locally.
+ */
 export function nonNoreply(cwd, revs) {
   return commits(cwd, revs).flatMap((c) => [
-    ...(isNoreply(c.authorEmail) ? [] : [`${c.sha.slice(0, 7)} author ${c.authorEmail}`]),
-    ...(isNoreply(c.committerEmail) ? [] : [`${c.sha.slice(0, 7)} committer ${c.committerEmail}`]),
+    ...(isNoreply(c.authorEmail) ? [] : [`${c.sha.slice(0, 7)} author`]),
+    ...(isNoreply(c.committerEmail) ? [] : [`${c.sha.slice(0, 7)} committer`]),
   ]);
 }
 

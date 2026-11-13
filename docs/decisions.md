@@ -368,3 +368,7 @@ Not decisions yet: design items found along the way, for the plan of the level t
 - **Fork pull requests:** once the repo is public, a pull request from a fork runs CI without the
   `XP_SCRUB_NAMES` secret, so the names scan fails there by design. Level 2's going-public step decides
   how outside contributions get that scan.
+- **Commits taken off a branch stay reachable:** a commit removed from `main` by a force-push can still
+  be opened by its SHA, for example from the pull request that merged it. The going-public check looks
+  for such commits too, and where one carries an address that isn't a noreply one, asks GitHub Support to
+  purge it before the flip.

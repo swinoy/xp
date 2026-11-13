@@ -259,10 +259,12 @@ describe('(c) commit emails', () => {
       commitAll(history, 'clean', { author: ok });
       assert.deepEqual(nonNoreply(history, ['HEAD']), [], 'a clean history must pass, or the planted cases prove nothing');
       commitAll(history, 'a work email', { author: 'dev@example.com', committer: ok });
+      const workEmail = git(history, 'rev-parse', 'HEAD').slice(0, 7);
       commitAll(history, 'a stray committer', { author: ok, committer: 'ci@example.com' });
-      const hits = nonNoreply(history, ['HEAD']).join('\n');
-      assert.match(hits, /author dev@example\.com/);
-      assert.match(hits, /committer ci@example\.com/);
+      const strayCommitter = git(history, 'rev-parse', 'HEAD').slice(0, 7);
+      const hits = nonNoreply(history, ['HEAD']);
+      assert.deepEqual(hits.toSorted(), [`${workEmail} author`, `${strayCommitter} committer`].toSorted());
+      assert.ok(!hits.some((h) => h.includes('@')), 'a finding names the commit, never the address, which a CI log would publish');
 
       // GitHub tests a pull request on a merge commit of its own; that one is skipped, the rest is read.
       commitAll(merge, 'base', { author: ok });
@@ -277,7 +279,11 @@ describe('(c) commit emails', () => {
       const onPullRequest = historyRevs(merge, { GITHUB_EVENT_NAME: 'pull_request', GITHUB_SHA: sha });
       assert.equal(onPullRequest.length, 2, 'a pull_request run reads both parents of the test merge');
       assert.deepEqual(nonNoreply(merge, onPullRequest), []);
-      assert.match(nonNoreply(merge, historyRevs(merge, {})).join('\n'), /merge@example\.com/, 'anywhere else, a merge commit is read like any other');
+      assert.deepEqual(
+        nonNoreply(merge, historyRevs(merge, {})),
+        [`${sha.slice(0, 7)} author`, `${sha.slice(0, 7)} committer`],
+        'anywhere else, a merge commit is read like any other',
+      );
     } finally {
       rmSync(history, { recursive: true, force: true });
       rmSync(merge, { recursive: true, force: true });
@@ -289,7 +295,12 @@ describe('(c) commit emails', () => {
     assert.ok(controlPassed, CONTROL_FIRST);
     const revs = historyRevs(REPO);
     if (!revs) return t.skip('no commits yet; the check below covers the identity the first one will use');
-    assert.deepEqual(nonNoreply(REPO, revs), []);
+    const hits = nonNoreply(REPO, revs);
+    assert.deepEqual(
+      hits,
+      [],
+      `not a GitHub noreply address: ${hits.join(', ')}. See each one locally with git log -1 --format='%ae %ce' <sha>, and fix the history before anything else lands on it`,
+    );
   });
 
   it('the next commit made here will use a GitHub noreply address', (t) => {

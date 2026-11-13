@@ -36,6 +36,17 @@ The scrub test checks the author and committer email of every commit, and the em
 use; a GitHub noreply address is the only kind that passes. Claude is credited the usual way, as a
 co-author on commits.
 
+**Merging a pull request makes a commit too.** A merge on github.com is committed by GitHub
+(`noreply@github.com`, which passes) but authored with whatever email the account picks, and that is the
+noreply address only while "Keep my email addresses private" is on in the account's email settings.
+Check that the merge box shows the noreply address before merging, or merge from the command line:
+
+```bash
+gh pr merge <number> --merge --author-email 28689242+swinoy@users.noreply.github.com
+```
+
+Any other address on `main` turns CI red, and the only fix is rewriting `main`.
+
 ## The promotion invariant
 
 **A shipped skill is in `plugins/xp/.claude-plugin/plugin.json`'s `skills` array, has its folder at

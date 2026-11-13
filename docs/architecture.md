@@ -220,4 +220,5 @@ takes a minute or two.
    path, every commit message and commit name, the branch, and on a pull request its title and body.
    CI fails without the list; elsewhere, with no list, the scan is skipped and says so.
 3. **Commit emails.** Every commit's author and committer email is a GitHub noreply address, and so is
-   the email the next local commit will use.
+   the email the next local commit will use. A failure names the commit and whether its author or its
+   committer is at fault, never the address itself, because a CI log turns public with the repo.
