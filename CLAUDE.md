@@ -92,8 +92,9 @@ greater than the base's. At Level 1 every pull request bumps the patch (0.0.x); 
 | Each sidecar file in the skill's folder | 200 lines |
 | The whole skill folder | 400 lines |
 
-A port is cut to fit; it never fits by raising a number. Raising a budget is a decision with its own entry
-in `docs/decisions.md`, not an edit to the test.
+`tests/budget.test.mjs` checks every folder under `plugins/xp/skills/`. A port is cut to fit; it never
+fits by raising a number. Raising a budget is a decision with its own entry in `docs/decisions.md`, not an
+edit to the test.
 
 ## The dev loop
 
@@ -192,6 +193,7 @@ it.
 | Both `--strict` validations (needs `claude` on PATH) | `tests/validate.test.mjs` | laptop, then every PR |
 | A version bump whenever `plugins/xp/` changed | `tests/version.test.mjs` | laptop, then every PR |
 | The scrub: machine paths, private names, noreply emails | `tests/scrub.test.mjs` | laptop, then every PR |
+| Every skill within its budgets (D36) | `tests/budget.test.mjs` | laptop, then every PR |
 | Evals with pressure prompts, and sandbox runs | `plugins/xp/evals/`, from Level 1 | laptop only: evals in WSL, sandbox runs in the clean profile |
 | Drift of the two skills copied from mattpocock/skills | from Level 1, `drift.yml` | Actions, weekly |
 
