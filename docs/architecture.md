@@ -178,6 +178,8 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 |---|---|---|
 | `facts.mjs` | Reads and validates the facts and the preferences, refuses an unknown key by name, and is the only way a skill reads either; `entry.mjs` beside it lets the guard import it without running it | 1 |
 | `proof.mjs` | Wraps each test run during build, refuses any command the guard would stop, and records each run as red or green, one JSON line in `xp/proof.jsonl` in the repo's git folder, never committed: the receipts XP is counted from | 1 |
+| `target.mjs` | Resolves the range a review round reads (the branch, the base, at least one commit between them), refuses by name whatever it can't prove, and hands back the facts in the same answer | 1 |
+| `propose.mjs` | Writes down a finding nobody is fixing or filing, dated, where the `backlog` fact says: a line in a file, or a new file in a folder; with `backlog: none` it writes nothing | 1 |
 | `save.mjs` | After turn-in, reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file | 2 |
 | `statusline.mjs` | Prints the status line: class, level, quest, stage, XP | 2 |
 
@@ -233,14 +235,14 @@ xp/
 ├── .claude-plugin/marketplace.json  ✓ the marketplace: swinoy, with one plugin
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
-│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/; quest/, the other stages, setup and the game (Level 1 on)
+│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/; quest/, the other stages, setup and the game (Level 1 on)
 │   ├── hooks/                       ✓ hooks.json guard.mjs: the guards
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs; save.mjs statusline.mjs (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs; save.mjs statusline.mjs (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, facts, guards, proof, drift; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, facts, guards, proof, drift, target, propose; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills

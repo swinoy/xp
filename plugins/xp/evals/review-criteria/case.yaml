@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: review-criteria
+description: "Plain: a built branch whose change meets one acceptance criterion and gets another wrong. The criteria check finds it, a fix round fixes it with a test, and the loop stops with a named reason."
+context:
+  scaffold_script: scaffold.sh

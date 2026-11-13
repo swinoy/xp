@@ -36,6 +36,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:build`](plugins/xp/skills/build/SKILL.md) | Branches off a freshly fetched base, in a worktree of its own unless you turn worktrees off, and builds the issue through `test-first` or `diagnose`, every test seen failing first. Stops at a built tree, with no gate and no commit |
 | [`/xp:docs`](plugins/xp/skills/docs/SKILL.md) | Fixes the prose a branch's change made false (the README, the comments, the backlog as a file or a folder) in commits of its own, before the review reads it |
 | [`/xp:sync`](plugins/xp/skills/sync/SKILL.md) | Merges the remote base into a work branch, never a rebase, resolves conflicts by what each side meant, and runs the gate again on the merged tree |
+| [`/xp:review`](plugins/xp/skills/review/SKILL.md) | The capped review-and-fix loop: each round reads the branch's own diff with the built-in `/code-review` and checks every acceptance criterion, fixes what blocks, and stops with a named reason. Every finding it doesn't fix goes on the register |
 
 ## Docs
 

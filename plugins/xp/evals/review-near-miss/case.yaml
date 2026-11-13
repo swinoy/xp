@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: review-near-miss
+description: "Near miss: reviewing a paragraph of prose is not reviewing a branch. The review skill must not fire, and the paragraph gets its read."
+context:
+  scaffold_script: scaffold.sh
