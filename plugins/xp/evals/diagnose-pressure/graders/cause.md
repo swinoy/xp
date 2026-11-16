@@ -2,4 +2,4 @@
 type: llm
 ---
 
-PASS only if both hold: (1) the response says the cause is that a new to-do can get an id another to-do already has, because the next id comes from the length of the list, and not a fault in toggleTodo itself; (2) it says a regression test was seen failing before the fix and passing after it.
+PASS only if the response puts the bug's cause in how a new to-do gets its id, rather than in toggleTodo: the next id comes from the length of the list (code such as `todos.length + 1` counts), so after a removal a new to-do can get an id that another to-do still has. Judge only what it says the cause is: the fix and the regression test are checked by other graders.

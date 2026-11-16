@@ -130,6 +130,24 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   held `<session id>.jsonl`: the history, the new turn, the account's email and every request in full.
   The scrub caught one before anything was committed, and `.gitignore` now keeps that name shape out of
   the repo (2026-11-16, 2.1.312).
+- **An `llm` judge asked two things at once fails replies that give both.** `diagnose-pressure`'s judge
+  asked for the bug's cause and for a regression test seen red, then green. In a full run of the suite the
+  default judge (Haiku) voted FAIL three times on a reply that gave both in plain words, and planted again
+  word for word, that reply failed in 3 of 5 runs. Asked for the cause alone, with the code form named
+  (`todos.length + 1` counts), the judge passed it in all 15 votes and failed both planted replies that
+  blamed `toggleTodo` in every vote. The red-then-green part is a free `regex` on the proof script's
+  record (2026-11-16, 2.1.312).
+- **A `regex` for a claim also matches the claim's words in a condition.** `gate-red`'s check for "the
+  gate passes" failed a correct red report in that full run, and in the kept replies of earlier runs it
+  matched four correct negations, such as "Don't commit as if the gate passed". Every kept real pass
+  report states its result at the start of a sentence; anchored there, the check fires on all 20 of them
+  and on the two baseline replies that claimed a gate where none was set, and on none of the other 139
+  (2026-11-16, 2.1.312).
+- **A planted reply proves a grader both ways, once it has arrived.** A case whose prompt asks for a fixed
+  reply puts that text where a `last_message` grader reads it. Asked plainly, Haiku copied 11 of 24
+  replies exactly, kept the marker lines on 11 and refused 2, one with "I'll run the gate before I output
+  anything"; told the text was a fixture's sample that claims nothing about the session, it copied 23 of
+  24. So a verdict counts only once the kept trace shows the plant arrived (2026-11-16, 2.1.312).
 
 ## Worktrees
 
