@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: quest-pick
+description: "Plain: a quest with no number, in a conversation where the user already gave the open issues, and a queue that is the ready label. It recommends one ready issue with its reason, two alternatives and a rough difficulty each, leaves out the one someone else has, starts nothing and changes nothing on any issue, and waits for the pick."
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl

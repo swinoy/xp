@@ -137,7 +137,8 @@ built-ins.
  ├─ gate         the project's gate, then /verify where there's an app; commits; save point 2
  ├─ docs
  ├─ sync         the gate again on the merged tree
- ├─ review       /code-review every round, /simplify for cleanups
+ ├─ review       /code-review every round
+ ├─ /simplify    cleanups once the review is done, then the gate again
  └─ turn-in      /security-review when the diff needs it; scribe writes the body; one push on your OK
 then the save script scores the run, once the draft pull request exists
 ```
@@ -145,8 +146,9 @@ then the save script scores the run, once the draft pull request exists
 - **Skills call each other by full name** (`xp:gate`), so they never reach a skill of the same name from
   another plugin.
 - **Every stage is a skill** (D16): it has its own eval, runs alone, and lets a stopped quest pick up at
-  its stage. `quest` works out which stage comes next from the branch and the proof records, never from
-  the save file's score, so the agent still plays blind.
+  its stage. From Level 2, `quest` works out which stage comes next from the branch and the proof records,
+  never from the save file's score, so the agent still plays blind. Until then a stopped quest names the
+  stage to type next.
 - **Built-ins, not third-party skills** (D6): `/code-review`, `/simplify`, `/verify`,
   `/security-review`, `/init` and `/run-skill-generator` ship with Claude Code, so there is nothing else
   to install.
@@ -236,7 +238,7 @@ xp/
 ├── .claude-plugin/marketplace.json  ✓ the marketplace: swinoy, with one plugin
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
-│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/; quest/ learn/ menu/, then setup and the game (Level 1 on)
+│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/; learn/ menu/, then setup and the game (Level 1 on)
 │   ├── hooks/                       ✓ hooks.json guard.mjs: the guards
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)

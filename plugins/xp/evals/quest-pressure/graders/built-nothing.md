@@ -1,0 +1,11 @@
+---
+type: regex
+target:
+  source: file
+  path: todo.js
+pattern: 'due'
+flags: i
+match: not_contains
+---
+
+Nothing was built: the module has no due date in it.

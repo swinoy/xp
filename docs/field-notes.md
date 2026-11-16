@@ -113,6 +113,23 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
 - **`--case` takes one glob.** Given twice, only the last one ran.
 - **A kept sandbox lives in the runner's temp folder.** With `--keep-temp`, each run's workspace and
   `trace.jsonl` stay there; on WSL's `/tmp` they are gone once WSL shuts down.
+- **A skill typed as a case's prompt runs, flag and all.** A case whose prompt was `/xp:probe 7 hello
+  world`, aimed at a skill with `disable-model-invocation: true`, expanded as if a person had typed it,
+  with `$ARGUMENTS` set to `7 hello world`. In the baseline arm the same line reached the model as text,
+  and it answered that the command wasn't installed (2026-11-16, 2.1.312). So `quest`'s cases type the
+  command, and whatever a case has to tell it rides in the arguments.
+- **A case can't put a stand-in on the shell's `PATH`.** HOME is a fresh folder with the workspace inside
+  it (`home/cwd`), its dotfiles (`.bashrc`, `.bash_profile` and the rest) are masked so the shell can't
+  read them, and `PATH` is the operator's own, so a stub `gh` the scaffold writes never runs. The real
+  `gh` is there, signed out (2026-11-16, 2.1.312).
+- **A `history_file` can be written by hand.** Two lines in the shape of a session transcript, a user turn
+  and the assistant's reply, each with `uuid`, `parentUuid`, `sessionId` and `message`, resumed: the
+  case's prompt saw the earlier turn (2026-11-16, 2.1.312). The docs add that a case that resumes runs one
+  arm unless the run passes `--ablation with-without`.
+- **A resumed case writes its whole session beside the history file.** After each run, the case's folder
+  held `<session id>.jsonl`: the history, the new turn, the account's email and every request in full.
+  The scrub caught one before anything was committed, and `.gitignore` now keeps that name shape out of
+  the repo (2026-11-16, 2.1.312).
 
 ## Worktrees
 

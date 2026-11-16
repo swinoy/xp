@@ -38,6 +38,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:sync`](plugins/xp/skills/sync/SKILL.md) | Merges the remote base into a work branch, never a rebase, resolves conflicts by what each side meant, and runs the gate again on the merged tree |
 | [`/xp:review`](plugins/xp/skills/review/SKILL.md) | The capped review-and-fix loop: each round reads the branch's own diff with the built-in `/code-review` and checks every acceptance criterion, fixes what blocks, and stops with a named reason. Every finding it doesn't fix goes on the register |
 | [`/xp:turn-in`](plugins/xp/skills/turn-in/SKILL.md) | Proves a branch complete, shows the pull request body, the findings register and the push command together, and on your one typed OK files the findings, pushes once and opens a draft pull request. A person merges |
+| [`/xp:quest`](plugins/xp/skills/quest/SKILL.md) | Takes one issue to a draft pull request through every stage in order: the one you name, one it recommends from your queue, or a line of yours written up as a new issue on your OK. Both checkpoints show their result and carry on, and only the push waits for your typed OK. Only you start it |
 
 ## Docs
 

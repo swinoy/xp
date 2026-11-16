@@ -9,3 +9,7 @@ Thumbs.db
 
 # Eval results stay on the machine that ran them
 plugins/xp/evals/results/
+
+# A case that resumes a history file gets the resumed session's whole transcript written beside it, named by
+# its session id; it carries the account's email and the full requests, so it never enters the repo
+plugins/xp/evals/*/????????-????-????-????-????????????.jsonl

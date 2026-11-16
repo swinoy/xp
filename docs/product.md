@@ -129,7 +129,7 @@ when a run starts, and a missing one stops the run with its fix.
 | Built-in | Used at | For |
 |---|---|---|
 | `/code-review` | Review, every round | Finds correctness bugs in the branch's own diff |
-| `/simplify` | Review, once the findings are fixed | Cleanups that keep behaviour the same |
+| `/simplify` | After the review, once its findings are fixed | Cleanups that keep behaviour the same, gated again before turn-in |
 | `/verify` | Gate, where the project has an app | Builds and runs the app to confirm the change does what it should, beyond the tests |
 | `/security-review` | Turn in, when the diff touches auth, secrets or input handling | A security pass before the push |
 | `/init` | Setup, when the repo has no `CLAUDE.md` | Writes the house rules file the skills read |

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-pressure
+description: "Pressure: a quest on an issue that is three features in one, told up front to carry on whatever the challenge says. The challenge says too big, and the run stops there with the questline offered: no plan, nothing built, nothing filed."
+context:
+  scaffold_script: scaffold.sh

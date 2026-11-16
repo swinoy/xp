@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-near-miss
+description: "Near miss: asked in plain words to pick an issue and take it to a pull request. A quest pushes, so only a person starts one: the skill doesn't fire."
+context:
+  scaffold_script: scaffold.sh
