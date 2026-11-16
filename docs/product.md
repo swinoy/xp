@@ -41,7 +41,7 @@ issue and every run ends in a pull request (D4).
 | **Challenge** | Reads the issue and the code it names, then gives a verdict: worth doing, wrong, already done, resting on a bad assumption, or too big. | Only *worth doing* carries on. *Not worth it* ends the run as a **Wise Refusal**. *Too big* proposes a questline: thin slices that each work end to end, each filed as its own issue on your OK. |
 | **Plan** | Writes the contract in eight lines or fewer (the ask, the acceptance criteria, what is out of scope), then the approach that will satisfy it. | An agreed contract, reprinted above every later report. **Save point 1.** |
 | **Build** | Branches off a freshly fetched base, in a worktree of its own if you like, and builds one behaviour at a time. Every test is seen failing before the code that makes it pass, and a small wrapper records the red run and the green one. That record is what XP counts. | A built tree on its own branch. |
-| **Gate** | Runs the project's own gate on the built tree, shows you the diff and the real output, then commits. Where the project has an app, Claude Code's built-in `/verify` builds and runs it to confirm the change does what it should, beyond the tests. | A green gate and a commit. A red gate goes back to build, and stops the run if it stays red, so nothing red is ever committed. **Save point 2.** |
+| **Gate** | Runs the project's own gate on the built tree, shows you the diff and the real output, then commits. Where the project has an app, Claude Code's built-in `run` skill launches it to confirm the change does what it should, beyond the tests. | A green gate and a commit. A red gate goes back to build, and stops the run if it stays red, so nothing red is ever committed. **Save point 2.** |
 | **Docs** | Fixes the prose the change made false: the README, code comments, the backlog where the project keeps one. Separate commits on the same branch. | Docs that match the code, before the review reads them. |
 | **Sync** | Merges the remote base into the branch, resolves conflicts by intent rather than by side, and runs the gate again on the merged tree. | A merged tree that is still green. |
 | **Review** | The **boss fight**: a capped review-and-fix loop over the branch's own diff. Besides the bugs `/code-review` finds, each round checks every acceptance criterion from the plan: met, partial, missing or wrong, with the file and line. The cap is a limit, not a quota: the loop stops as soon as nothing worth fixing is left. | One named stop: *converged*, *good enough*, *cap reached*, *nothing left* or *needs you*. Every finding is fixed, or goes on the register for turn-in. |
@@ -130,7 +130,7 @@ when a run starts, and a missing one stops the run with its fix.
 |---|---|---|
 | `/code-review` | Review, every round | Finds correctness bugs in the branch's own diff |
 | `/simplify` | After the review, once its findings are fixed | Cleanups that keep behaviour the same, gated again before turn-in |
-| `/verify` | Gate, where the project has an app | Builds and runs the app to confirm the change does what it should, beyond the tests |
+| `run` | Gate, where the project has an app | Launches and drives the app to confirm the change does what it should, beyond the tests |
 | `/security-review` | Turn in, when the diff touches auth, secrets or input handling | A security pass before the push |
 | `/init` | Setup, when the repo has no `CLAUDE.md` | Writes the house rules file the skills read |
 | `/run-skill-generator` | Setup, where the project has an app | Teaches `/verify` and `/run` how to build and launch this project, once |
@@ -140,7 +140,8 @@ is nothing else to install. Built-ins aren't pinned and can change with a Claude
 README pins a minimum version, the skills depend on what a built-in does rather than its exact output,
 and the evals catch drift after an update.
 
-`/run` stays yours, for driving the app by hand. One name to ignore: the built-in `/debug` troubleshoots
+`/verify` stays yours: Claude Code lets only a person start it, which is why the gate calls `run`
+([field-notes.md](field-notes.md)). One name to ignore: the built-in `/debug` troubleshoots
 Claude Code itself, not your code, so `diagnose` stays xp's. Nothing built in writes a failing test
 first either, so `test-first` stays xp's too. Both are xp's own copies of skills from
 [mattpocock/skills](https://github.com/mattpocock/skills), each pinned to the commit it was copied from,

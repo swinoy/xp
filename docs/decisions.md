@@ -63,6 +63,10 @@ credit.
 **Why:** nothing else to install, and every "use it if it's installed" branch is a second behaviour to
 test.
 
+*Measured on 2026-11-16, while `quest` was built:* `/verify` is a skill only a person can start, so no
+stage can call it. The gate stage calls its model-invocable sibling, the built-in `run`, instead
+([field-notes.md](field-notes.md)).
+
 ## D7 · The full game ships at Level 2
 
 *2026-11-06 · the author*

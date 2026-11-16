@@ -121,9 +121,9 @@ Run it where `xp:build` worked: every command opens with `cd "<the WORKTREE path
 1. **`xp:gate`,** its real output shown as it says. 🔴 **A red gate goes back to the build once:** find the
    cause with `xp:diagnose`, every test run through the proof script as before, then `xp:gate` again.
    Still red: the run ends, nothing is committed, and the output is quoted.
-2. **`/verify`, where the project has an app** a person opens or runs (a page, a server, a command), given
-   the worktree's path: it runs the app to confirm the change does what the issue asked, beyond the tests.
-   Where it can't launch it here, say so in one line, and the app is reported unverified.
+2. **The built-in `run`, where the project has an app** a person opens or runs (a page, a server, a
+   command), given the worktree's path: it launches the app to confirm the change does what the issue
+   asked, beyond the tests. Where it can't launch it here, say so in one line: the app is unverified.
 3. **The commit.** First `cd "<path>" && node "$KIT/scripts/facts.mjs" --root "$(git rev-parse
    --show-toplevel)" --work-branch > /dev/null; echo "WORK BRANCH EXIT: $?"`, with `KIT` as step 1 printed
    it: anything but 0, quote it and stop (rule 3). Stage by path what the build changed, never a blanket

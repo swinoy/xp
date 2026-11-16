@@ -134,7 +134,7 @@ built-ins.
  ├─ challenge    too big? scribe files the questline, on your OK
  ├─ plan         save point 1
  ├─ build        test-first or diagnose; every test run goes through the proof script
- ├─ gate         the project's gate, then /verify where there's an app; commits; save point 2
+ ├─ gate         the project's gate, then run where there's an app; commits; save point 2
  ├─ docs
  ├─ sync         the gate again on the merged tree
  ├─ review       /code-review every round
@@ -149,9 +149,9 @@ then the save script scores the run, once the draft pull request exists
   its stage. From Level 2, `quest` works out which stage comes next from the branch and the proof records,
   never from the save file's score, so the agent still plays blind. Until then a stopped quest names the
   stage to type next.
-- **Built-ins, not third-party skills** (D6): `/code-review`, `/simplify`, `/verify`,
+- **Built-ins, not third-party skills** (D6): `/code-review`, `/simplify`, `run`,
   `/security-review`, `/init` and `/run-skill-generator` ship with Claude Code, so there is nothing else
-  to install.
+  to install. `/verify` ships too, but only a person can start it, so no stage calls it.
 - **Two derived skills** (D24): `test-first` and `diagnose` are xp's own copies of `tdd` and
   `diagnosing-bugs` from [mattpocock/skills](https://github.com/mattpocock/skills). Each footer names the
   original skill, the commit it was copied from (`5beb35b`) and the MIT credit; the licence text goes in

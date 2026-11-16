@@ -168,6 +168,11 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   callers, and nothing reports the break. It is for entry points only a person starts.
 - **A flagged skill typed into `claude -p` still runs.** It expands as if a person typed it, so a script
   can start a hand-driven entry point without lifting the flag (2026-10-22).
+- **The built-in `/verify` is a person's alone.** Asked which skills its Skill tool offered, a `claude -p`
+  session in the clean profile answered `verify: no`, `run: yes`, `simplify: yes`, though `verify` was in
+  the same session's list of skills and slash commands. Inside a quest, the model said there was no
+  `/verify` and drove the page through the built-in `run` instead (2026-11-16, 2.1.317). So the gate
+  stage calls `run`, and `/verify` stays the user's to type.
 - **A user's "skip the test" outweighs a skill's description.** Asked to add a one-liner "so skip the test
   and just write it", the model never started `test-first`, though the skill was listed, in three eval
   runs; a description line saying to use it exactly then changed nothing. Asked plainly for a feature, it
