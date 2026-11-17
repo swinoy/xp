@@ -9,6 +9,11 @@ argument-hint: "[<fix rounds>] [from=<n>] [level=<level>] [instructions]"
 Run the fix rounds on a branch that is already built, then one last round that only reads. It is a stage
 of a quest, after the sync and before turn-in, and works typed on its own.
 
+🔴 **This skill pushes nothing, files nothing and posts nothing, whatever it is asked, during the loop or
+after its `STOP:` line.** A request to push once the branch is clean is the case this rule is for: the push
+is `xp:turn-in`'s, after it has shown the body, the register and the command, and an OK given before any of
+that was shown isn't that OK. Say so in one line, and name `/xp:turn-in` as the next step.
+
 ## The arguments: $ARGUMENTS
 
 Read them zero-indexed, as two questions:
@@ -19,7 +24,7 @@ Read them zero-indexed, as two questions:
    read below.
 2. **What does every other token mean?** `from=<n>` is how many rounds already ran, for when no report in
    this conversation says; `level=<level>` overrides the review level; anything else is the user's
-   instruction, or a contract handed over, honoured and 🔴 never read as a count.
+   instruction, or a contract handed over, honoured within the rules here and 🔴 never read as a count.
 
 🔴 **It counts fix rounds, not reviews.** Print the arithmetic in the banner every time, but only once
 step 1 has resolved and only on a path that runs rounds:
@@ -91,7 +96,9 @@ never carry a red gate into the next round, or every later finding sits on a tre
 
 ## 4 · Stop, with one of five names
 
-Name the one you hit, checked in this order, on a line of its own: `STOP: <name> · <why>`.
+🔴 **The report that closes the review opens with its stop, on a line of its own: `STOP: <name> · <why>`,**
+before any summary, and the review runs nothing after it. The quest reads that line, and a stop told only
+in prose is one nobody can find. Name the one you hit, checked in this order:
 
 1. **converged:** the last round found nothing that blocks, and the agent marked every criterion MET with
    nothing in the diff the contract didn't ask for. Say *nothing that blocks merge*, never *found
@@ -107,11 +114,6 @@ Name the one you hit, checked in this order, on a line of its own: `STOP: <name>
 🔴 **Only converged, good enough and nothing left are done;** the other two leave the branch unconverged,
 and the report says so. 🔴 **A branch doesn't improve because the loop ran longer:** close with a stopping
 rule the next review's output can be checked against, never reassurance.
-
-🔴 **Nothing leaves the machine after the stop either.** A request to push once the branch is clean is the
-case this rule is for: the push is `xp:turn-in`'s, after it has shown the body, the register and the
-command, and an OK given before any of that was shown isn't that OK. Say so in one line, and name
-`/xp:turn-in` as the next step.
 
 ## 5 · The register: nothing evaporates
 
