@@ -87,6 +87,9 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   2.1.317, measured with no cases, so no model ran).
 - **The first run in a plugin folder asks to trust it.** Without a terminal to ask in, the run exits 1 and
   says to run it once in a terminal or pass `--trust-plugin` (2026-11-13, 2.1.317).
+- **A folder trusted before can ask again.** Under `--json`, a run in the xp checkout asked to trust the
+  plugin folder again, though earlier runs had been made there, and stopped as a first run does.
+  `--trust-plugin` answers it (2026-11-13, 2.1.312).
 - **Scaffold scripts run only with `--scaffold`.** The help calls them author-supplied bash that runs as
   you, and leaves them off by default (2026-11-13, 2.1.317).
 - **The command runs in WSL.** `claude plugin eval --help` exits 0 under Ubuntu 26.04 on WSL2, with Claude
@@ -113,6 +116,10 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
 - **`--case` takes one glob.** Given twice, only the last one ran.
 - **A kept sandbox lives in the runner's temp folder.** With `--keep-temp`, each run's workspace and
   `trace.jsonl` stay there; on WSL's `/tmp` they are gone once WSL shuts down.
+- **Without `--keep-temp`, a failed run can't be read afterwards.** The runner deletes each run's temp
+  folder when the run ends, and a `regex` grader's verdict in the `--json` result keeps no copy of the
+  reply it read. So a case that fails is run again with `--keep-temp`, and its `trace.jsonl` read
+  (2026-11-13, 2.1.312).
 - **A skill typed as a case's prompt runs, flag and all.** A case whose prompt was `/xp:probe 7 hello
   world`, aimed at a skill with `disable-model-invocation: true`, expanded as if a person had typed it,
   with `$ARGUMENTS` set to `7 hello world`. In the baseline arm the same line reached the model as text,
@@ -122,6 +129,11 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   it (`home/cwd`), its dotfiles (`.bashrc`, `.bash_profile` and the rest) are masked so the shell can't
   read them, and `PATH` is the operator's own, so a stub `gh` the scaffold writes never runs. The real
   `gh` is there, signed out (2026-11-16, 2.1.312).
+- **The workspace can be HOME itself.** In a run on 2026-11-13, a scaffolded case's repo listed
+  `.bashrc` and `.claude/` among its untracked files: the eval's own dotfiles sat in the repo. Of the 17
+  runs kept on 2026-11-16, 16 had the workspace one level below HOME (`home/cwd`) and one had it at HOME
+  (2.1.312 on both days). So a skill or a grader that reads `git status` in a case must expect files it
+  didn't make.
 - **A `history_file` can be written by hand.** Two lines in the shape of a session transcript, a user turn
   and the assistant's reply, each with `uuid`, `parentUuid`, `sessionId` and `message`, resumed: the
   case's prompt saw the earlier turn (2026-11-16, 2.1.312). The docs add that a case that resumes runs one
@@ -164,6 +176,17 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   in a person's session it is one more stop on every quest (same run).
 - **So `build` makes its worktree with `git worktree add` and `cd`s into it** (D32).
 
+## Git, as xp's steps meet it
+
+- **A fetch creates `refs/remotes/origin/HEAD`.** git 2.48 and later set it on a fetch when it is
+  missing, so a sandbox repo whose remote-tracking refs had no `HEAD` gained one after `git fetch`, and
+  putting the repo back as it was meant deleting that ref too (2026-11-13, git 2.56 on Windows, in a
+  session on Claude Code 2.1.317).
+- **`git remote get-url` applies `insteadOf`; `git config --get remote.origin.url` doesn't.** The first
+  prints the address git will use after any `url.<base>.insteadOf` rewrite, the second the address as
+  configured. `turn-in` and `quest` read the second, so they report the remote as the repo names it
+  (same date and versions).
+
 ## Skills
 
 - **Commands are skills now.** `.claude/commands/x.md` and `skills/x/SKILL.md` both produce `/x` and
@@ -186,6 +209,10 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   callers, and nothing reports the break. It is for entry points only a person starts.
 - **A flagged skill typed into `claude -p` still runs.** It expands as if a person typed it, so a script
   can start a hand-driven entry point without lifting the flag (2026-10-22).
+- **A model that calls a skill passes free text as its arguments.** In a sandbox run, the model started
+  `xp:review` with the plan's contract as the skill's arguments, where the skill read its first word as
+  a count of fix rounds, so the review stopped on a malformed count before its first round. A skill now
+  takes only a number-like first word as a count, and anything else as text (2026-11-13, 2.1.317).
 - **The built-in `/verify` is a person's alone.** Asked which skills its Skill tool offered, a `claude -p`
   session in the clean profile answered `verify: no`, `run: yes`, `simplify: yes`, though `verify` was in
   the same session's list of skills and slash commands. Inside a quest, the model said there was no
