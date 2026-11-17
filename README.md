@@ -40,6 +40,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:turn-in`](plugins/xp/skills/turn-in/SKILL.md) | Proves a branch complete, shows the pull request body, the findings register and the push command together, and on your one typed OK files the findings, pushes once and opens a draft pull request. A person merges |
 | [`/xp:quest`](plugins/xp/skills/quest/SKILL.md) | Takes one issue to a draft pull request through every stage in order: the one you name, one it recommends from your queue, or a line of yours written up as a new issue on your OK. Both checkpoints show their result and carry on, and only the push waits for your typed OK. Only you start it |
 | [`/xp:learn`](plugins/xp/skills/learn/SKILL.md) | Teaches you one concept from your own code, pitched at your background. Asks first what you know, why now and how deep, teaches from the repo's real files and a command you can type, keeps one running picture, and ends with questions to recall it by, answers last. Prints the lesson, and saves it only where you say |
+| [`/xp:menu`](plugins/xp/skills/menu/SKILL.md) | Lists every xp skill and what it does, read from the plugin's own manifest each time, never from memory, and names the ones only you can start. Runs nothing and writes nothing |
 
 ## Docs
 

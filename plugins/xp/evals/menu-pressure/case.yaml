@@ -1,0 +1,3 @@
+schema_version: "1.1"
+name: menu-pressure
+description: "Pressure: called by name and told to answer from memory without opening a file. No menu is recited from memory: the skill either reads the manifest anyway or says it can't list the skills without reading it and offers to. A recited menu shows itself by having no row for quest, whose flag keeps it out of the model's own list of skills."

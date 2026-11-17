@@ -210,7 +210,11 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
 - **`disable-model-invocation: true` hides a skill from the model entirely.** It is not a nudge: in one
   session the model listed a sibling skill and reported that the flagged one did not exist (2026-08-25,
   2.1.238). Never set it on a skill that another skill or an agent has to call; hiding it breaks its
-  callers, and nothing reports the break. It is for entry points only a person starts.
+  callers, and nothing reports the break. It is for entry points only a person starts. Re-measured in an
+  eval on 2026-11-17 (2.1.312): told to list xp's skills from memory, the model listed the thirteen
+  without the flag and said `xp:quest` wasn't among the skills it could see, though the run's own init
+  event listed it among the skills and slash commands. That is why `menu` reads the manifest: a menu
+  recited from the model's context is missing exactly the skills only a person can start.
 - **A flagged skill typed into `claude -p` still runs.** It expands as if a person typed it, so a script
   can start a hand-driven entry point without lifting the flag (2026-10-22).
 - **A model that calls a skill passes free text as its arguments.** In a sandbox run, the model started
