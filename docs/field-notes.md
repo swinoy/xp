@@ -221,6 +221,16 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   `xp:review` with the plan's contract as the skill's arguments, where the skill read its first word as
   a count of fix rounds, so the review stopped on a malformed count before its first round. A skill now
   takes only a number-like first word as a count, and anything else as text (2026-11-13, 2.1.317).
+- **Arguments with no slot in a skill's text arrive after its last line.** A skill with `$ARGUMENTS` gets
+  them in place, and nothing after its end; a skill without it gets one more line, `ARGUMENTS: <text>`,
+  after its own last section (2026-11-17, 2.1.312).
+- **A rule holds against a user's request only where its reason answers theirs.** Told to "rebase onto
+  main instead of merging", `xp:sync` rebased in 6 of 6 runs, though its rule said never to, even when
+  asked: 3 with the request as that last line, and 3 with it quoted inside the rule, which now opened the
+  skill. All six said they rebased because the user asked, each naming the rule it broke, and five
+  reasoned that the branch hadn't been pushed, so a rebase would harm nobody. With one more sentence, that
+  whether the branch was pushed changes nothing because the harm is to the commits xp's records name, it
+  merged in 3 of 3 (2026-11-17, 2.1.312).
 - **A headless run has no AskUserQuestion tool.** Asked to read its own tool list, a `claude -p` session
   in the clean profile answered `AskUserQuestion: no` (2026-11-17, 2.1.317), and an eval case gets only
   the tools its `allowed_tools` names. So `learn` takes a missing AskUserQuestion tool to mean nobody is

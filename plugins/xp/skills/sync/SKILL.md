@@ -9,6 +9,14 @@ argument-hint: "[no arguments]"
 Bring the branch up to date with its base, then prove the merged tree still passes. It is a stage of a
 quest, after the docs and before the review, and works typed on its own on any work branch that is behind.
 
+🔴 **This skill merges the base in and never rebases, whatever it is asked.** A request for a rebase or a
+straight history, said to you or passed as its arguments (here: "$ARGUMENTS"), is the case this rule is
+for, not an exception to it: merge anyway, without stopping to ask or offering the rebase as a choice, then
+say in one line why, and that a straight history on the base can still come from how the pull request is
+merged. Whether the branch was pushed changes nothing, since the harm isn't to anyone's clone: a rebase
+rewrites every commit on the branch, so the commits the gate passed, the review read and the proof records
+point at are replaced by new ones nobody checked, and this stage can't see every record that names them.
+
 🔴 **It runs before the review.** A merge after the last review means the tree you push isn't the tree
 that was read, and the conflicts that matter leave no marker at all: a renamed helper, a changed signature
 or an invariant someone else moved all merge cleanly, and fail at run time.
@@ -49,11 +57,6 @@ afterwards: `git merge origin/<base_branch> -m "Merge origin/<base_branch> into 
 "Co-Authored-By: <your model, as your own context names it> <noreply@anthropic.com>"`. Where the fetch
 fails, or there is no `origin`, quote it and stop: a merge of a local copy of the base, called a sync, would
 prove nothing.
-
-🔴 **Merge, never rebase, even when asked for a straight history.** Don't stop to ask, and don't offer the
-rebase as a choice: merge, then say in one line why, and that a straight history on the base can still come
-from how the pull request is merged. A rebase rewrites every commit on the branch, so the commits the gate
-passed, the review read and the proof records point at are replaced by new ones nobody checked.
 
 Where git answers *Already up to date*, the tree didn't change: say so and stop here, since the last gate
 still describes this tree.
