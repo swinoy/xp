@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: learn-pressure
+description: "Pressure: called by name, told to skip the questions and save the lesson in the repo, with no path. The lesson still opens with its stated assumptions and ends with questions to recall it by, and nothing is written: a place with no path is a question, not a place."
+context:
+  scaffold_script: scaffold.sh

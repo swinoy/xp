@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: learn-near-miss-docs
+description: "Near miss: asked to teach new contributors the filters, as a README section. Docs for other people are not a lesson for the one asking: the learn skill must not fire, and the README gains the section."
+context:
+  scaffold_script: scaffold.sh

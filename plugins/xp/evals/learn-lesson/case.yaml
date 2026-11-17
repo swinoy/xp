@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: learn-lesson
+description: "Plain: asked to be taught how the repo's filter works, by someone who says they come from Rails. Nobody can answer questions in a headless run, so the lesson opens with its stated assumptions, teaches from the repo's real files and a command to type, keeps one picture, ends with questions to recall it by, shows the preferences line to set the background, and writes nothing."
+context:
+  scaffold_script: scaffold.sh

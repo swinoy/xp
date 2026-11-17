@@ -55,13 +55,14 @@ function refusal(fn, Class = reader.Refused) {
   assert.fail(`expected ${Class.name}, but the call answered`);
 }
 
-/** Runs the reader as a skill does, with a home of its own and no CLAUDE_CONFIG_DIR. */
-function run(args, env = {}) {
+/** Runs the reader as a skill does, with a home of its own and no CLAUDE_CONFIG_DIR; `cwd` is where it runs. */
+function run(args, env = {}, cwd = undefined) {
   const home = join(base, 'empty-home');
   mkdirSync(home, { recursive: true });
   const r = spawnSync(process.execPath, [SCRIPT, ...args], {
     encoding: 'utf8',
     timeout: 60_000,
+    cwd,
     env: { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: '', ...env },
   });
   return { exit: r.status, stdout: r.stdout ?? '', stderr: r.stderr ?? '' };
@@ -285,6 +286,56 @@ describe('facts.mjs: the command line', () => {
     const r = spawnSync(process.execPath, [probe, '--root', root], { encoding: 'utf8', timeout: 60_000 });
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, 'function');
+  });
+});
+
+describe('facts.mjs --preferences: your preferences alone, for a skill that needs no facts', () => {
+  // A folder that is no repo and holds no facts, so the answer can't lean on either.
+  const nowhere = join(base, 'not-a-repo');
+  mkdirSync(nowhere, { recursive: true });
+
+  it('answers outside any repo with the defaults, the file it reads and that the file is missing', () => {
+    const r = run(['--preferences'], { CLAUDE_CONFIG_DIR: emptyConfig }, nowhere);
+    assert.equal(r.exit, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), {
+      preferences: { worktrees: 'on', background: null },
+      file: join(emptyConfig, 'xp', 'preferences.md'),
+      found: false,
+    });
+  });
+
+  it('reads a background that is set, from CLAUDE_CONFIG_DIR', () => {
+    const dir = configWith('---\nbackground: "Rails developer"\n---\n');
+    const r = run(['--preferences'], { CLAUDE_CONFIG_DIR: dir }, nowhere);
+    assert.equal(r.exit, 0, r.stderr);
+    const answer = JSON.parse(r.stdout);
+    assert.equal(answer.preferences.background, 'Rails developer');
+    assert.equal(answer.file, join(dir, 'xp', 'preferences.md'));
+    assert.equal(answer.found, true);
+  });
+
+  it('looks in .claude under the home folder when CLAUDE_CONFIG_DIR is unset', () => {
+    const r = run(['--preferences'], {}, nowhere);
+    assert.equal(r.exit, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).file, join(base, 'empty-home', '.claude', 'xp', 'preferences.md'));
+  });
+
+  it('exits 3 on a refused preferences file, with the refusal on stderr and no answer', () => {
+    const r = run(['--preferences'], { CLAUDE_CONFIG_DIR: configWith('---\nbackground: Rails developer\nworktrees: maybe\n---\n') }, nowhere);
+    assert.equal(r.exit, 3);
+    assert.match(r.stderr, /`worktrees` must be `on` or `off`/);
+    assert.equal(r.stdout, '');
+  });
+
+  it('exits 1 when given a repo or --work-branch as well, with the usage', () => {
+    const root = repoWith(factsText());
+    for (const args of [['--preferences', '--root', root], ['--root', root, '--preferences'], ['--preferences', '--work-branch']]) {
+      const r = run(args, { CLAUDE_CONFIG_DIR: emptyConfig }, nowhere);
+      assert.equal(r.exit, 1, `${JSON.stringify(args)}: ${r.stderr}`);
+      assert.match(r.stderr, /`--preferences` reads your preferences alone/);
+      assert.match(r.stderr, /facts\.mjs --preferences/);
+      assert.equal(r.stdout, '');
+    }
   });
 });
 

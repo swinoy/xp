@@ -64,9 +64,9 @@ everything ships in English, and Claude's own replies follow the language you wr
 
 ### Reading them (Level 1)
 
-`plugins/xp/scripts/facts.mjs --root <repo>` is the only way a skill reads the facts or the preferences.
-It prints one JSON answer: the five facts, your preferences with every default filled in, and the
-settings every run plays by. Until classes arrive at Level 2, those are the ranger's: wait only at the
+`plugins/xp/scripts/facts.mjs` is the only way a skill reads the facts or the preferences. With
+`--root <repo>` it prints one JSON answer: the five facts, your preferences with every default filled in,
+and the settings every run plays by. Until classes arrive at Level 2, those are the ranger's: wait only at the
 push, one review fix round at the high level, and a finding filed as an issue when it would reach a user
 or lose data, written down otherwise.
 
@@ -81,6 +81,9 @@ or lose data, written down otherwise.
   which stops the run; 3 for a refused file.
 - **`--work-branch`** refuses a checkout on the base branch or on no branch, and names the worktrees on
   other branches. Every step that commits runs it first, which is how rule 3 holds (D35).
+- **`--preferences`** reads your preferences alone, with no repo and no facts: each one resolved, the
+  file they're read from, and whether that file exists. `learn` reads your `background` this way, so it
+  teaches in any folder. It exits 0 or 3, never 2.
 - **Your preferences file** is `xp/preferences.md` in your Claude configuration folder: `~/.claude`,
   unless `CLAUDE_CONFIG_DIR` names another, as it does in the clean profile.
 
@@ -238,7 +241,7 @@ xp/
 ├── .claude-plugin/marketplace.json  ✓ the marketplace: swinoy, with one plugin
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
-│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/; learn/ menu/, then setup and the game (Level 1 on)
+│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/; menu/, then setup and the game (Level 1 on)
 │   ├── hooks/                       ✓ hooks.json guard.mjs: the guards
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)

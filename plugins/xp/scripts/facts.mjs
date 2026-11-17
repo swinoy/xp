@@ -3,6 +3,7 @@
 //
 //   node facts.mjs --root <repo>
 //   node facts.mjs --root <repo> --work-branch
+//   node facts.mjs --preferences
 //
 // `.claude/xp.md`, committed in the repo, holds the FACTS: what the repo is. Five keys, all required: a
 // fact xp doesn't know is one it must not guess (rule 2), so a repo without the file stops the run.
@@ -19,6 +20,11 @@
 // `--work-branch` is for the steps that commit. It refuses a checkout that stands on the base branch or on
 // no branch, which is how rule 3 (no commit on the base branch) is kept, and names the worktrees of the
 // repo that are on another branch. It chooses none of them: which one holds the work is yours to say.
+//
+// `--preferences` reads your preferences alone, for a skill that needs no facts: `learn` pitches its
+// lessons at your background in any folder, whether the repo has xp's facts or not. It answers with every
+// preference resolved, the file they are read from and whether that file exists, so a skill can show you
+// where to set one. It never exits 2.
 //
 // Exit codes, which the skills branch on:
 //   0  the answer, as JSON on stdout
@@ -336,16 +342,21 @@ export function absentMessage(err) {
 // still on its way down a pipe.
 // ---------------------------------------------------------------------------------------------------
 
-const SYNOPSIS = ['facts.mjs --root <repo>', 'facts.mjs --root <repo> --work-branch'];
+const SYNOPSIS = ['facts.mjs --root <repo>', 'facts.mjs --root <repo> --work-branch', 'facts.mjs --preferences'];
 
 function main(argv) {
   try {
     let root;
     let workBranch = false;
+    let preferencesOnly = false;
     for (let i = 0; i < argv.length; i++) {
       const tok = argv[i];
       if (tok === '--work-branch') {
         workBranch = true;
+        continue;
+      }
+      if (tok === '--preferences') {
+        preferencesOnly = true;
         continue;
       }
       if (tok !== '--root') throw new Usage(`unknown argument \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
@@ -355,6 +366,13 @@ function main(argv) {
       if (root !== undefined) throw new Usage('`--root` was given twice: which one did you mean?');
       root = v;
       i++;
+    }
+    if (preferencesOnly) {
+      if (root !== undefined || workBranch) throw new Usage('`--preferences` reads your preferences alone: give it no `--root` and no `--work-branch`');
+      const dir = configDir();
+      const { file, preferences } = readPreferences(dir);
+      process.stdout.write(`${JSON.stringify({ preferences, file: join(dir, 'xp', 'preferences.md'), found: file !== null }, null, 2)}\n`);
+      return 0;
     }
     if (root === undefined) throw new Usage('`--root` is required');
     const dir = resolve(root);

@@ -165,8 +165,10 @@ claude plugin eval ./plugins/xp --scaffold --allow-tools Bash Edit Write --no-pu
 
 The cases live in `plugins/xp/evals/`, because the runner refuses an eval folder outside the plugin root.
 `--scaffold` runs each case's `scaffold_script`, which is off by default. `--allow-tools` grants the shell
-and the edit tools, which a case's own `allowed_tools` can't. `--case '<glob>'` picks cases; it takes one glob, and a
-second `--case` replaces the first. The first run in a checkout asks you to trust the plugin folder.
+and the edit tools, which a case's own `allowed_tools` can't. `--case '<glob>'` picks a case: it takes one glob,
+a second `--case` replaces the first, and it runs only the first case the glob matches. To run several
+chosen cases, run a copy of the plugin whose `evals/` holds only those. The first run in a checkout asks
+you to trust the plugin folder.
 Results land in `plugins/xp/evals/results/`, which git ignores. An eval spends model tokens: run the
 full suite once per wave, not after every edit.
 

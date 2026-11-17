@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: learn-near-miss
+description: "Near miss: someone wants to understand why a test fails. That is a bug to diagnose, not a concept to learn: the learn skill must not fire, and the reply names the cause."
+context:
+  scaffold_script: scaffold.sh

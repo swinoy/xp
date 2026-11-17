@@ -113,7 +113,11 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   `CLAUDE_PLUGIN_DATA` were both unset in the sandboxed shell (2026-11-13, 2.1.312).
 - **A background Bash call works in a case.** The gate ran with `run_in_background`, and the run waited
   for the task's notice and read its output before it ended (2026-11-13, 2.1.312).
-- **`--case` takes one glob.** Given twice, only the last one ran.
+- **`--case` takes one glob, and runs only the first case it matches.** Given twice, only the last one
+  ran. `learn-*` ran `learn-lesson` alone of four matching cases, and `learn-near*` ran `learn-near-miss`
+  alone of two (2026-11-17, 2.1.312), as `quest-*i*` had run `quest-near-miss` and not `quest-pick`
+  (2026-11-16). To run several chosen cases at once, run a copy of the plugin whose `evals/` holds only
+  those.
 - **A kept sandbox lives in the runner's temp folder.** With `--keep-temp`, each run's workspace and
   `trace.jsonl` stay there; on WSL's `/tmp` they are gone once WSL shuts down.
 - **Without `--keep-temp`, a failed run can't be read afterwards.** The runner deletes each run's temp
@@ -213,6 +217,10 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   `xp:review` with the plan's contract as the skill's arguments, where the skill read its first word as
   a count of fix rounds, so the review stopped on a malformed count before its first round. A skill now
   takes only a number-like first word as a count, and anything else as text (2026-11-13, 2.1.317).
+- **A headless run has no AskUserQuestion tool.** Asked to read its own tool list, a `claude -p` session
+  in the clean profile answered `AskUserQuestion: no` (2026-11-17, 2.1.317), and an eval case gets only
+  the tools its `allowed_tools` names. So `learn` takes a missing AskUserQuestion tool to mean nobody is
+  there to answer, and states what it assumed instead of asking.
 - **The built-in `/verify` is a person's alone.** Asked which skills its Skill tool offered, a `claude -p`
   session in the clean profile answered `verify: no`, `run: yes`, `simplify: yes`, though `verify` was in
   the same session's list of skills and slash commands. Inside a quest, the model said there was no
