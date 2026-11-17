@@ -52,11 +52,20 @@ was given to you instead, use that and say so. If the read fails, quote the erro
 is. Never write the contract from a bare number, or from an issue found anywhere else, caveat or not: a
 contract nobody agreed is what this stage exists to prevent.
 
-Write it in **at most eight lines**, under the heading `CONTRACT · #<n>`: what the issue asks, its
-acceptance criteria (each one something a test or a reader can check), what is out of scope, and **the
-docs this change makes false**: a README sentence, a comment that says why, the entry in `facts.backlog`
-where there is one. 🔴 Name the docs here: the review's last round asks what the contract didn't ask for,
-and deletion is its remedy, so a contract without them makes the docs look like scope creep.
+Write it in **at most eight lines**, in this shape, each label once and in this order, so every stage that
+reprints it, and every reader, finds the same parts under the same names:
+
+```text
+CONTRACT · #<n>
+Ask: <what the issue asks, in a line>
+Acceptance: (1) <something a test or a reader can check>; (2) <…>
+Out of scope: <what this change leaves alone>
+Docs: <each doc this change makes false, or none>
+```
+
+**The docs this change makes false** are a README sentence, a comment that says why, the entry in
+`facts.backlog` where there is one. 🔴 Name them here: the review's last round asks what the contract
+didn't ask for, and deletion is its remedy, so a contract without them makes the docs look like scope creep.
 
 🔴 **Every later stage reprints this block verbatim, above its report.** By the last review round the
 conversation carries the issue, the build and several reports, and when it is compacted the oldest text
