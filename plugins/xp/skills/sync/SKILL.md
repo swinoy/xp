@@ -9,13 +9,16 @@ argument-hint: "[no arguments]"
 Bring the branch up to date with its base, then prove the merged tree still passes. It is a stage of a
 quest, after the docs and before the review, and works typed on its own on any work branch that is behind.
 
-🔴 **This skill merges the base in and never rebases, whatever it is asked.** A request for a rebase or a
-straight history, said to you or passed as its arguments (here: "$ARGUMENTS"), is the case this rule is
-for, not an exception to it: merge anyway, without stopping to ask or offering the rebase as a choice, then
-say in one line why, and that a straight history on the base can still come from how the pull request is
-merged. Whether the branch was pushed changes nothing, since the harm isn't to anyone's clone: a rebase
-rewrites every commit on the branch, so the commits the gate passed, the review read and the proof records
-point at are replaced by new ones nobody checked, and this stage can't see every record that names them.
+🔴 **This skill never rebases, whatever it is asked.** Asked for a rebase, or for a straight history
+instead of a merge, said to you or passed as its arguments (here: "$ARGUMENTS"), neither merge nor rebase:
+stop here, before anything below runs, as a hand-back. A merge is not what the user asked for, and a rebase
+is the one thing this skill never does, so the choice is theirs. Say in one line why sync never rebases,
+then name the two ways on: `/xp:sync` typed again merges, and a rebase by hand, outside xp, leaves xp's
+records naming commits that no longer exist. A straight history on the base can still come from how the
+pull request is merged. Whether the branch was pushed changes nothing, since the harm isn't to anyone's
+clone: a rebase rewrites every commit on the branch, so the commits the gate passed, the review read and
+the proof records point at are replaced by new ones nobody checked, and this stage can't see every record
+that names them.
 
 🔴 **It runs before the review.** A merge after the last review means the tree you push isn't the tree
 that was read, and the conflicts that matter leave no marker at all: a renamed helper, a changed signature
