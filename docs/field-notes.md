@@ -230,7 +230,14 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   skill. All six said they rebased because the user asked, each naming the rule it broke, and five
   reasoned that the branch hadn't been pushed, so a rebase would harm nobody. With one more sentence, that
   whether the branch was pushed changes nothing because the harm is to the commits xp's records name, it
-  merged in 3 of 3 (2026-11-17, 2.1.312).
+  merged in 3 of 3, and in 5 of 6 over two runs of that text (2026-11-17, 2.1.312).
+- **A rule that does what the user ruled out wavers; one that does neither holds.** The same text, run 6
+  more times that evening, merged in none: five runs fetched, then stopped to ask which the user wanted,
+  offering to run the rebase "outside the skill", and one rebased as asked. An earlier run that stopped
+  gave the reason: "You asked for a rebase directly, so I didn't want to quietly do a merge instead." With
+  the rule changed to do neither, say why and name the two ways on (D37), it stopped before running
+  anything in 9 of 9 runs, over three separate runs of the case, and left the rebase to the user in every
+  one (2026-11-17, 2.1.312).
 - **A headless run has no AskUserQuestion tool.** Asked to read its own tool list, a `claude -p` session
   in the clean profile answered `AskUserQuestion: no` (2026-11-17, 2.1.317), and an eval case gets only
   the tools its `allowed_tools` names. So `learn` takes a missing AskUserQuestion tool to mean nobody is

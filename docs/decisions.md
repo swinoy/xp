@@ -402,6 +402,22 @@ is at most 200 lines, and a skill is at most 400 lines in all. A test fails any 
 run that starts it, so length costs on every run. The first two numbers are the ones the author's earlier
 plugin works within. Raising a budget is a decision, logged here, not an edit to the test.
 
+## D37 · Asked to rebase, sync does neither and says why
+
+*2026-11-17 · Claude, delegated by the author*
+
+`sync` never rebases. Asked for a rebase, or for a straight history instead of a merge, it doesn't merge
+either: it stops before it runs anything, says why it never rebases, and names the two ways on.
+`/xp:sync` typed again merges, and a rebase by hand, outside xp, leaves xp's records naming commits that no
+longer exist. Inside a quest the stop is a hand-back, so the run ends at sync. A plain sync merges as
+before, without stopping to ask.
+
+**Why:** the user rules out a merge and the skill rules out a rebase, so doing neither is the one answer
+that keeps both. Until this change, sync merged anyway and said why, and the model wouldn't do it
+reliably: the same text merged in 5 of 6 eval runs one afternoon and in none of 6 that evening, when five
+runs stopped to ask and one rebased as asked ([field-notes.md](field-notes.md#skills)). A stop costs the
+user one more message and changes nothing, where a merge they said no to would be theirs to undo.
+
 ## Also settled with Level 1's plan
 
 *2026-11-13 · the author*
