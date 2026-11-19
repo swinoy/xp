@@ -271,6 +271,37 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   nobody can answer the prompt, so the guard's ask came back as its reason. `git status` ran (same date and
   version).
 
+## A whole quest, on the sandbox repo
+
+Level 1's clear run, in the clean profile: `/xp:quest 1` on `swinoy/xp-demo`, in auto mode, on Claude
+Code 2.1.327 with Sonnet 5.5 at medium effort. Every eval before it had run on Opus 5.5.
+
+- **Sonnet 5.5 at medium effort runs every stage as written.** From the challenge through the review took
+  11.5 minutes and $2.09. Each stage started by its full name and printed in plain words. Build saw both
+  behaviours fail, then pass; the gate ran `node --test` (10 of 10) and drove the page in headless Edge
+  through the built-in `run`; docs and sync ran (2026-11-18, 2.1.327, Sonnet 5.5 at medium effort).
+- **A criterion plan words more strictly than its issue can stop a quest that met the issue.** The issue
+  asked for text at 4.5:1 contrast in both themes, and plan's criterion added "with the ratios computed
+  and shown". Review's read-only agent, which reads the contract and never the issue, found the colours
+  met 4.5:1 and judged "shown" partial. The one fix round added a comment listing the ratios, the last
+  round still read partial, and review printed `STOP: needs you`, as it is built to. The author left the
+  call to Claude, which turned the branch in as it stood (2026-11-18, 2.1.327, Sonnet 5.5 at medium
+  effort). Which stage should change is filed as an issue for Level 2 or later.
+- **`--continue` brings a stopped quest back, register and all.** The register a review builds lives
+  only in the conversation. The next day, `claude --plugin-dir ../xp/plugins/xp --continue` in the same
+  folder reopened the same session, and `/xp:turn-in 1` proved the branch, ran the gate again, and showed
+  the pull request body, the 11-row register and the commands. On the typed OK it filed one new issue,
+  pushed once and opened the draft pull request (2026-11-19, 2.1.327, Sonnet 5.5 at medium effort).
+- **GitHub's issue search wants every word.** Before filing, turn-in looked for each finding's twin with
+  `gh issue list --state all --search "<terms>"`. One search of four words found nothing, though an open
+  issue described that finding: three of the words each find it alone, and the fourth, a word from the
+  code, isn't in it. The model then read the repo's whole issue list, matched the finding there, and
+  linked it instead of filing it twice (2026-11-19, 2.1.327, Sonnet 5.5 at medium effort; the single-word
+  searches re-run that day with gh 2.103.3).
+- **Shift+Tab to auto mode passes through plan mode.** Switched mid-stage, the model got plan mode's
+  reminder, and seven seconds later Claude Code told it plan mode had ended; the stage carried on
+  (2026-11-18, 2.1.327, Sonnet 5.5 at medium effort).
+
 ## Hooks modules (for Level 4's progress band)
 
 - **The API is early access.** Its own documentation warns that the surface may change between releases

@@ -80,8 +80,13 @@ claude plugin validate ./plugins/xp --strict
 An installed plugin is a cache copy that Claude Code copies again only when `plugin.json`'s `version`
 changes, so an edit without a bump never reaches anyone, and the update command still reports success.
 `tests/version.test.mjs` fails a branch whose `plugins/xp/` changed since its base unless the version is
-greater than the base's. At Level 1 every pull request bumps the patch (0.0.x); clearing Level 1 makes it
-0.1.0.
+greater than the base's.
+
+**Version 1 is the release with the game** (D38); until then xp is 0.x. Level 1 bumped the patch
+(0.0.x), and clearing it made 0.1.0. At Level 2 every pull request that changes `plugins/xp/` bumps the
+patch (0.1.x), and clearing Level 2 (the game, setup, installing, the tutorial, and the repo going
+public) makes it 1.0.0. Levels 3 and 4 add features as 1.x. A 2.0.0 comes only with a change that breaks
+something users rely on, such as a renamed fact or a new save-file format.
 
 ## Budgets (D36)
 

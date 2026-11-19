@@ -2,11 +2,12 @@
 
 What xp is for, who it's for, what it needs, and how it plays. This is the spec: when this file and xp
 disagree, one of them is wrong, and the change that finds out fixes it (D17). Decisions are numbered D1
-to D36 and logged in [decisions.md](decisions.md); the rules that never bend are in
+to D38 and logged in [decisions.md](decisions.md); the rules that never bend are in
 [principles.md](principles.md), and how it's put together is in [architecture.md](architecture.md).
 
-**Status: Level 1, under way.** Level 0 built the empty plugin and its checks; Level 1 is porting the
-skills. [How it gets built](#how-it-gets-built) says what arrives when.
+**Status: Level 1 cleared, 2026-11-19.** Level 0 built the empty plugin and its checks; Level 1 ported
+the fourteen skills, and `quest` took a sandbox issue to a draft pull request in plain words. Level 2
+comes next. [How it gets built](#how-it-gets-built) says what arrives when.
 
 ## In one line
 
@@ -362,7 +363,8 @@ leaderboard.
 
 Engine before skin (D15): first every skill, working in plain words; then the game, setup and
 installing; then the public. Each level is a milestone, and the repo stays private until Level 2 is
-built (D14).
+built (D14). Clearing Level 1 made xp 0.1.0, and clearing Level 2 makes it 1.0.0, the release with the
+game (D38).
 
 | Level | Delivers | Clear condition |
 |---|---|---|

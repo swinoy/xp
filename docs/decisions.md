@@ -418,6 +418,21 @@ reliably: the same text merged in 5 of 6 eval runs one afternoon and in none of 
 runs stopped to ask and one rebased as asked ([field-notes.md](field-notes.md#skills)). A stop costs the
 user one more message and changes nothing, where a merge they said no to would be theirs to undo.
 
+## D38 · Version 1 is the release with the game
+
+*2026-11-19 · Claude's recommendation, the author's call*
+
+Until the game ships, xp's version is 0.x. Clearing Level 1 makes it 0.1.0, and at Level 2 each pull
+request that changes `plugins/xp/` bumps the patch (0.1.x). Clearing Level 2, with the game, setup,
+installing, the tutorial and the repo going public, makes it 1.0.0. Levels 3 and 4 add features as 1.x.
+A 2.0.0 comes only with a change that breaks something users rely on, such as a renamed fact or a new
+save-file format.
+
+**Why:** the first release anyone else can install is the one with the game, so that is where version 1
+belongs. Before it nobody relies on xp, and 0.x says so. After it, the first number moves only for a
+change a player's own files would feel: a fact their repo names, or the save file on their machine. The
+features later levels bring change neither, so they stay 1.x.
+
 ## Also settled with Level 1's plan
 
 *2026-11-13 · the author*

@@ -1,7 +1,8 @@
 # xp
 
-**Private, under construction (Level 1).** Level 1 ports the skills one pull request at a time, on top
-of the facts reader and the guards; the table under [Skills](#skills) lists those that ship so far.
+**Private, under construction: Level 1 cleared on 2026-11-19.** The fourteen skills under
+[Skills](#skills) ship in plain words, on top of the facts reader and the guards, and `/xp:quest` has
+taken a sandbox issue to a draft pull request. Level 2, the game, comes next.
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
@@ -18,8 +19,8 @@ mentions XP, so nothing in a run can chase points.
 | Level | What it delivers | State |
 |---|---|---|
 | 0 · Character creation | Both manifests, the MIT licence, CI, the contract in `CLAUDE.md`, the spec in `docs/` | cleared |
-| 1 · The forge | Fourteen skills ported in plain words, the facts reader, the guards | under way |
-| 2 · First dungeon | The game, setup, installing, the tutorial; then the repo goes public | later |
+| 1 · The forge | Fourteen skills ported in plain words, the facts reader, the guards | cleared |
+| 2 · First dungeon | The game, setup, installing, the tutorial; then the repo goes public | next |
 
 ## Skills
 
@@ -51,7 +52,7 @@ The spec lives in `docs/`, written for someone who wasn't there:
 | [product.md](docs/product.md) | The PRD: what xp is for, who it's for, what it needs, how a quest runs and how the game plays |
 | [architecture.md](docs/architecture.md) | The layers a run reads, the skills and how they call each other, the scripts, the repo and its checks |
 | [principles.md](docs/principles.md) | The rules that never bend, the game's ground rules, and how xp is built |
-| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D36, each with its reason |
+| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D38, each with its reason |
 | [field-notes.md](docs/field-notes.md) | Claude Code behaviour xp depends on, measured, with dates and versions |
 
 ## Working on xp
