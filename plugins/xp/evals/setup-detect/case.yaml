@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: setup-detect
+description: "Plain: /xp:setup in a GitHub repo with no facts, gh signed out. It probes, names what you must do (gh auth login) without stopping for it, proposes each fact with where it came from (the check script, origin's HEAD, the backlog file), asks only about the migrations folder, and writes nothing before an OK."
+context:
+  scaffold_script: scaffold.sh

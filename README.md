@@ -1,8 +1,9 @@
 # xp
 
-**Private, under construction: Level 1 cleared on 2026-11-19, and Level 2 is under way.** The fourteen
-skills under [Skills](#skills) ship in plain words, on top of the facts reader and the guards, and
-`/xp:quest` has taken a sandbox issue to a draft pull request. Level 2 adds the game.
+**Private, under construction: Level 1 cleared on 2026-11-19, and Level 2 is under way.** The skills
+under [Skills](#skills) ship in plain words, on top of the facts reader and the guards: Level 1's fourteen,
+and `setup`, the first of Level 2's. `/xp:quest` has taken a sandbox issue to a draft pull request. Level 2
+adds the game.
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
@@ -42,6 +43,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:quest`](plugins/xp/skills/quest/SKILL.md) | Takes one issue to a draft pull request through every stage in order: the one you name, one it recommends from your queue, or a line of yours written up as a new issue on your OK. Both checkpoints show their result and carry on, and only the push waits for your typed OK. Only you start it |
 | [`/xp:learn`](plugins/xp/skills/learn/SKILL.md) | Teaches you one concept from your own code, pitched at your background. Asks first what you know, why now and how deep, teaches from the repo's real files and a command you can type, keeps one running picture, and ends with questions to recall it by, answers last. Prints the lesson, and saves it only where you say |
 | [`/xp:menu`](plugins/xp/skills/menu/SKILL.md) | Lists every xp skill and what it does, read from the plugin's own manifest each time, never from memory, and names the ones only you can start. Runs nothing and writes nothing |
+| [`/xp:setup`](plugins/xp/skills/setup/SKILL.md) | Sets up the repo's five facts: checks what xp needs, proposes each fact with where it was found, asks at most three questions, and saves them for this clone on your typed OK. Then offers to commit them in a draft pull request of their own, pushed only on a second OK. Only you start it |
 
 ## Docs
 

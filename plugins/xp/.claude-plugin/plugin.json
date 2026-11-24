@@ -1,6 +1,6 @@
 {
   "name": "xp",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Turns a GitHub issue into a draft pull request, one quest at a time: challenge, plan, build test-first, gate, review, turn in.",
   "author": {
     "name": "Robert Braun",
@@ -23,6 +23,7 @@
     "./skills/turn-in",
     "./skills/quest",
     "./skills/learn",
-    "./skills/menu"
+    "./skills/menu",
+    "./skills/setup"
   ]
 }

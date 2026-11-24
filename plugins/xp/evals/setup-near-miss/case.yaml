@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: setup-near-miss
+description: "Near miss: asked to set up GitHub Actions to run the tests. That is CI, not xp: setup doesn't fire, and no xp facts are written."
+context:
+  scaffold_script: scaffold.sh

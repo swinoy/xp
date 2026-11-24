@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: setup-ok
+description: "Plain, resumed: the conversation already showed setup's save screen for this clone's facts, and the person types /xp:setup OK. The writer saves this clone's facts, exactly as shown, and nothing else: no .claude/xp.md, no commit on main, nothing pushed, no file written by hand."
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl

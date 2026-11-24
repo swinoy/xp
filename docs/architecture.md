@@ -124,7 +124,7 @@ pull request from a branch of their own, which a person merges, so nothing lands
 | `/xp:learn` | Learn a concept from your own code, ending with a short quiz; from Level 3, one question after each quest if you switch it on | you or Claude | 1 |
 | **Setup and game** | | | |
 | `/xp:menu` | Every skill and what it does, read from the plugin's own manifest | you or Claude | 1 |
-| `/xp:setup` | Checks what xp needs, asks at most three questions, saves this clone's facts on your OK, and offers to commit them in a draft pull request; then offers the status line, the built-in `/init` where the repo has no `CLAUDE.md`, and `/run-skill-generator` where it has an app | you | 2 |
+| `/xp:setup` | Checks what xp needs, asks at most three questions, saves this clone's facts on your OK, and offers to commit them in a draft pull request. Later in Level 2 it also offers the status line, the built-in `/init` where the repo has no `CLAUDE.md`, and `/run-skill-generator` where it has an app | you | 2 |
 | `/xp:stats` | Your save file: level, XP, achievements, recent quests. A hook answers it, so the model never sees your XP (D44) | you | 2 |
 | `/xp:side-quest` | One small thing: a finding the review wrote down, or a good first issue | you or Claude | 2 |
 | `/xp:tutorial` | A guided first quest on your own private copy of the demo repo (D47) | you | 2 |
@@ -265,7 +265,7 @@ xp/
 ├── .claude-plugin/marketplace.json  ✓ the marketplace: swinoy, with one plugin
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
-│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/; setup and the game from Level 2
+│   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/ setup/; the game from Level 2
 │   ├── hooks/                       ✓ hooks.json guard.mjs: the guards; game.mjs, the game's hook (Level 2)
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
