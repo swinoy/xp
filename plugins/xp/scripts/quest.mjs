@@ -1,0 +1,267 @@
+#!/usr/bin/env node
+// quest.mjs: starts a quest, and records the challenge's verdict and the review's stop as it prints them.
+//
+//   node quest.mjs start   --root <repo> --issue <n> --session <id>
+//   node quest.mjs verdict --root <repo> --issue <n> --session <id> --verdict "<verdict>" <<'WHY'
+//   <why, on one line>
+//   WHY
+//   node quest.mjs stop    --root <repo> --session <id> --stop "<stop>" <<'WHY'
+//   <why, on one line>
+//   WHY
+//   node quest.mjs status  --root <repo> --issue <n>
+//
+// START mints the quest's id, `q-<yyyymmdd>-<hhmmss>-<4 hex>`, records it in the clone's ledger
+// (ledger.mjs), and notes which quest this session plays, so a hook can find it without running git. An
+// open quest for the same issue resumes instead of starting again: same id, a new start receipt. Quests
+// start only here, which `/xp:quest` runs.
+//
+// VERDICT and STOP print exactly the line the skill prints, `VERDICT: <verdict> · <why>` and
+// `STOP: <stop> · <why>`, then record it, so the print and the receipt can't disagree. The why is printed
+// and never stored: a receipt keeps no prose. It comes on stdin, in a quoted heredoc, because a sentence
+// about code carries backticks and dollar signs, which run inside a double-quoted argument. A verdict
+// counts for the open quest for its issue; a stop for the open quest on the branch, or else the
+// session's. A verdict that turns the work down also notes that this session's next prompt answers it.
+//
+// STATUS prints the open quest for an issue as JSON: what its receipts say so far.
+//
+// The session's id reaches this script as `--session "${CLAUDE_SESSION_ID}"`, which Claude Code fills into
+// a skill's text, since the shell a skill runs in has none of the session's variables.
+//
+// Exit codes:
+//   0  printed and recorded
+//   1  a mistake in the call: an unknown argument, a flag without its value, no why, a verdict or stop
+//      that isn't one of the five
+//   2  no facts for this repo (start and status): /xp:setup sets them up
+//   3  refused: not a git repo, or facts the reader refused
+//   4  printed but not recorded: no session id, no open quest, or a write that failed. The run goes on,
+//      unrecorded. A verdict or a stop that meets an unexpected error exits 4 too; a start or a status, 3.
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, rmSync, statSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import { isEntryPoint } from './entry.mjs';
+import { Absent, Refused, absentMessage, configDir, readProjectFacts } from './facts.mjs';
+import {
+  REFUSING,
+  STOPS,
+  VERDICTS,
+  append,
+  fold,
+  isSessionId,
+  newQuestId,
+  pendingFile,
+  placeOf,
+  questByBranch,
+  questByIssue,
+  questBySession,
+  read,
+  sessionFile,
+  writeJson,
+} from './ledger.mjs';
+
+/** A mistake in the call (exit 1). */
+export class Usage extends Error {}
+/** Printed, but not recorded (exit 4). */
+export class Unrecorded extends Error {}
+
+const SYNOPSIS = [
+  'quest.mjs start   --root <repo> --issue <n> --session <id>',
+  'quest.mjs verdict --root <repo> --issue <n> --session <id> --verdict "<verdict>" <<\'WHY\'',
+  'quest.mjs stop    --root <repo> --session <id> --stop "<stop>" <<\'WHY\'',
+  'quest.mjs status  --root <repo> --issue <n>',
+];
+
+const FLAGS = {
+  start: ['--root', '--issue', '--session'],
+  verdict: ['--root', '--issue', '--session', '--verdict'],
+  stop: ['--root', '--session', '--stop'],
+  status: ['--root', '--issue'],
+};
+const REQUIRED = { start: ['--root', '--issue'], verdict: ['--root', '--issue', '--verdict'], stop: ['--root', '--stop'], status: ['--root', '--issue'] };
+
+/** The call, read from argv: `{ command, root, issue, session, verdict, stop }`. Throws `Usage` on a mistake. */
+export function parseArgs(argv) {
+  const [command, ...rest] = argv;
+  if (!Object.hasOwn(FLAGS, command ?? '')) throw new Usage(command ? `unknown command \`${command.slice(0, 40)}\`` : 'no command: start, verdict, stop or status');
+  const given = {};
+  for (let i = 0; i < rest.length; i++) {
+    const tok = rest[i];
+    if (!FLAGS[command].includes(tok)) throw new Usage(`\`${command}\` takes no \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
+    const v = rest[i + 1];
+    if (v === undefined || v.startsWith('--')) throw new Usage(`\`${tok}\` needs a value`);
+    if (Object.hasOwn(given, tok)) throw new Usage(`\`${tok}\` was given twice: which one did you mean?`);
+    given[tok] = v;
+    i++;
+  }
+  for (const flag of REQUIRED[command]) if (!Object.hasOwn(given, flag)) throw new Usage(`\`${command}\` needs \`${flag}\``);
+  const out = { command, root: given['--root'], session: given['--session'] ?? null };
+  if (Object.hasOwn(given, '--issue')) {
+    if (!/^#?[1-9]\d{0,8}$/.test(given['--issue'])) throw new Usage('`--issue` takes an issue number, such as 12');
+    out.issue = Number(given['--issue'].replace('#', ''));
+  }
+  if (command === 'verdict') {
+    out.verdict = VERDICTS.find((v) => v === given['--verdict'].trim().toLowerCase());
+    if (!out.verdict) throw new Usage(`\`--verdict\` is one of: ${VERDICTS.join(', ')}`);
+  }
+  if (command === 'stop') {
+    out.stop = STOPS.find((s) => s === given['--stop'].trim().toLowerCase());
+    if (!out.stop) throw new Usage(`\`--stop\` is one of: ${STOPS.join(', ')}`);
+  }
+  return out;
+}
+
+/** The why, from stdin: one line of at most 300 characters. Throws `Usage` when there is none. */
+export function readWhy(text) {
+  const why = String(text ?? '').trim();
+  if (!why) throw new Usage('the why is required, on stdin, in a quoted heredoc');
+  if (!/^[^\u0000-\u001F\u007F]{1,300}$/.test(why)) throw new Usage('the why must be one line of at most 300 characters, with no control characters');
+  return why;
+}
+
+/** The repo a quest belongs to, as the save file keys it: `github:<owner>/<name>` where origin is GitHub. */
+export function repoOf(root, common) {
+  let url = '';
+  try {
+    url = String(execFileSync('git', ['-C', root, 'config', '--get', 'remote.origin.url'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).trim();
+  } catch {
+    // no origin
+  }
+  const gh = /github\.com[:/]+([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/i.exec(url);
+  if (gh) return `github:${gh[1]}/${gh[2]}`.toLowerCase();
+  if (url) return `git:${url.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*@/i, '$1')}`;
+  return `local:${common}`;
+}
+
+/** The facts must be there for a quest to start: Absent and Refused pass through to their exit codes. */
+const requireFacts = (root) => readProjectFacts(root).facts;
+
+function placeOrRefuse(root) {
+  const place = placeOf(root);
+  if (!place) throw new Refused(`\`${root}\` is not inside a git repo, so there is no ledger to record in`);
+  return place;
+}
+
+/** Starts a quest, or resumes the open one for the issue. Returns the line printed; throws Unrecorded. */
+export function start({ root, issue, session }, { config = configDir(), now = new Date() } = {}) {
+  requireFacts(root);
+  const place = placeOrRefuse(root);
+  if (!isSessionId(session)) throw new Unrecorded(`QUEST: #${issue} · not recorded · no session id reached this command, so nothing can find this quest later`);
+  const repo = repoOf(root, place.common);
+  const quests = fold(read(place.ledger));
+  const open = questByIssue(quests, issue, repo);
+  const id = open?.id ?? newQuestId(now);
+  try {
+    append(place.ledger, { at: now.toISOString(), kind: 'start', quest: id, session, branch: place.branch, head: place.head, issue, repo, resumed: Boolean(open) });
+  } catch (err) {
+    throw new Unrecorded(`QUEST: #${issue} · not recorded · the ledger couldn't be written (${err.code ?? err.message})`);
+  }
+  const line = open ? `QUEST: #${issue} · resumed · ${id} · open since ${open.started.slice(0, 16).replace('T', ' ')} UTC` : `QUEST: #${issue} · started · ${id}`;
+  try {
+    writeJson(sessionFile(config, session), { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, at: now.toISOString() });
+  } catch (err) {
+    throw new Unrecorded(`${line}\nQUEST: recorded in the ledger, but this session's note couldn't be written (${err.code ?? err.message}), so what follows goes unrecorded`);
+  }
+  return line;
+}
+
+/** Records the challenge's verdict for the open quest of its issue. Returns nothing; throws Unrecorded. */
+export function verdict({ root, issue, session, verdict: said }, { config = configDir(), now = new Date() } = {}) {
+  const place = placeOrRefuse(root);
+  const repo = repoOf(root, place.common);
+  const quests = fold(read(place.ledger));
+  const mine = questBySession(quests, session);
+  const quest = mine?.issue === issue ? mine : questByIssue(quests, issue, repo);
+  if (!quest) throw new Unrecorded(`not recorded: no quest is open for #${issue} here (a quest starts with /xp:quest)`);
+  try {
+    append(place.ledger, { at: now.toISOString(), kind: 'verdict', quest: quest.id, session: isSessionId(session) ? session : null, branch: place.branch, head: place.head, verdict: said });
+  } catch (err) {
+    throw new Unrecorded(`not recorded: the ledger couldn't be written (${err.code ?? err.message})`);
+  }
+  if (!isSessionId(session)) {
+    if (REFUSING.includes(said)) throw new Unrecorded('recorded, but with no session id the reply to it can\'t be');
+    return;
+  }
+  const pending = pendingFile(config, session, 'refusal');
+  try {
+    if (REFUSING.includes(said)) writeJson(pending, { v: 1, kind: 'refusal', session, quest: quest.id, issue, repo: quest.repo, ledger: place.ledger, verdict: said, at: now.toISOString() });
+    else rmSync(pending, { force: true });
+  } catch (err) {
+    throw new Unrecorded(`recorded, but the note that the next reply answers it couldn't be written (${err.code ?? err.message})`);
+  }
+}
+
+/** Records the review's stop for the open quest on this branch, or else this session's. Throws Unrecorded. */
+export function stop({ root, session, stop: said }, { now = new Date() } = {}) {
+  const place = placeOrRefuse(root);
+  const quests = fold(read(place.ledger));
+  const quest = questByBranch(quests, place.branch) ?? questBySession(quests, session);
+  if (!quest) throw new Unrecorded(`not recorded: no quest is open for ${place.branch ? `\`${place.branch}\`` : 'this checkout'} or this session (a quest starts with /xp:quest)`);
+  try {
+    append(place.ledger, { at: now.toISOString(), kind: 'stop', quest: quest.id, session: isSessionId(session) ? session : null, branch: place.branch, head: place.head, stop: said });
+  } catch (err) {
+    throw new Unrecorded(`not recorded: the ledger couldn't be written (${err.code ?? err.message})`);
+  }
+}
+
+/** The open quest for an issue, as its receipts tell it. */
+export function status({ root, issue }) {
+  requireFacts(root);
+  const place = placeOrRefuse(root);
+  const repo = repoOf(root, place.common);
+  const quest = questByIssue(fold(read(place.ledger)), issue, repo);
+  return { issue, repo, ledger: place.ledger, quest };
+}
+
+function main(argv) {
+  let call;
+  try {
+    call = parseArgs(argv);
+    const root = resolve(call.root);
+    let isDir = false;
+    try {
+      isDir = statSync(root).isDirectory();
+    } catch {
+      // not there: said below
+    }
+    if (!isDir) throw new Usage(`\`--root\` names ${root}, which is not a folder`);
+    call.root = root;
+    if (call.command === 'verdict' || call.command === 'stop') {
+      const why = readWhy(process.stdin.isTTY ? '' : readFileSync(0, 'utf8'));
+      // Printed first, whatever happens to the record: the line is the skill's report.
+      process.stdout.write(call.command === 'verdict' ? `VERDICT: ${call.verdict} · ${why}\n` : `STOP: ${call.stop} · ${why}\n`);
+      if (call.command === 'verdict') verdict(call);
+      else stop(call);
+      return 0;
+    }
+    if (call.command === 'start') {
+      process.stdout.write(`${start(call)}\n`);
+      return 0;
+    }
+    process.stdout.write(`${JSON.stringify(status(call), null, 2)}\n`);
+    return 0;
+  } catch (err) {
+    if (err instanceof Usage) {
+      process.stderr.write(`quest.mjs: ${err.message}\n`);
+      SYNOPSIS.forEach((form, i) => process.stderr.write(`${i === 0 ? 'usage: ' : '       '}${form}\n`));
+      return 1;
+    }
+    if (err instanceof Unrecorded) {
+      (call?.command === 'start' ? process.stdout : process.stderr).write(`${err.message}\n`);
+      return 4;
+    }
+    if (err instanceof Absent) {
+      process.stderr.write(`${absentMessage(err)}\n`);
+      return 2;
+    }
+    if (err instanceof Refused) {
+      process.stderr.write(`${err.message}\n`);
+      return 3;
+    }
+    process.stderr.write(`quest.mjs could not complete: ${err?.message ?? String(err)}\n`);
+    // A verdict or a stop was printed before the record failed, and the run goes on; a start or a status wasn't.
+    return call?.command === 'verdict' || call?.command === 'stop' ? 4 : 3;
+  }
+}
+
+if (isEntryPoint(import.meta.url)) process.exitCode = main(process.argv.slice(2));

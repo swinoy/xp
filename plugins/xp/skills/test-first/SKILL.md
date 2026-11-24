@@ -25,7 +25,8 @@ Let tests drive the work, one behaviour at a time. The rules here govern the dis
 
   Give a behaviour's red run and its green run the same `--behaviour` words. Read the last line:
   `PROOF: red` or `PROOF: green` is what was recorded, and `PROOF: not recorded` stops the cycle, so
-  quote it. A run any other way leaves no record. If `${CLAUDE_PLUGIN_ROOT}` arrives empty, this file's
+  quote it. `PROOF: unmeasured` says why no test was seen at all (the command couldn't run, or found no
+  test): it is no red, so fix the command and run it again. A run any other way leaves no record. If `${CLAUDE_PLUGIN_ROOT}` arrives empty, this file's
   path ends `…/skills/test-first/SKILL.md`: drop those three segments, and what is left is xp's folder.
 - **"It's a one-liner, skip the red" is the case this skill exists for.** However small the change,
   and whoever asks to write the code and its test together, the test runs red before the code exists.

@@ -1,0 +1,190 @@
+// The quest script, plugins/xp/scripts/quest.mjs: it starts a quest, and records the challenge's verdict
+// and the review's stop as it prints them, so the print and the receipt can't disagree (D39). Run as a
+// skill runs it, as a child process, in throwaway repos, with a configuration folder of its own.
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, describe, it } from 'node:test';
+
+import { fold, isQuestId, read } from '../plugins/xp/scripts/ledger.mjs';
+import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
+
+const SCRIPT = join(PLUGIN, 'scripts', 'quest.mjs');
+const SESSION = '0f8a2c4e-1b3d-4e5f-8a9b-0c1d2e3f4a5b';
+const OTHER = '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b';
+const made = [];
+after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+
+const FACTS = ['---', 'gate: node --test', 'base_branch: main', 'queue: open', 'protected_paths: none', 'backlog: none', '---', ''].join('\n');
+
+/** A repo with facts and a GitHub origin, on main, and a configuration folder of its own. */
+function repo({ facts = FACTS } = {}) {
+  const dir = fixtureRepo('xp-quest-');
+  const config = mkdtempSync(join(tmpdir(), 'xp-quest-config-'));
+  made.push(dir, config);
+  if (facts !== null) {
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(join(dir, '.claude', 'xp.md'), facts);
+  }
+  writeFileSync(join(dir, 'a.txt'), 'one\n');
+  commitAll(dir, 'base');
+  git(dir, 'remote', 'add', 'origin', 'https://github.com/Demo/todo.git');
+  return { dir, config };
+}
+
+/** Runs the script as a skill does, with `why` on stdin where given. */
+const run = ({ dir, config }, args, why) =>
+  spawnSync(process.execPath, [SCRIPT, ...args], { cwd: dir, input: why ?? '', encoding: 'utf8', timeout: 60_000, env: { ...process.env, CLAUDE_CONFIG_DIR: config } });
+const ledger = ({ dir }) => read(join(dir, '.git', 'xp', 'receipts.jsonl'));
+const startIn = (r, session = SESSION, issue = '7') => run(r, ['start', '--root', r.dir, '--issue', issue, '--session', session]);
+const questId = (r) => /QUEST: #\d+ · (?:started|resumed) · (q-\S+)/.exec(r.stdout)?.[1];
+
+describe('quest.mjs start', () => {
+  it('mints a quest id, records the start, and notes which quest this session plays', () => {
+    const r = repo();
+    const s = startIn(r);
+    assert.equal(s.status, 0, s.stdout + s.stderr);
+    assert.match(s.stdout, /^QUEST: #7 · started · q-\d{8}-\d{6}-[0-9a-f]{4}\n$/);
+    const id = questId(s);
+    assert.ok(isQuestId(id));
+    const [start] = ledger(r);
+    assert.deepEqual(
+      { kind: start.kind, quest: start.quest, session: start.session, branch: start.branch, issue: start.issue, repo: start.repo, resumed: start.resumed },
+      { kind: 'start', quest: id, session: SESSION, branch: 'main', issue: 7, repo: 'github:demo/todo', resumed: false },
+    );
+    const note = JSON.parse(readFileSync(join(r.config, 'xp', 'sessions', `${SESSION}.json`), 'utf8'));
+    assert.equal(note.quest, id);
+    assert.equal(note.issue, 7);
+    assert.equal(note.ledger, join(git(r.dir, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'xp', 'receipts.jsonl'));
+  });
+
+  it('resumes the open quest for the same issue, from another session too, rather than start again', () => {
+    const r = repo();
+    const first = questId(startIn(r));
+    const again = startIn(r, OTHER);
+    assert.equal(again.status, 0, again.stderr);
+    assert.match(again.stdout, /^QUEST: #7 · resumed · q-\S+ · open since \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\n$/);
+    assert.equal(questId(again), first);
+    assert.deepEqual(ledger(r).map((x) => [x.kind, x.resumed]), [['start', false], ['start', true]]);
+    assert.notEqual(questId(startIn(r, SESSION, '8')), first, 'another issue is another quest');
+  });
+
+  it('prints but records nothing without a session id, and exits 4', () => {
+    const r = repo();
+    for (const session of ['${CLAUDE_SESSION_ID}', 'x']) {
+      const s = startIn(r, session);
+      assert.equal(s.status, 4, s.stdout + s.stderr);
+      assert.match(s.stdout, /^QUEST: #7 · not recorded · no session id reached this command/);
+    }
+    assert.deepEqual(ledger(r), []);
+  });
+
+  it('exits 2 without facts, naming /xp:setup, and 3 on facts it refuses or outside a repo', () => {
+    const none = repo({ facts: null });
+    const s = startIn(none);
+    assert.equal(s.status, 2, s.stdout + s.stderr);
+    assert.match(s.stderr, /\/xp:setup/);
+    const bad = repo({ facts: FACTS.replace('queue: open', 'queue: whenever') });
+    assert.equal(startIn(bad).status, 3);
+    const outside = { dir: mkdtempSync(join(tmpdir(), 'xp-quest-norepo-')), config: none.config };
+    made.push(outside.dir);
+    assert.equal(startIn(outside).status, 2, 'no facts there either, which is what it meets first');
+    assert.deepEqual(ledger(none), []);
+  });
+});
+
+describe('quest.mjs verdict and stop: the printed line is the receipt', () => {
+  it('prints the verdict exactly as the skill does, records it without its why, and exits 0', () => {
+    const r = repo();
+    const id = questId(startIn(r));
+    const v = run(r, ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'worth doing'], 'the `theme` hook already costs $HOME nothing\n');
+    assert.equal(v.status, 0, v.stderr);
+    assert.equal(v.stdout, 'VERDICT: worth doing · the `theme` hook already costs $HOME nothing\n');
+    const verdict = ledger(r).at(-1);
+    assert.deepEqual([verdict.kind, verdict.quest, verdict.verdict], ['verdict', id, 'worth doing']);
+    assert.ok(!readFileSync(join(r.dir, '.git', 'xp', 'receipts.jsonl'), 'utf8').includes('theme'), 'no prose is stored');
+  });
+
+  it('notes that the next prompt answers a refusing verdict, and drops the note on a later one that refuses nothing', () => {
+    const r = repo();
+    const id = questId(startIn(r));
+    const pending = join(r.config, 'xp', 'pending', `${SESSION}-refusal.json`);
+    assert.equal(run(r, ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'Already done'], 'done in #3').status, 0);
+    const note = JSON.parse(readFileSync(pending, 'utf8'));
+    assert.deepEqual([note.kind, note.quest, note.issue, note.verdict], ['refusal', id, 7, 'already done']);
+    assert.equal(run(r, ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'too big'], 'three pull requests').status, 0);
+    assert.equal(existsSync(pending), false, 'too big refuses nothing');
+  });
+
+  it('prints the line and exits 4 when no quest is open for the issue, recording nothing', () => {
+    const r = repo();
+    const v = run(r, ['verdict', '--root', r.dir, '--issue', '9', '--session', SESSION, '--verdict', 'wrong'], 'it never did that');
+    assert.equal(v.status, 4);
+    assert.equal(v.stdout, 'VERDICT: wrong · it never did that\n');
+    assert.match(v.stderr, /not recorded: no quest is open for #9/);
+    assert.deepEqual(ledger(r), []);
+    assert.equal(existsSync(join(r.config, 'xp', 'pending', `${SESSION}-refusal.json`)), false);
+  });
+
+  it("records a stop for the quest on this branch, or else the session's", () => {
+    const r = repo();
+    const id = questId(startIn(r));
+    git(r.dir, 'switch', '-q', '-c', 'feat/7-thing');
+    const s = run(r, ['stop', '--root', r.dir, '--session', SESSION, '--stop', 'converged'], 'nothing that blocks merge');
+    assert.equal(s.status, 0, s.stderr);
+    assert.equal(s.stdout, 'STOP: converged · nothing that blocks merge\n');
+    const stop = ledger(r).at(-1);
+    assert.deepEqual([stop.kind, stop.quest, stop.branch, stop.stop], ['stop', id, 'feat/7-thing', 'converged']);
+    const elsewhere = run(r, ['stop', '--root', r.dir, '--session', OTHER, '--stop', 'needs you'], 'a person decides');
+    assert.equal(elsewhere.status, 0, 'the stop above named this branch, so the branch finds the quest from any session');
+    assert.equal(fold(ledger(r)).get(id).stops.length, 2);
+  });
+
+  it('exits 4 on a stop with no quest on the branch or in the session', () => {
+    const r = repo();
+    const s = run(r, ['stop', '--root', r.dir, '--session', SESSION, '--stop', 'cap reached'], 'one round left');
+    assert.equal(s.status, 4);
+    assert.equal(s.stdout, 'STOP: cap reached · one round left\n');
+  });
+
+  it('refuses a mistake in the call with exit 1, printing no line and recording nothing', () => {
+    const r = repo();
+    startIn(r);
+    const before = ledger(r).length;
+    for (const [args, why, what] of [
+      [['verdict', '--root', r.dir, '--issue', '7', '--verdict', 'maybe'], 'x', /`--verdict` is one of/],
+      [['verdict', '--root', r.dir, '--issue', '7', '--verdict', 'wrong'], '', /the why is required/],
+      [['verdict', '--root', r.dir, '--issue', '7', '--verdict', 'wrong'], 'one\ntwo', /one line/],
+      [['stop', '--root', r.dir, '--stop', 'finished'], 'x', /`--stop` is one of/],
+      [['start', '--root', r.dir, '--issue', 'seven', '--session', SESSION], '', /takes an issue number/],
+      [['start', '--root', r.dir, '--issue', '7', '--verdict', 'wrong'], '', /`start` takes no `--verdict`/],
+      [['begin', '--root', r.dir], '', /unknown command `begin`/],
+      [[], '', /no command/],
+    ]) {
+      const x = run(r, args, why);
+      assert.equal(x.status, 1, `${args.join(' ')}: ${x.stdout}${x.stderr}`);
+      assert.match(x.stderr, what);
+      assert.match(x.stderr, /usage: quest\.mjs start/);
+      assert.equal(x.stdout, '');
+    }
+    assert.equal(ledger(r).length, before);
+  });
+});
+
+describe('quest.mjs status', () => {
+  it("prints the open quest for an issue as its receipts tell it, and null when there is none", () => {
+    const r = repo();
+    const id = questId(startIn(r));
+    run(r, ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'worth doing'], 'small and clear');
+    const s = run(r, ['status', '--root', r.dir, '--issue', '7']);
+    assert.equal(s.status, 0, s.stderr);
+    const answer = JSON.parse(s.stdout);
+    assert.equal(answer.quest.id, id);
+    assert.equal(answer.quest.verdict, 'worth doing');
+    assert.equal(answer.repo, 'github:demo/todo');
+    assert.equal(JSON.parse(run(r, ['status', '--root', r.dir, '--issue', '8']).stdout).quest, null);
+  });
+});

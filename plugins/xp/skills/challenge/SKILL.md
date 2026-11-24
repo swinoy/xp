@@ -26,7 +26,7 @@ KIT="${CLAUDE_PLUGIN_ROOT}"; ROOT="$(git rev-parse --show-toplevel 2>&1)"; GIT=$
 if [ -z "$KIT" ]; then echo "NO PLUGIN ROOT"
 elif [ $GIT -ne 0 ]; then echo "NO REPO"; echo "$ROOT"
 else OUT="$(node "$KIT/scripts/facts.mjs" --root "$ROOT" 2>&1)"; FACTS=$?
-  echo "FACTS EXIT: $FACTS"; echo "ROOT: $ROOT"; echo "$OUT"; fi
+  echo "FACTS EXIT: $FACTS"; echo "KIT: $KIT"; echo "ROOT: $ROOT"; echo "$OUT"; fi
 ```
 
 The block prints its own status, because `$?` read on a later line belongs to something else.
@@ -62,7 +62,20 @@ asked about, `cd` there in the same command as the block and run it again.
 
 ## 3 · The verdict
 
-Print it first, on one line: `VERDICT: <worth doing | wrong | already done | bad assumption | too big> · <why>`.
+The quest script prints it and records it beside the run, with your why on one line in the quoted heredoc,
+since a sentence about code carries backticks and dollar signs that a double-quoted argument would run:
+
+```bash
+KIT="<the KIT step 1 printed>"; ROOT="<the ROOT step 1 printed>"
+node "$KIT/scripts/quest.mjs" verdict --root "$ROOT" --issue <n> --session "${CLAUDE_SESSION_ID}" --verdict "<worth doing | wrong | already done | bad assumption | too big>" <<'WHY'
+<why, on one line>
+WHY
+echo "QUEST EXIT: $?"
+```
+
+It prints `VERDICT: <verdict> · <why>`: put that line first in your reply. Exit 0 recorded it, and exit 4
+printed it unrecorded (no quest is open, as when this skill is typed alone): go on either way. Exit 1 is a
+mistake in the call: fix it and run it again.
 
 Four verdicts end the quest, each with its evidence as `file:line`: **wrong** (the code doesn't do what the
 issue describes) · **already done** · **bad assumption** (it rests on something untrue) · **too big** (more

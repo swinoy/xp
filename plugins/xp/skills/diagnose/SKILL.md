@@ -31,7 +31,9 @@ otherwise.
   ```
 
   Give the red run and the green run the same `--behaviour` words. Read the last line: `PROOF: red` or
-  `PROOF: green` is what was recorded, and `PROOF: not recorded` stops the fix, so quote it. If
+  `PROOF: green` is what was recorded, and `PROOF: not recorded` stops the fix, so quote it.
+  `PROOF: unmeasured` saw no test at all (the command couldn't run, or found no test): it is no red, so
+  fix the command and run it again. If
   `${CLAUDE_PLUGIN_ROOT}` arrives empty, this file's path ends `…/skills/diagnose/SKILL.md`: drop those
   three segments, and what is left is xp's folder.
 

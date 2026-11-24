@@ -297,7 +297,7 @@ sits outside it.
 *2026-11-13 · the author · supersedes D2's credit line*
 
 The repo names its author, Robert Braun, and the public repos it takes from: mattpocock/skills (two
-skills, MIT), obra/superpowers (three ideas, D27), and any public repo it learns from later. No
+skills, MIT), obra/superpowers (three ideas, D27, and a fourth with D39), and any public repo it learns from later. No
 colleague, no employer, and nothing that points at the author's private repos, in the files, the
 history, the issues or the pull requests. Commits use the author's GitHub noreply address. The scrub's
 private list, kept outside the repo, holds the names to keep out. Claude, which did the building, is
@@ -440,14 +440,20 @@ features later levels bring change neither, so they stay 1.x.
 What only the run produces (a test seen failing, the gate's exit, the challenge's verdict, the review's
 stop) is recorded by a script the model runs. What only the harness sees (which skill ran, the pull
 request `gh` opened, your reply) is recorded by a plugin hook. Both write to one append-only ledger per
-clone, `xp/receipts.jsonl` in the git folder its worktrees share, which is never committed. Every record
-carries a quest id that `quest.mjs start` mints, and a proof record counts for a quest only when its
-branch, its time and its commit's ancestry to the pull request's head all match, so a branch name used
-again can't hand an old quest's records to a new one.
+clone, `xp/receipts.jsonl` in the git folder its worktrees share, which is never committed, and no receipt
+holds the model's prose. Every receipt names the quest `quest.mjs start` minted wherever its writer can
+tell, and a proof record, like any receipt that can't tell, counts for a quest only when its branch, its
+time and its commit's ancestry to the pull request's head all match, so a branch name used again can't
+hand an old quest's records to a new one. A test run that measured nothing (a command that couldn't run, a
+runner that rejected its call or found no test) is recorded as *unmeasured*, never red, and each proof
+record carries a fingerprint of the working tree it ran on, the tree it would commit as, taken with git's
+own plumbing (a temporary index and `git write-tree`).
 
 **Why:** at Level 1 only the proof script's red and green runs are recorded by a script. The gate's
 result, the challenge's verdict, your agreement and the review's stop live only in the conversation, and
-the game counts only what a script saw (principle 4).
+the game counts only what a script saw (principle 4). A run that errored saw no test fail for the reason
+the test exists, which obra/superpowers' `test-driven-development` skill says too: a test must fail, not
+error. Without the fingerprint, a red run and a green run at one commit, on uncommitted work, look alike.
 
 ## D40 · The agent plays blind, and a test proves it
 

@@ -20,7 +20,9 @@
 // record a real path. A quoted heredoc passes them through untouched.
 //
 // Every entry is dated here, so a backlog can be read oldest first, and the count printed afterwards is
-// measured, never remembered. The file is written but not committed: committing it is the caller's.
+// measured, never remembered. The file is written but not committed: committing it is the caller's. Each
+// finding written also leaves a `written` receipt in the clone's ledger (ledger.mjs), which holds where it
+// went and never what it says.
 //
 // Exit codes:
 //   0  recorded, or with --count-only, counted
@@ -37,6 +39,7 @@ import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { isEntryPoint } from './entry.mjs';
 import { Absent, Refused, Usage, absentMessage, readProjectFacts } from './facts.mjs';
+import { append, fold, placeOf, questByBranch, read } from './ledger.mjs';
 
 /** A dated entry, the one shape this script writes and counts. */
 const ENTRY = /^- \*\*\d{4}-\d{2}-\d{2}\*\* — /;
@@ -160,6 +163,22 @@ export function propose({ root, text, source, date }) {
   return { wrote: backlog, ...countEntries(root) };
 }
 
+/**
+ * A `written` receipt in the clone's ledger (D39): that a finding was written down, on this branch, at this
+ * commit, and never the finding itself. Returns null, or why it couldn't be recorded.
+ */
+function receipt(root, backlog) {
+  try {
+    const place = placeOf(root);
+    if (!place) return 'not a git repo';
+    const quest = questByBranch(fold(read(place.ledger)), place.branch)?.id ?? null;
+    append(place.ledger, { kind: 'written', quest, branch: place.branch, head: place.head, backlog });
+    return null;
+  } catch (err) {
+    return err.code ?? err.message;
+  }
+}
+
 const SYNOPSIS = [
   "propose.mjs --root <repo> --source \"<what found it>\" [--date <YYYY-MM-DD>] <<'FINDING'",
   '  <the finding, on one line>',
@@ -219,6 +238,8 @@ function main(argv) {
 
     const r = propose({ root, text, source, date });
     process.stdout.write(`recorded · ${r.wrote} (${plural(r.count)} in ${r.backlog}, not committed yet)\n`);
+    const unrecorded = receipt(root, r.backlog);
+    if (unrecorded) process.stderr.write(`propose.mjs: the finding is written, but its receipt isn't (${unrecorded})\n`);
     return 0;
   } catch (err) {
     if (err instanceof Usage) {

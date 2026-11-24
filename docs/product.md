@@ -234,7 +234,7 @@ wants anyway, since small diffs and questlines are good habits.
 | Earned for | Proof the script reads | XP |
 |---|---|---|
 | A quest turned in | the draft pull request on GitHub, linking the issue | 100 |
-| Each test seen failing before its fix, up to 5 per quest | a red run, then a green run, both recorded by the wrapper | 10 |
+| Each test seen failing before its fix, up to 5 per quest | a red run, then a green run, both recorded by the wrapper; a run that measured nothing is neither | 10 |
 | A Wise Refusal you agreed with | the challenge's refusing verdict, then your reply `agree`, once per issue | 50 |
 | A review that ended converged | the stop written in the review's ledger | 30 |
 | A small diff, under 200 changed lines | the pull request's diff against the base, binary files counted as 0 | 20 |

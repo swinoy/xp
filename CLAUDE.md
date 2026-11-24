@@ -213,11 +213,14 @@ it.
 | The blind check: nothing the model reads or runs names the game, and nothing it runs imports the game's files (D40) | `tests/blind.test.mjs` | laptop, then every PR |
 | The facts reader: its allow-list, its read order (D45), exit codes, `--work-branch`, `--file`, and the templates | `tests/facts.test.mjs` | laptop, then every PR |
 | The guards: planted commands both ways, protected-path and facts-file edits, the hook end to end, `hooks.json` | `tests/guard.test.mjs` | laptop, then every PR |
-| The proof script: a red and a green record, worktrees, and refusals that run nothing | `tests/proof.test.mjs` | laptop, then every PR |
+| The proof script: a red and a green record, an unmeasured run never red, the working tree's fingerprint, worktrees, and refusals that run nothing | `tests/proof.test.mjs` | laptop, then every PR |
 | The drift check, against a GitHub stand-in both ways, and this repo's footers read offline | `tests/drift.test.mjs` | laptop, then every PR |
 | The review's target: a three-dot range of full refs, and a refusal by name for each thing it can't prove | `tests/target.test.mjs` | laptop, then every PR |
 | The review's scope gate: INTRODUCED, EXPOSED or UNKNOWN by blame and ancestry, and nothing blamed against a base that doesn't resolve | `tests/scope.test.mjs` | laptop, then every PR |
-| The register's writer: a file gets a dated line, a folder a new file, `backlog: none` nothing | `tests/propose.test.mjs` | laptop, then every PR |
+| The register's writer: a file gets a dated line, a folder a new file, `backlog: none` nothing, and each finding written a receipt without its text | `tests/propose.test.mjs` | laptop, then every PR |
+| The receipts ledger: appends and reads, each quest folded from its start, the open quest by issue, branch or session, records assigned by branch, window and ancestry, the fingerprint | `tests/ledger.test.mjs` | laptop, then every PR |
+| The quest script: start and resume, the verdict and the stop printed exactly and recorded without their why, exit 4 when nothing is open | `tests/quest.test.mjs` | laptop, then every PR |
+| The gate script: green, red, can't run and none recorded, the last 40 lines shown, and a gate the guard would stop running nothing | `tests/gate.test.mjs` | laptop, then every PR |
 | The worktree teardown: removes a clean worktree and proves it gone, and refuses the rest, deleting nothing | `tests/retire-worktree.test.mjs` | laptop, then every PR |
 | The facts writer: a clone's draft and the committed file, each read back by the facts reader, and refusals that write nothing | `tests/write-facts.test.mjs` | laptop, then every PR |
 | Setup's probe: every key present, the must-haves and who fixes each, the candidates with their evidence, against a stand-in `gh` that sees only questions | `tests/probe.test.mjs` | laptop, then every PR |

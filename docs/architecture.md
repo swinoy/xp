@@ -192,15 +192,15 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | Script | What it does | Level |
 |---|---|---|
 | `facts.mjs` | Reads and validates the facts and the preferences, refuses an unknown key by name, and is the only way a skill reads either; `entry.mjs` beside it lets the guard import it without running it | 1 |
-| `proof.mjs` | Wraps each test run during build, refuses any command the guard would stop, and records each run as red or green, one JSON line in `xp/proof.jsonl` in the repo's git folder, never committed: the receipts XP is counted from | 1 |
+| `proof.mjs` | Wraps each test run during build, refuses any command the guard would stop, and records each run as red or green, one JSON line in `xp/proof.jsonl` in the repo's git folder, never committed: the receipts XP is counted from. From Level 2 a run that measured nothing (a command that couldn't run, a runner that found no test) is recorded as unmeasured, never red, and each record carries the working tree's fingerprint (D39) | 1 |
 | `target.mjs` | Resolves the range a review round reads (the branch, the base, at least one commit between them), refuses by name whatever it can't prove, and hands back the facts in the same answer | 1 |
 | `propose.mjs` | Writes down a finding nobody is fixing or filing, dated, where the `backlog` fact says: a line in a file, or a new file in a folder; with `backlog: none` it writes nothing | 1 |
 | `retire-worktree.mjs` | Takes a build's worktree away without ever following a link, refuses one with uncommitted work, and proves its folder gone; turn-in prints it for you to run | 1 |
 | `probe.mjs` | Setup's look at a repo, asking git and gh only questions: the must-haves with who can fix each, the gate, queue and protected-path candidates with where each was found, the backlog by its shape, and any facts file already there | 2 |
 | `write-facts.mjs` | Setup's one way to write the facts: `--draft` saves this clone's facts from your answers, `--render` writes `.claude/xp.md` for the facts pull request, and `--dry-run` shows either first. Nothing is written that the facts reader doesn't read back as given, and a write goes through a file renamed into place (D45) | 2 |
-| `ledger.mjs` | Appends to and reads the receipts ledger, `xp/receipts.jsonl` in the clone's git folder, and assigns proof records to a quest by branch, time and ancestry (D39) | 2 |
-| `quest.mjs` | Starts a quest and mints its id, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree (D39) | 2 |
-| `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the tail of its output and its exit code, and records the run (D39) | 2 |
+| `ledger.mjs` | Appends to and reads the receipts ledger, `xp/receipts.jsonl` in the clone's git folder, folds each quest's receipts into its state, finds the open quest by issue, branch or session, and assigns proof records to a quest by branch, time and ancestry (D39). It also keeps the small notes a hook reads instead of running git: which quest a session plays, and what waits for the next prompt | 2 |
+| `quest.mjs` | Starts a quest and mints its id, or resumes the open quest for the same issue, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree; a line it couldn't record is still printed, and the run goes on (D39) | 2 |
+| `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the last 40 lines of its output, its log and its exit code, and records the run as green, red, can't run or none; the gate skill runs it instead of the command (D39) | 2 |
 | `save.mjs` | Imported only by the game's hook: reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file; its own command line only reads (D40, D41) | 2 |
 | `statusline.mjs` | Prints the status line: class, level, quest, stage, XP; a hook keeps a copy in the plugin's data folder (D43) | 2 |
 | `scope.mjs` | Review's scope gate: for each line a finding points at, whether the branch introduced it or only exposed it, by blame and ancestry, and UNKNOWN where it can't tell, which stops the round; moved out of the skill so no budget rises | 2 |
@@ -270,9 +270,9 @@ xp/
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs; ledger quest gate save statusline tutorial (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs; save statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills

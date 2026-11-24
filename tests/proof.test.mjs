@@ -138,3 +138,70 @@ describe('proof.mjs runs nothing it refuses', () => {
     assert.deepEqual(records(dir), []);
   });
 });
+
+describe('proof.mjs records a run that measured nothing as unmeasured, never red', () => {
+  it('CONTROL: reads each runner summary that counts no test, and stays quiet on runs that measured something', () => {
+    for (const [exit, out] of [
+      [127, 'bash: vitest: command not found'],
+      [126, 'permission denied'],
+      [0, 'TAP version 13\n# tests 0\n# pass 0\n'],
+      [0, 'ℹ tests 0\nℹ pass 0'],
+      [1, 'No tests found, exiting with code 1\nRun with `--passWithNoTests` to exit with code 0'],
+      [1, 'Tests:       0 total'],
+      [1, 'No test files found, exiting with code 1'],
+      [0, '\n  0 passing (2ms)\n'],
+      [5, '============ test session starts ============\ncollected 0 items\n'],
+      [5, 'no tests ran in 0.01s'],
+      [4, 'ERROR: usage: pytest [options] [file_or_dir]'],
+      [4, 'ERROR: file or directory not found: tests/test_x.py'],
+      [0, '?   \texample.com/todo\t[no test files]'],
+      [0, 'testing: warning: no tests to run'],
+      [0, '0 examples, 0 failures'],
+      [0, 'No tests executed!'],
+      [9, 'node: bad option: --tset'],
+    ]) {
+      assert.ok(proof.unmeasured(exit, out), `should be unmeasured: exit ${exit}, ${out}`);
+    }
+    for (const [exit, out] of [
+      [1, 'not ok 1 - adds a to-do\n# tests 1\n# pass 0\n# fail 1\n'],
+      [0, '# tests 3\n# pass 3\n'],
+      [2, '  0 passing\n  2 failing'],
+      [1, 'not ok 1 - says No tests found, exiting with code 1 when empty\n# tests 1'],
+      [1, 'Tests:       1 failed, 2 total'],
+      [1, 'AssertionError: expected 2, got 1'],
+    ]) {
+      assert.equal(proof.unmeasured(exit, out), null, `should be measured: exit ${exit}, ${out}`);
+    }
+  });
+
+  it('a run of no test: exit 4, recorded unmeasured, with why on the PROOF line', () => {
+    const dir = repo();
+    const r = run(dir, '--root', dir, '--behaviour', 'adds a to-do', '--', 'node', '-e', "console.log('# tests 0'); process.exit(0)");
+    assert.equal(r.status, 4, r.stdout + r.stderr);
+    assert.match(r.stdout, /PROOF: unmeasured \(exit 0\) · adds a to-do · the runner ran no test · recorded in /);
+    assert.deepEqual(records(dir).map((x) => x.result), ['unmeasured']);
+  });
+
+  it("a command that can't run: exit 127, unmeasured", { skip: process.platform === 'win32' && !process.env.MSYSTEM && 'cmd.exe has no exit 127' }, () => {
+    const dir = repo();
+    const r = run(dir, '--root', dir, '--behaviour', 'adds a to-do', '--', 'xp-no-such-runner-anywhere --run');
+    assert.equal(r.status, 4, r.stdout + r.stderr);
+    assert.match(r.stdout, /PROOF: unmeasured \(exit 127\) · adds a to-do · the command couldn't run here \(exit 127\)/);
+  });
+});
+
+describe("proof.mjs records the working tree's fingerprint", () => {
+  it('tells the red run from the green one after an uncommitted fix, at the same commit', () => {
+    const dir = repo();
+    writeFileSync(join(dir, 'todo.js'), 'module.exports = () => 1;\n');
+    run(dir, '--root', dir, '--behaviour', 'counts', '--', 'node', '-e', 'process.exit(1)');
+    writeFileSync(join(dir, 'todo.js'), 'module.exports = () => 2;\n');
+    run(dir, '--root', dir, '--behaviour', 'counts', '--', 'node', '-e', 'process.exit(0)');
+    const [red, green] = records(dir);
+    assert.equal(red.head, green.head);
+    assert.match(red.tree, /^[0-9a-f]{40,64}$/);
+    assert.notEqual(red.tree, green.tree);
+    commitAll(dir, 'the fix');
+    assert.equal(git(dir, 'rev-parse', 'HEAD^{tree}'), green.tree, 'the green run is the commit it became');
+  });
+});

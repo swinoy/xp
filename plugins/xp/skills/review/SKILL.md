@@ -98,7 +98,18 @@ never carry a red gate into the next round, or every later finding sits on a tre
 
 🔴 **The report that closes the review opens with its stop, on a line of its own: `STOP: <name> · <why>`,**
 before any summary, and the review runs nothing after it. The quest reads that line, and a stop told only
-in prose is one nobody can find. Name the one you hit, checked in this order:
+in prose is one nobody can find. The quest script prints it and records it, the why on one line:
+
+```bash
+KIT="<the KIT step 1 printed>"; ROOT="$(git rev-parse --show-toplevel)"
+node "$KIT/scripts/quest.mjs" stop --root "$ROOT" --session "${CLAUDE_SESSION_ID}" --stop "<name>" <<'WHY'
+<why, on one line>
+WHY
+echo "QUEST EXIT: $?"
+```
+
+Quote the line it prints. Exit 0 recorded it, exit 4 printed it unrecorded (no quest is open on this
+branch): the stop stands either way. Name the one you hit, checked in this order:
 
 1. **converged:** the last round found nothing that blocks, and the agent marked every `Acceptance:`
    criterion MET with nothing in the diff the contract didn't ask for. An `Added:` criterion it didn't mark

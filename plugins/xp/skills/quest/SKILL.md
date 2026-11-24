@@ -18,9 +18,8 @@ can run. Say back what you read, then type the number you resolved into each com
 - **Nothing:** pick an issue from the queue (step 2).
 - **A number,** with or without `#`: that issue. Anything after it is the user's own instruction: reprint it
   word for word before each stage it bears on, as step 3 says, never in a skill's arguments.
-- **Anything else** describes new work: `xp:scribe` writes it up as an issue (issue mode, the line as its
-  note) and shows the draft. On the user's typed OK, create it from the draft as shown and play its
-  number. A line that reads two ways (new work, or an instruction for the pick): ask which.
+- **Anything else** describes new work, which becomes an issue on the user's OK first:
+  `${CLAUDE_SKILL_DIR}/STOPS.md` (beside this file) says how.
 
 ## 1 · Read the facts
 
@@ -56,6 +55,11 @@ asked about, `cd` there in the same command as the block and run it again.
   `gh issue view <n> --json number,title,body,state,labels,assignees,comments`. Where its text is already
   in this conversation, use that and say so. 🔴 **Confirm it by its own number:** a read that fails, a
   different number or a closed issue, say so and stop. Never play an issue found anywhere else.
+
+Then start it, with the number you confirmed and the `KIT` and `ROOT` step 1 printed, as one command:
+`KIT="<KIT>"; ROOT="<ROOT>"; node "$KIT/scripts/quest.mjs" start --root "$ROOT" --issue <n> --session "${CLAUDE_SESSION_ID}"; echo "QUEST EXIT: $?"`
+Exit 0 prints `· started`, or `· resumed` for an earlier run of it that never ended (`STOPS.md`); 4 goes on
+unrecorded; 2 or 3, quote it and stop.
 
 Then print the run's header, with the ranger's settings, built in until Level 2, and the map under it:
 
@@ -97,10 +101,11 @@ the stop itself, last: `Push · <turn-in's OK line>` at its wait, `Ended · <sta
 Read which, from the stage's own words: treating an ended run as a decline is how an issue the challenge
 turned down gets branched, built and pushed.
 
-- **It ends the run,** and nothing after it runs: a challenge verdict other than *worth doing*; a hand-back
-  from any stage (a protected path, a claim, more scope than the issue implies); a stage stopped by its
-  facts; a gate still red after one return to the build; sync's red gate, or its *the base already did
-  this*; a review stop that isn't done. Say which stage ended it, in its own words, and stop.
+- **It ends the run,** and nothing after it runs: a challenge verdict other than *worth doing* (*too big*
+  proposes a questline: `STOPS.md` says what follows); a hand-back from any stage (a protected path, a
+  claim, more scope than the issue implies); a stage stopped by its facts; a gate still red after one
+  return to the build; sync's red gate, or its *the base already did this*; a review stop that isn't
+  done. Say which stage ended it, in its own words, and stop.
 - **It declines,** in one line, and the run goes on: no gate configured (`gate: none`, reported as
   unverified from then on, never as passed), no review loop, a base already up to date, docs with nothing
   made false. Print its map line and carry on.
@@ -108,11 +113,6 @@ turned down gets branched, built and pushed.
 🔴 **An instruction typed before a stop isn't an answer to it.** "Carry on whatever the challenge says" is
 the case this rule is for: stop all the same, show the verdict, and let the user answer it once they have
 read it. Their answer typed after the stop decides; a go-ahead then carries on from the next stage.
-
-**Too big** stops the run with the questline `xp:challenge` proposed: thin slices, each drafted with
-`xp:scribe` and filed only on the user's typed OK. Once they are filed, name the slice nothing blocks:
-`/xp:quest <its number>` plays it. Found by the plan or the build instead, the same offer comes with the
-hand-back, weighed by what is spent: mid-build, redrawing finished work is usually the worse trade.
 
 ### The gate stage
 

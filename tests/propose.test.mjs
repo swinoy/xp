@@ -101,3 +101,20 @@ describe('propose.mjs writes nothing it was not asked to', () => {
     assert.match(r.stderr, /Type \/xp:setup to set them up/);
   });
 });
+
+describe('propose.mjs leaves a receipt for each finding written down', () => {
+  it('a `written` receipt in the ledger, with where it went and never what it says', () => {
+    const dir = repo('docs/backlog.md');
+    assert.equal(run(dir, 'The footer miscounts `$HOME` items\n', '--source', 'review round 1', ...DAY).status, 0);
+    const ledger = join(dir, '.git', 'xp', 'receipts.jsonl');
+    const [receipt] = readFileSync(ledger, 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    assert.deepEqual([receipt.kind, receipt.backlog, receipt.quest], ['written', 'docs/backlog.md', null]);
+    assert.ok(!readFileSync(ledger, 'utf8').includes('footer'), 'the finding itself is never stored');
+  });
+
+  it('none when nothing was written', () => {
+    const dir = repo('none');
+    assert.equal(run(dir, 'a finding', ...DAY).status, 3);
+    assert.equal(existsSync(join(dir, '.git', 'xp', 'receipts.jsonl')), false);
+  });
+});
