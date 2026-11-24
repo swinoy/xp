@@ -44,6 +44,11 @@ note before relying on it after an update, and date the new measurement.
 The whole loop for an installed plugin, then: edit, bump `version`, validate both manifests,
 `claude plugin update <plugin>@<marketplace>`, restart Claude Code.
 
+- **A plugin installed from a marketplace in a local folder runs from that folder.** Its
+  `CLAUDE_PLUGIN_ROOT`, and the *Read from* line of `claude plugin list`, named the marketplace's own
+  folder, though a copy also appeared in the cache (2026-11-24, 2.1.328, with a scratch plugin in the
+  clean profile, uninstalled afterwards).
+
 ## Running from the working tree
 
 - **`--plugin-dir` loads a plugin straight from a folder.** `claude --plugin-dir ./plugins/xp` loads xp
@@ -271,6 +276,64 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   nobody can answer the prompt, so the guard's ask came back as its reason. `git status` ran (same date and
   version).
 
+## Hooks and skills, as the game will use them
+
+Measured for Level 2's game before any of it was built, with a scratch plugin that was never committed: in
+the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a note says otherwise
+(2026-11-24).
+
+- **A hook's `systemMessage` reaches you, not the model.** A PostToolUse hook and a Stop hook each answered
+  with a `systemMessage` holding a random token, while a UserPromptSubmit hook's `additionalContext`
+  held another, as the control. Asked to list every such token it could see, the model named only the
+  control, in the same turn and again in the next one, after `--resume`. The session's record agrees:
+  the two messages are kept as `hook_system_message` entries, and none of the requests it recorded holds
+  either token, while one holds the control. So a Stop hook can show you a card the model never reads.
+- **A Stop hook's message keeps its lines.** In an interactive session in a terminal, a three-line
+  `systemMessage` from a Stop hook printed under the reply as `Stop says:` and then its three lines, with
+  the line breaks, an indent and box-drawing characters kept.
+- **A blocked prompt shows the hook's reason, and goes back into the input.** A UserPromptSubmit hook that
+  answered `decision: "block"` with a three-line `reason` and `suppressOriginalPrompt: true` printed
+  `UserPromptSubmit operation blocked by hook:` and the three lines, with no `Original prompt:` line. No
+  model turn ran, and the blocked text was back in the input box afterwards. Measured in a terminal; how
+  the desktop app shows both is still open (below).
+- **A skill the model calls fires PreToolUse and PostToolUse on `Skill`, nested or not.** `tool_input` is
+  `{"skill": "<plugin>:<name>"}`, with `"args"` added when the call passes any, and PostToolUse adds
+  `tool_response`, `{"success": true, "commandName": "<plugin>:<name>"}`. A skill the model called while
+  running another fired both hooks too. A skill typed by hand fires neither: it fires
+  `UserPromptExpansion`, with `expansion_type: "slash_command"`, `command_name`, `command_args` and
+  `command_source: "plugin"`. Every hook after SessionStart also gets `prompt_id` and `permission_mode`,
+  and a Stop hook gets `last_assistant_message`.
+- **A hook's `if` also fires on commands it can't read.** A PreToolUse hook filtered with
+  `"if": "Bash(gh pr create *)"` fired on `gh pr create …`, on `cd "<folder>" && gh pr create …`, on
+  `cd "<folder>"; gh pr create …` and on `GH_PROMPT_DISABLED=1 gh pr create …`, and stayed quiet on
+  `echo control`, `echo $HOME`, `echo "home is $HOME"`, `X=1; echo "$X"` and
+  `git status --short && echo done`. It also fired on `echo "$(git --version)"`, and on an `echo` of
+  `"[$CLAUDE_PLUGIN_DATA]"`, which run no `gh` at all: as the hooks reference says, a command the filter
+  can't split runs the hook anyway. So the filter only spares the hook most starts; the hook reads the
+  command itself, as the guards do.
+- **`${CLAUDE_SESSION_ID}` in a skill's text is the session's id** under `--plugin-dir`, from an installed
+  copy and in an eval case (2.1.312, below), the same id the hooks and the run's first event report.
+  `--continue` and `--resume` kept it.
+- **The plugin's data folder depends on how the plugin was loaded.** Under `--plugin-dir` it is
+  `plugins/data/<plugin>-inline` in the configuration folder; installed, `plugins/data/<plugin>-<marketplace>`;
+  in an eval case, `plugins/data/<plugin>-inline` in the run's own temporary configuration folder. It
+  appears the first time something writes there, and uninstalling the plugin deleted it. Hooks get its
+  path as `CLAUDE_PLUGIN_DATA`, beside `CLAUDE_PLUGIN_ROOT` and `CLAUDE_PROJECT_DIR`, in all three modes,
+  and a skill's text gets it as `${CLAUDE_PLUGIN_DATA}`. The shell the Bash tool runs gets none of them,
+  nor the session's id, in any of the three.
+- **Plugin hooks run in eval cases.** In a case run by `claude plugin eval` in WSL (2.1.312), the
+  SessionStart, UserPromptSubmit, UserPromptExpansion, PreToolUse, PostToolUse and Stop hooks all fired,
+  and a hook could write into the case's workspace. So a hook can be tested in an eval like a skill.
+- **A node hook costs 50 to 90 ms each time it runs on Windows.** Claude Code's own debug log timed a node
+  hook that does nothing at 70 ms at SessionStart, 62 ms on a prompt and 50 ms at Stop. Run 21 times by
+  hand, the same script took 61 to 89 ms; importing xp's facts reader first changed nothing measurable,
+  and xp's guard took 75 to 106 ms on `git status`. Hooks of one event run side by side, so a hook on
+  every prompt and every turn's end adds about a tenth of a second to each.
+- **A status line runs from the data folder through Git Bash.** A `statusLine` setting whose command ran
+  `node` on a script in the plugin's data folder, its path written with forward slashes, printed its line
+  under the input box of a terminal session, after a SessionStart hook had copied the script there from
+  the plugin.
+
 ## A whole quest, on the sandbox repo
 
 Level 1's clear run, in the clean profile: `/xp:quest 1` on `swinoy/xp-demo`, in auto mode, on Claude
@@ -323,3 +386,5 @@ Open until someone measures them; each blocks the level that names it.
 - Whether two repos can hold different `userConfig` values through project-scope installs.
 - Whether two marketplaces really can't share a name on one machine, which D30 assumes (Level 2).
 - Whether the progress band can animate, and how cheaply (Level 4).
+- How the desktop app shows a blocked prompt's reason and a Stop hook's message, which a terminal shows
+  in full (Level 2, before the game's card relies on either).
