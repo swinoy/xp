@@ -66,8 +66,10 @@ run it again.
 
 Show these together, in this order, then wait:
 
-1. **The pull request body,** from `xp:scribe pr <n>`, in full, with its title. Its *Not fixed here* lists
-   the register's rows with where each will go.
+1. **The pull request body, whole, as it will be sent:** from `xp:scribe pr <n>`, under its title, every
+   line of it in your reply, its *Not fixed here* listing the register's rows with where each will go.
+   🔴 Never a summary, an outline, a list of its sections or a file to open instead: the OK covers what you
+   showed, and a line the user never saw is a line they never approved.
 2. **The register,** each row numbered, with what becomes of it by
    `${CLAUDE_PLUGIN_ROOT}/skills/review/LOOP.md` §6, the only copy of that rule (read it now if the review
    didn't run in this conversation): filed as an issue, its draft from `xp:scribe` shown, or written down

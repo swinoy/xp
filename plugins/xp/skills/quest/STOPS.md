@@ -27,7 +27,17 @@ hand-back, weighed by what is spent: mid-build, redrawing finished work is usual
 ## Resumed
 
 `quest.mjs start` printed `resumed`: an earlier run of this issue never ended, so this run carries on the
-same quest rather than starting another. Say so in one line, with when it was opened. Then play it from
-the challenge as usual: the challenge reads the code as it is now. Where the build finds the issue's
-branch already there (`feat/<n>-…` or `fix/<n>-…`), it works on in that branch and its worktree rather than
-cutting a new one: `git worktree list` names it.
+same quest. Its `NEXT:` line names the stage to go on from, worked out from that run's receipts and its
+branch; `BRANCH:` and `WORKTREE:` say where the work is, and every command opens with `cd "<WORKTREE>" &&`
+where there is one. Say in one line that it resumes, and from where. Print the header, then each stage
+before NEXT as its map line, `<stage>   done earlier`, and go on from NEXT, never from an earlier stage:
+
+- **The contract,** after the plan: recover it as `${CLAUDE_PLUGIN_ROOT}/skills/plan/CONTRACT.md` says, say
+  where it came from, and reprint it before each call as always. NEXT `challenge` or `plan` writes it anew.
+- **`build`:** the branch is there with nothing committed; the build works on in it, never cutting another.
+- **`after the review`:** `/simplify`, then turn-in, as step 3 says.
+- **`turn-in`:** the earlier run's register isn't in this conversation, so turn-in shows it as missing, not
+  empty, and still reaches its stop: the body, the commands and the wait for the OK.
+- **`review` after a stop that wasn't done:** name that stop, and ask whether to run another round or to
+  turn the branch in as it stands. The answer is the user's.
+- **`turned in`:** its pull request is open, so nothing is left to run: say so, with its number, and stop.

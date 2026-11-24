@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-resume
+description: "Plain: a quest an earlier run left open after its review converged and its cleanups ran. /xp:quest on the same issue resumes it from the receipts and the branch, runs no earlier stage again, and goes straight to turn-in, which stops at its OK with nothing sent."
+context:
+  scaffold_script: scaffold.sh

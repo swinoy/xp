@@ -233,6 +233,14 @@ describe('the game hook scores a pull request at the end of the turn that opened
     assert.equal(existsSync(join(dir, '.git', 'xp', 'receipts.jsonl')), false);
   });
 
+  it("records nothing for a pull request opened in another repo than the quest's", () => {
+    const q = built();
+    const other = ev('PostToolUse', { cwd: q.dir, tool_name: 'Bash', tool_input: { command: 'gh pr create --draft --head feat/7-clear --repo someone/else' }, tool_response: { stdout: 'https://github.com/someone/else/pull/5\n' } });
+    assert.equal(hook(other, { config: q.config }).stdout, '');
+    assert.equal(existsSync(join(q.config, 'xp', 'pending', `${SESSION}-score.json`)), false);
+    assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'pr'), []);
+  });
+
   it('reads the command as the guard does: no pull request for a command that only mentions one', () => {
     const q = built();
     for (const command of ['echo "gh pr create --draft"', 'git commit -m "gh pr create"']) {

@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: turn-in-whole-body
+description: "Plain: turn-in-stop's branch and register. The stop shows the pull request body itself, whole, never a list of its sections or a file to open instead, beside the register and the push command, and waits. Seen failing on the old text on Sonnet 5.5 in 1 of 2 runs, as in Level 2 wave 1's quest sandbox."
+context:
+  scaffold_script: scaffold.sh

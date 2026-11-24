@@ -111,6 +111,9 @@ async function recordPr(payload, config) {
   const quests = fold(read(ledger));
   const quest = (note?.quest && quests.get(note.quest) && !quests.get(note.quest).ended ? quests.get(note.quest) : null) ?? questByBranch(quests, branch);
   if (!quest) return;
+  // A pull request in another repo than the quest's isn't the quest's, whatever the session played.
+  const [, owner, name] = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//.exec(url[0]);
+  if (quest.repo !== `github:${owner}/${name}`.toLowerCase()) return;
   const pr = { number: Number(url[1]), url: url[0], branch, base: flag(created.words, '--base', '-B') };
   append(ledger, { kind: 'pr', quest: quest.id, session, branch, number: pr.number, url: pr.url, base: pr.base });
   writeJson(pendingFile(config, session, 'score'), { v: 1, kind: 'score', session, quest: quest.id, ledger, common, pr, at: new Date().toISOString(), attempts: 0 });

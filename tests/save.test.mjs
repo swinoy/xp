@@ -260,6 +260,16 @@ describe('save.mjs scores a quest turned in, line by line', () => {
     assert.equal(score(empty).entry.evidence.docs, 1, 'the docs commit at :12 sits in a window from :12 to :12');
   });
 
+  it("takes the quest's branch from its latest receipt that names one, whatever its kind", () => {
+    // A gate on an older branch name before the stop, then the work moved: the latest receipt decides.
+    const moved = quest({
+      receipts: (r) => r.map((x) => (x.kind === 'gate' ? { ...x, branch: 'feat/7-old-name' } : x)).map((x) => (x.kind === 'stop' ? { ...x, at: t(7) } : x)),
+    });
+    assert.equal(score(moved).entry.ended, 'not-counted', 'the stop at :07 names the branch, the gates at :08 and :09 another, and they are the latest');
+    const back = quest({ receipts: (r) => r.map((x) => (x.kind === 'gate' && x.result === 'red' ? { ...x, branch: 'feat/7-old-name' } : x)) });
+    assert.equal(score(back).entry.ended, 'turned-in', 'the latest receipts name the pull request\'s branch');
+  });
+
   it('keeps the quest pending when gh can not answer, and writes nothing', () => {
     const s = quest({ ghDown: true });
     assert.throws(() => score(s), Retry);

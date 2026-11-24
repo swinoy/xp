@@ -8,7 +8,7 @@ description: Run this project's gate, the one command its xp facts name, and rep
 Run this project's gate as one command, then report what it printed. This skill only **reports**: no
 fixes, no staging, no commits.
 
-## 1 · Run the gate script, in the background
+## 1 · Run the gate script, and wait for it
 
 🔴 **Where `xp:build` made a worktree for this work in this session, this skill runs there.** It printed
 the path as `WORKTREE: <path>`: open every command with `cd "<path>" &&`, the block below included. The
@@ -16,9 +16,10 @@ checkout you started in is the same repo, so it can pass every check here while 
 
 The script reads the facts, refuses a gate the guard would stop, runs the gate in the checkout's top folder
 with its whole output in a log of its own, and records the run. 🔴 **Run this whole block as one command,
-in bash, in the background, and wait for the notice that it ended:** how long a gate takes isn't known
-until it has run, and a foreground call stops at ten minutes. Where the shell tool has no background mode,
-run it in the foreground with the longest timeout it takes.
+in bash, in the foreground, with the longest timeout the shell tool takes, and read its output when it
+returns.** Never in the background: a run left going can't bring you back once your reply ends, so in a
+headless session the run stops there, with no report. A gate the timeout cuts off didn't finish: step 2
+says what to report.
 
 ```bash
 KIT="${CLAUDE_PLUGIN_ROOT}"; ROOT="$(git rev-parse --show-toplevel 2>&1)"; GIT=$?
@@ -74,7 +75,7 @@ holds the rest.
   this skill fixes nothing. Where the gate is a chain, name the step that broke; where it is one
   command, say that rather than invent a step.
 
-🔴 **The result is the `GATE EXIT:` line in this run's own output,** never the status the background
-notice reports: the block ends in `echo`, so that status is 0 for a red gate too. A green status is not
+🔴 **The result is the `GATE EXIT:` line in this run's own output,** never the status the shell tool
+reports: the block ends in `echo`, so that status is 0 for a red gate too. A green status is not
 evidence on its own: quote the tool's own lines. If you didn't read the log, say so, rather than report a
 result you inferred from a number.

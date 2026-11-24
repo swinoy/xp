@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import { fold, isQuestId, read } from '../plugins/xp/scripts/ledger.mjs';
+import { nextOf } from '../plugins/xp/scripts/quest.mjs';
 import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
 
 const SCRIPT = join(PLUGIN, 'scripts', 'quest.mjs');
@@ -66,7 +67,7 @@ describe('quest.mjs start', () => {
     const first = questId(startIn(r));
     const again = startIn(r, OTHER);
     assert.equal(again.status, 0, again.stderr);
-    assert.match(again.stdout, /^QUEST: #7 · resumed · q-\S+ · open since \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\n$/);
+    assert.match(again.stdout, /^QUEST: #7 · resumed · q-\S+ · open since \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\nNEXT: challenge · no verdict was given yet\n$/);
     assert.equal(questId(again), first);
     assert.deepEqual(ledger(r).map((x) => [x.kind, x.resumed]), [['start', false], ['start', true]]);
     assert.notEqual(questId(startIn(r, SESSION, '8')), first, 'another issue is another quest');
@@ -186,5 +187,51 @@ describe('quest.mjs status', () => {
     assert.equal(answer.quest.verdict, 'worth doing');
     assert.equal(answer.repo, 'github:demo/todo');
     assert.equal(JSON.parse(run(r, ['status', '--root', r.dir, '--issue', '8']).stdout).quest, null);
+  });
+});
+
+describe('quest.mjs works out where a resumed quest goes on', () => {
+  const at = (minute) => `2026-11-24T10:${String(minute).padStart(2, '0')}:00.000Z`;
+  const q = (over = {}) => ({ id: 'q-20261124-100000-aaaa', issue: 7, verdict: 'worth doing', stops: [], skills: [], pr: null, ...over });
+  const work = (over = {}) => ({ branch: 'feat/7-clear', exists: true, ahead: 1, ...over });
+
+  it('from its receipts and its branch, one stage after the last one it shows, never from a score', () => {
+    const cases = [
+      [q({ verdict: null }), work({ exists: false, ahead: 0 }), 'challenge'],
+      [q({ verdict: 'already done' }), work({ exists: false, ahead: 0 }), 'challenge'],
+      [q({ verdict: 'too big' }), work(), 'challenge'],
+      [q(), work({ exists: false, ahead: 0 }), 'plan'],
+      [q(), work({ ahead: 0 }), 'build'],
+      [q(), work(), 'docs'],
+      [q({ skills: [{ at: at(3), skill: 'xp:docs' }] }), work(), 'sync'],
+      [q({ skills: [{ at: at(3), skill: 'xp:docs' }, { at: at(4), skill: 'xp:sync' }] }), work(), 'review'],
+      [q({ skills: [{ at: at(5), skill: 'xp:review' }] }), work(), 'review'],
+      [q({ stops: [{ at: at(6), stop: 'needs you' }] }), work(), 'review'],
+      [q({ stops: [{ at: at(6), stop: 'converged' }] }), work(), 'after the review'],
+      [q({ stops: [{ at: at(6), stop: 'nothing left' }], skills: [{ at: at(5), skill: 'simplify' }] }), work(), 'after the review'],
+      [q({ stops: [{ at: at(6), stop: 'good enough' }], skills: [{ at: at(7), skill: 'simplify' }] }), work(), 'turn-in'],
+      [q({ pr: { number: 31 } }), work(), 'turned in'],
+    ];
+    for (const [quest, w, next] of cases) assert.equal(nextOf(quest, w).next, next, JSON.stringify({ quest, w }));
+    assert.match(nextOf(q({ stops: [{ at: at(6), stop: 'cap reached' }] }), work()).why, /cap reached: another round, or turning it in as it stands, is the user's call/);
+  });
+
+  it("resumes on the quest's branch, with how far it is ahead and the worktree that holds it", () => {
+    const r = repo();
+    git(r.dir, 'update-ref', 'refs/remotes/origin/main', 'main');
+    questId(startIn(r));
+    run(r, ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'worth doing'], 'small and clear');
+    const tree = mkdtempSync(join(tmpdir(), 'xp-quest-wt-'));
+    made.push(tree);
+    rmSync(tree, { recursive: true, force: true });
+    git(r.dir, 'worktree', 'add', '-q', '-b', 'feat/7-clear', tree, 'main');
+    writeFileSync(join(tree, 'todo.js'), 'module.exports = {};\n');
+    commitAll(tree, 'the build');
+    const s = startIn(r, OTHER);
+    assert.equal(s.status, 0, s.stderr);
+    const listed = git(r.dir, 'worktree', 'list', '--porcelain').split(/\r?\n/).find((l) => l.startsWith('worktree ') && l.includes('xp-quest-wt-')).slice('worktree '.length);
+    assert.deepEqual(s.stdout.split('\n').slice(1, 4), ['NEXT: docs · feat/7-clear holds 1 commit from the gate stage', 'BRANCH: feat/7-clear · 1 commit ahead of origin/main', `WORKTREE: ${listed}`]);
+    const answer = JSON.parse(run(r, ['status', '--root', r.dir, '--issue', '7']).stdout);
+    assert.deepEqual([answer.next, answer.work.branch, answer.work.ahead], ['docs', 'feat/7-clear', 1]);
   });
 });

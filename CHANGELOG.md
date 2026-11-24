@@ -4,6 +4,21 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.11
+
+- **A quest resumes where it stopped.** Played again while unfinished, `/xp:quest` goes on from the stage
+  its receipts and its branch name, never from the score, and runs no finished stage again: `quest.mjs`
+  prints the next stage, the branch and the worktree that hold the work.
+- **Turn-in shows the whole pull request body** at its stop, every line as it will be sent, never a summary
+  or a file to open instead: the OK covers only what was shown.
+- **The invitation to type `agree`** is written into the quest skill itself: in a sandbox run on Sonnet,
+  the quest never opened the sidecar that held it.
+- **The gate runs in the foreground,** with the longest timeout the shell tool takes, never in the
+  background: in a headless run, a background gate that outlasted the reply ended the run with no report.
+- **Two fixes to the game:** a pull request opened in another repo is no longer recorded against the
+  quest this session plays, and the scorer takes the quest's branch from its latest receipt rather than
+  from the kind of receipt that came last in its list.
+
 ## 0.1.10
 
 - **The game's hook**, `hooks/game.mjs` (D39, D40), on five events. A stage the model starts or you type

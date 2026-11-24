@@ -159,9 +159,9 @@ then a hook scores the run, once the draft pull request exists, and shows you th
 - **Skills call each other by full name** (`xp:gate`), so they never reach a skill of the same name from
   another plugin.
 - **Every stage is a skill** (D16): it has its own eval, runs alone, and lets a stopped quest pick up at
-  its stage. From Level 2, `quest` works out which stage comes next from the branch and the proof records,
-  never from the save file's score, so the agent still plays blind. Until then a stopped quest names the
-  stage to type next.
+  its stage. `quest` works out which stage comes next from the branch and the run's receipts, never from
+  the save file's score, so the agent still plays blind: `quest.mjs start` names it when it resumes an
+  open quest, with the branch and the worktree that hold the work.
 - **Built-ins, not third-party skills** (D6): `/code-review`, `/simplify`, `run`,
   `/security-review`, `/init` and `/run-skill-generator` ship with Claude Code, so there is nothing else
   to install. `/verify` ships too, but only a person can start it, so no stage calls it.
@@ -199,7 +199,7 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `probe.mjs` | Setup's look at a repo, asking git and gh only questions: the must-haves with who can fix each, the gate, queue and protected-path candidates with where each was found, the backlog by its shape, and any facts file already there | 2 |
 | `write-facts.mjs` | Setup's one way to write the facts: `--draft` saves this clone's facts from your answers, `--render` writes `.claude/xp.md` for the facts pull request, and `--dry-run` shows either first. Nothing is written that the facts reader doesn't read back as given, and a write goes through a file renamed into place (D45) | 2 |
 | `ledger.mjs` | Appends to and reads the receipts ledger, `xp/receipts.jsonl` in the clone's git folder, folds each quest's receipts into its state, finds the open quest by issue, branch or session, and assigns proof records to a quest by branch, time and ancestry (D39). It also keeps the small notes a hook reads instead of running git: which quest a session plays, and what waits for the next prompt | 2 |
-| `quest.mjs` | Starts a quest and mints its id, or resumes the open quest for the same issue, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree; a line it couldn't record is still printed, and the run goes on (D39) | 2 |
+| `quest.mjs` | Starts a quest and mints its id, or resumes the open quest for the same issue with the stage it goes on from, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree; a line it couldn't record is still printed, and the run goes on (D39) | 2 |
 | `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the last 40 lines of its output, its log and its exit code, and records the run as green, red, can't run or none; the gate skill runs it instead of the command (D39) | 2 |
 | `save.mjs` | Imported only by the game's hook: reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file; its own command line only reads (D40, D41) | 2 |
 | `statusline.mjs` | Prints the status line: class, level, quest, stage, XP; a hook keeps a copy in the plugin's data folder (D43) | 2 |

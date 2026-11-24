@@ -138,7 +138,11 @@ export function evidenceOf({ quest, records, proof, view, common, run }) {
   const tagged = (kind) => records.filter((r) => r.kind === kind && r.quest === quest.id && before(r));
 
   // The branch the quest worked on, from its own gates and stops; the pull request's where it ran none.
-  const worked = [...tagged('gate'), ...tagged('stop'), ...tagged('written')].filter((r) => r.branch).at(-1)?.branch ?? quest.pr?.branch ?? view.headRefName;
+  const worked =
+    [...tagged('gate'), ...tagged('stop'), ...tagged('written')]
+      .filter((r) => r.branch)
+      .toSorted((a, b) => ms(a.at) - ms(b.at))
+      .at(-1)?.branch ?? quest.pr?.branch ?? view.headRefName;
   const closes = closesIssue(view, quest.issue);
   const why = [];
   if (view.isDraft !== true) why.push("the pull request isn't a draft");

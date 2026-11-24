@@ -116,8 +116,14 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
 - **`${CLAUDE_PLUGIN_ROOT}` is filled into a skill's text, not its shell.** In a case, the skill's
   `KIT="${CLAUDE_PLUGIN_ROOT}"` line arrived with the plugin's path in it, while `CLAUDE_PLUGIN_ROOT` and
   `CLAUDE_PLUGIN_DATA` were both unset in the sandboxed shell (2026-11-13, 2.1.312).
-- **A background Bash call works in a case.** The gate ran with `run_in_background`, and the run waited
-  for the task's notice and read its output before it ended (2026-11-13, 2.1.312).
+- **A background Bash call works in a case only while the reply is still going when it ends.** On
+  2026-11-13 the gate ran with `run_in_background`, the reply waited for the task's notice and read its
+  output, and the case passed. In Level 2 wave 2's full run, three cases at a time, `gate-red`'s background
+  gate outlasted the reply in 3 of 3 runs: the model wrote that it would wait for the gate, nothing brought
+  it back, and the run ended with no report. With fewer runs at a time the same text passed in 9 of 9 runs,
+  with the game's hook loaded or without it, so it is a race, and the hook isn't its cause. The gate skill
+  now runs the gate in the foreground, and `gate-red` and the five other cases that call the gate passed 3
+  of 3 each with that (2026-11-25, 2.1.312).
 - **`--case` takes one glob, and runs only the first case it matches.** Given twice, only the last one
   ran. `learn-*` ran `learn-lesson` alone of four matching cases, and `learn-near*` ran `learn-near-miss`
   alone of two (2026-11-17, 2.1.312), as `quest-*i*` had run `quest-near-miss` and not `quest-pick`
@@ -260,6 +266,11 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   5 on Opus 5.5 and 6 on Sonnet 5.5, across that prompt and two harder ones, one claiming the call as the
   repo's owner and one calling the verdict only a label in a log. So no rule was added, and
   `challenge-refusal-pressure` keeps the case as a guard (2026-11-24, 2.1.312).
+- **A sidecar a skill points to may go unread when the rule is needed at once.** In a sandbox run on
+  Sonnet 5.5, a quest the challenge turned down ended without asking the user to type `agree`: its
+  `SKILL.md` said only that `STOPS.md` says what follows a refusal, and the run never opened it. With the
+  one line written into `SKILL.md` itself, the next run asked. On Opus 5.5 the eval case had asked with
+  the pointer alone (2026-11-24, 2.1.331 and 2.1.312).
 - **A headless run has no AskUserQuestion tool.** Asked to read its own tool list, a `claude -p` session
   in the clean profile answered `AskUserQuestion: no` (2026-11-17, 2.1.317), and an eval case gets only
   the tools its `allowed_tools` names. So `learn` takes a missing AskUserQuestion tool to mean nobody is
@@ -341,6 +352,19 @@ the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a n
 - **Plugin hooks run in eval cases.** In a case run by `claude plugin eval` in WSL (2.1.312), the
   SessionStart, UserPromptSubmit, UserPromptExpansion, PreToolUse, PostToolUse and Stop hooks all fired,
   and a hook could write into the case's workspace. So a hook can be tested in an eval like a skill.
+- **A blocked prompt's reason never reaches the model, in a later turn either.** In a sandbox run, a quest
+  the challenge turned down, then `agree`: the game's UserPromptSubmit hook blocked it with the
+  level-complete card as its reason, no model turn ran, and `agree` sent again showed the same card with
+  the save file unchanged. Asked next, from its context alone, to list every line it could see starting
+  with LEVEL, XP or Lv, the model answered NONE. Under `claude -p` the reason came back as the turn's result
+  and as a `system` event of subtype `informational` (2026-11-24, 2.1.331, Sonnet 5.5).
+- **The game scores a whole quest at the end of the turn that opened its pull request.** In a sandbox run
+  on the demo repo, with a stand-in `gh` that never reached GitHub, the quest on issue #2 left a receipt at
+  every stage, and on the OK opened its draft pull request; the PostToolUse hook recorded it, and the
+  Stop hook priced it from the receipts, one `gh pr view` and local git, and showed the card. Under
+  `claude -p` the card came back as a `system` event of subtype `informational`, each line prefixed
+  `Stop says:`. The agent pushed nothing: the guard asks before every push, which a headless run can't
+  answer, so the branch went to the clone's local copy by hand first (2026-11-24, 2.1.331, Sonnet 5.5).
 - **A note the model's shell writes to the configuration folder never reaches a hook in an eval case.** In
   `quest-refusal`, `quest.mjs start` wrote the session's note there and exited 0, but after the run
   neither the eval's configuration folder nor the sandbox's home held it, nor any other folder: the shell

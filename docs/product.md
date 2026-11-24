@@ -34,7 +34,8 @@ run walks the same map:
 
 `/xp:quest 12` plays issue #12. `/xp:quest` alone picks from your queue. `/xp:quest "add a dark-mode
 toggle"` writes the line up as an issue, creates it on your OK, and plays that, so every quest is an
-issue and every run ends in a pull request (D4).
+issue and every run ends in a pull request (D4). A quest that stopped partway resumes when you play its
+issue again: it goes on from the stage its record and its branch name, and runs nothing twice.
 
 | Stage | What happens | Ends with |
 |---|---|---|

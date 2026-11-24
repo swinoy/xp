@@ -12,8 +12,15 @@
 //
 // START mints the quest's id, `q-<yyyymmdd>-<hhmmss>-<4 hex>`, records it in the clone's ledger
 // (ledger.mjs), and notes which quest this session plays, so a hook can find it without running git. An
-// open quest for the same issue resumes instead of starting again: same id, a new start receipt. Quests
-// start only here, which `/xp:quest` runs.
+// open quest for the same issue resumes instead of starting again: same id, a new start receipt, and the
+// stage it goes on from, worked out from its receipts and its branch, never from a score:
+//
+//   QUEST: #12 · resumed · q-20261124-153000-a1b2 · open since 2026-11-24 15:30 UTC
+//   NEXT: docs · feat/12-dark-mode holds 1 commit from the gate stage
+//   BRANCH: feat/12-dark-mode · 1 commit ahead of origin/main
+//   WORKTREE: <the worktree that holds the branch, where there is one>
+//
+// Quests start only here, which `/xp:quest` runs.
 //
 // VERDICT and STOP print exactly the line the skill prints, `VERDICT: <verdict> · <why>` and
 // `STOP: <stop> · <why>`, then record it, so the print and the receipt can't disagree. The why is printed
@@ -22,7 +29,8 @@
 // counts for the open quest for its issue; a stop for the open quest on the branch, or else the
 // session's. A verdict that turns the work down also notes that this session's next prompt answers it.
 //
-// STATUS prints the open quest for an issue as JSON: what its receipts say so far.
+// STATUS prints the open quest for an issue as JSON: what its receipts say so far, where its work is, and
+// the stage it would go on from.
 //
 // The session's id reaches this script as `--session "${CLAUDE_SESSION_ID}"`, which Claude Code fills into
 // a skill's text, since the shell a skill runs in has none of the session's variables.
@@ -43,6 +51,7 @@ import { resolve } from 'node:path';
 import { isEntryPoint } from './entry.mjs';
 import { Absent, Refused, absentMessage, configDir, readProjectFacts } from './facts.mjs';
 import {
+  DONE_STOPS,
   REFUSING,
   STOPS,
   VERDICTS,
@@ -142,9 +151,12 @@ function placeOrRefuse(root) {
   return place;
 }
 
-/** Starts a quest, or resumes the open one for the issue. Returns the line printed; throws Unrecorded. */
+/**
+ * Starts a quest, or resumes the open one for the issue, with what comes next and where the work is.
+ * Returns the lines printed; throws Unrecorded.
+ */
 export function start({ root, issue, session }, { config = configDir(), now = new Date() } = {}) {
-  requireFacts(root);
+  const facts = requireFacts(root);
   const place = placeOrRefuse(root);
   if (!isSessionId(session)) throw new Unrecorded(`QUEST: #${issue} · not recorded · no session id reached this command, so nothing can find this quest later`);
   const repo = repoOf(root, place.common);
@@ -156,7 +168,11 @@ export function start({ root, issue, session }, { config = configDir(), now = ne
   } catch (err) {
     throw new Unrecorded(`QUEST: #${issue} · not recorded · the ledger couldn't be written (${err.code ?? err.message})`);
   }
-  const line = open ? `QUEST: #${issue} · resumed · ${id} · open since ${open.started.slice(0, 16).replace('T', ' ')} UTC` : `QUEST: #${issue} · started · ${id}`;
+  let line = `QUEST: #${issue} · started · ${id}`;
+  if (open) {
+    const work = workOf(root, open, facts.base_branch);
+    line = [`QUEST: #${issue} · resumed · ${id} · open since ${open.started.slice(0, 16).replace('T', ' ')} UTC`, ...resumeLines(work, nextOf(open, work))].join('\n');
+  }
   try {
     writeJson(sessionFile(config, session), { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, at: now.toISOString() });
   } catch (err) {
@@ -204,13 +220,82 @@ export function stop({ root, session, stop: said }, { now = new Date() } = {}) {
   }
 }
 
-/** The open quest for an issue, as its receipts tell it. */
+/**
+ * The stage a resumed quest goes on from, worked out from its receipts and its branch, never from a
+ * score: `{ next, why }`. `branch` is the quest's branch, `exists` whether it is there, `ahead` how many
+ * commits it holds beyond the base.
+ */
+export function nextOf(quest, { branch, exists, ahead }) {
+  const skills = quest.skills ?? [];
+  const ran = (name, after = 0) => skills.some((s) => s.skill === name && Date.parse(s.at) > after);
+  const commits = `${ahead} commit${ahead === 1 ? '' : 's'}`;
+  if (quest.pr) return { next: 'turned in', why: `its pull request${quest.pr.number ? ` #${quest.pr.number}` : ''} is open` };
+  if (!quest.verdict) return { next: 'challenge', why: 'no verdict was given yet' };
+  if (quest.verdict !== 'worth doing') return { next: 'challenge', why: `the last verdict was ${quest.verdict}, so the challenge reads the issue again` };
+  if (!exists) return { next: 'plan', why: `the verdict was worth doing, and no branch for it is there yet` };
+  if (!ahead) return { next: 'build', why: `${branch} is there with nothing committed on it yet` };
+  const stop = quest.stops.at(-1);
+  if (stop && DONE_STOPS.includes(stop.stop)) {
+    return ran('simplify', Date.parse(stop.at))
+      ? { next: 'turn-in', why: `the review ended ${stop.stop}, and its cleanups ran` }
+      : { next: 'after the review', why: `the review ended ${stop.stop}` };
+  }
+  if (stop) return { next: 'review', why: `the review stopped at ${stop.stop}: another round, or turning it in as it stands, is the user's call` };
+  if (ran('xp:review')) return { next: 'review', why: 'a review began and named no stop' };
+  if (ran('xp:sync')) return { next: 'review', why: 'the base was merged in' };
+  if (ran('xp:docs')) return { next: 'sync', why: 'the docs stage ran' };
+  return { next: 'docs', why: `${branch} holds ${commits} from the gate stage` };
+}
+
+/** git's answer, or null. */
+function ask(root, args) {
+  try {
+    return String(execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).trim();
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Where a quest's work is: its branch (the one its own receipts name, else the one branch named for its
+ * issue), whether that branch is there, how far ahead of the base, and the worktree that holds it.
+ */
+export function workOf(root, quest, base) {
+  let branch = quest.branch;
+  if (!branch) {
+    const named = ask(root, ['for-each-ref', '--sort=-committerdate', '--format=%(refname:short)', `refs/heads/feat/${quest.issue}-*`, `refs/heads/fix/${quest.issue}-*`]);
+    branch = named ? named.split(/\r?\n/)[0] || null : null;
+  }
+  const exists = Boolean(branch && ask(root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]));
+  const baseRef = [`refs/remotes/origin/${base}`, `refs/heads/${base}`].find((ref) => ask(root, ['rev-parse', '--verify', '--quiet', ref]));
+  const ahead = exists && baseRef ? Number(ask(root, ['rev-list', '--count', `${baseRef}..refs/heads/${branch}`]) ?? 0) : 0;
+  let worktree = null;
+  if (exists) {
+    for (const entry of (ask(root, ['worktree', 'list', '--porcelain']) ?? '').split(/\r?\n\r?\n/)) {
+      const rows = entry.split(/\r?\n/);
+      if (rows.includes(`branch refs/heads/${branch}`)) worktree = rows.find((l) => l.startsWith('worktree '))?.slice('worktree '.length) ?? null;
+    }
+  }
+  return { branch, exists, ahead, base: baseRef ?? null, worktree };
+}
+
+/** The lines `start` adds for a quest it resumes: what comes next, and where the work is. */
+function resumeLines(work, next) {
+  const lines = [`NEXT: ${next.next} · ${next.why}`];
+  if (work.exists) lines.push(`BRANCH: ${work.branch} · ${work.ahead} commit${work.ahead === 1 ? '' : 's'} ahead of ${work.base?.replace(/^refs\/(?:remotes\/|heads\/)/, '') ?? 'the base'}`);
+  if (work.worktree) lines.push(`WORKTREE: ${work.worktree}`);
+  return lines;
+}
+
+/** The open quest for an issue, as its receipts tell it, with the stage it would go on from. */
 export function status({ root, issue }) {
-  requireFacts(root);
+  const { facts } = readProjectFacts(root);
   const place = placeOrRefuse(root);
   const repo = repoOf(root, place.common);
   const quest = questByIssue(fold(read(place.ledger)), issue, repo);
-  return { issue, repo, ledger: place.ledger, quest };
+  if (!quest) return { issue, repo, ledger: place.ledger, quest: null };
+  const work = workOf(root, quest, facts.base_branch);
+  return { issue, repo, ledger: place.ledger, quest, work, ...nextOf(quest, work) };
 }
 
 function main(argv) {
