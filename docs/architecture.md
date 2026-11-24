@@ -16,8 +16,8 @@ Each part is marked with the level that builds it, and [the repo](#the-repo) mar
 - **Guards as plugin hooks** (D35): destructive commands denied, the push and merges asked about.
 - **Four layers** of knowledge about a repo, read through one validating script, so nothing in them can
   turn into an instruction.
-- **XP is computed after turn-in** from receipts the scripts recorded. No skill mentions XP, so the agent
-  plays blind.
+- **XP is computed by hooks after turn-in,** from receipts that scripts and hooks recorded (D39). No text
+  the model reads mentions XP, and a test proves it, so the agent plays blind (D40).
 
 ## The layers: how xp fits any GitHub repo (Level 1)
 
@@ -90,8 +90,11 @@ or lose data, written down otherwise.
 ### The zero-config promise (Level 2)
 
 `/xp:quest 12` works in a GitHub repo that never ran setup. It checks what xp needs, detects what it can,
-asks at most three questions, and offers to save the answers. `setup` is that same step, run on its own.
-Until Level 2, the facts file is filled in by hand from `plugins/xp/templates/xp.md`.
+asks at most three questions (the gate, the queue, protected paths), and on one typed OK saves the answers
+for this clone, as `xp/facts.md` in its git folder, where every worktree of the clone finds them. `setup`
+is that same step, run on its own, and it then offers to commit the facts as `.claude/xp.md` in a draft
+pull request from a branch of their own, which a person merges, so nothing lands on the base branch
+(rule 3, D45). At Level 1 the facts file was filled in by hand from `plugins/xp/templates/xp.md`.
 
 ## The skills
 
@@ -114,10 +117,10 @@ Until Level 2, the facts file is filled in by hand from `plugins/xp/templates/xp
 | `/xp:learn` | Learn a concept from your own code, ending with a short quiz; from Level 3, one question after each quest if you switch it on | you or Claude | 1 |
 | **Setup and game** | | | |
 | `/xp:menu` | Every skill and what it does, read from the plugin's own manifest | you or Claude | 1 |
-| `/xp:setup` | Checks what xp needs, asks at most three questions, saves the facts; offers the status line, the built-in `/init` where the repo has no `CLAUDE.md`, and `/run-skill-generator` where it has an app | you | 2 |
-| `/xp:stats` | Your save file: level, XP, achievements, recent quests | you or Claude | 2 |
+| `/xp:setup` | Checks what xp needs, asks at most three questions, saves this clone's facts on your OK, and offers to commit them in a draft pull request; then offers the status line, the built-in `/init` where the repo has no `CLAUDE.md`, and `/run-skill-generator` where it has an app | you | 2 |
+| `/xp:stats` | Your save file: level, XP, achievements, recent quests. A hook answers it, so the model never sees your XP (D44) | you | 2 |
 | `/xp:side-quest` | One small thing: a finding the review wrote down, or a good first issue | you or Claude | 2 |
-| `/xp:tutorial` | A guided first quest on a small public demo repo | you | 2 |
+| `/xp:tutorial` | A guided first quest on your own private copy of the demo repo (D47) | you | 2 |
 | **Later** | | | |
 | `/xp:quests` | Several issues at once: plans the batch, waits for one typed go, then runs them unattended to draft pull requests | you | 4 |
 
@@ -143,7 +146,7 @@ built-ins.
  ├─ review       /code-review every round
  ├─ /simplify    cleanups once the review is done, then the gate again
  └─ turn-in      /security-review when the diff needs it; scribe writes the body; one push on your OK
-then the save script scores the run, once the draft pull request exists
+then a hook scores the run, once the draft pull request exists, and shows you the card
 ```
 
 - **Skills call each other by full name** (`xp:gate`), so they never reach a skill of the same name from
@@ -186,20 +189,31 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `target.mjs` | Resolves the range a review round reads (the branch, the base, at least one commit between them), refuses by name whatever it can't prove, and hands back the facts in the same answer | 1 |
 | `propose.mjs` | Writes down a finding nobody is fixing or filing, dated, where the `backlog` fact says: a line in a file, or a new file in a folder; with `backlog: none` it writes nothing | 1 |
 | `retire-worktree.mjs` | Takes a build's worktree away without ever following a link, refuses one with uncommitted work, and proves its folder gone; turn-in prints it for you to run | 1 |
-| `save.mjs` | After turn-in, reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file | 2 |
-| `statusline.mjs` | Prints the status line: class, level, quest, stage, XP | 2 |
+| `ledger.mjs` | Appends to and reads the receipts ledger, `xp/receipts.jsonl` in the clone's git folder, and assigns proof records to a quest by branch, time and ancestry (D39) | 2 |
+| `quest.mjs` | Starts a quest and mints its id, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree (D39) | 2 |
+| `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the tail of its output and its exit code, and records the run (D39) | 2 |
+| `save.mjs` | Imported only by the game's hook: reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file; its own command line only reads (D40, D41) | 2 |
+| `statusline.mjs` | Prints the status line: class, level, quest, stage, XP; a hook keeps a copy in the plugin's data folder (D43) | 2 |
+| `scope.mjs` | Review's scope helper, moved out of the skill so no budget rises | 2 |
+| `tutorial.mjs` | Makes your private copy of the demo repo and seeds its practice issues, each on your OK (D47) | 2 |
 
 ### Scoring: receipts in, XP out (Level 2)
 
-1. **Receipts while the quest runs.** The proof script's red and green runs, the gate's exit codes, the
-   stop the review wrote in its ledger, and the commits the docs stage made.
-2. **Scored after turn-in.** Once the draft pull request exists, `save.mjs` reads the receipts, the git
-   diff and the pull request, prices each against `game/xp.json`, and adds the total to
-   `~/.claude/xp/save.json`.
+1. **Receipts while the quest runs** (D39). Scripts the model runs record what only the run produces: the
+   proof script's red and green runs, the gate's exit codes, the challenge's verdict, the review's stop.
+   Hooks record what only the harness sees: which stage ran, the pull request `gh` opened, your reply.
+   Both append to one ledger per clone, `xp/receipts.jsonl` in its git folder, never committed, keyed by
+   the quest id `quest.mjs start` mints.
+2. **Scored by a hook** (D40). At the end of the turn that opened the draft pull request, the game's hook
+   (`hooks/game.mjs`) has `save.mjs` read the receipts, the git diff and the pull request, price each
+   against `game/xp.json`, and add the total to `xp/save.json` in your configuration folder (D41). The
+   hook fails open: a scoring error never stops a run.
 3. **Derived, never stored.** Level and title are computed from XP each time, so the save file can't
    disagree with itself.
-4. **The agent plays blind.** No skill text mentions XP or achievements, and the game files are read only
-   by scripts, so the model can't chase points, for example by refusing work to earn a Wise Refusal.
+4. **The agent plays blind** (D40). No text the model reads and no script it runs names XP, levels,
+   achievements, `game/` or the scorer, and `tests/blind.test.mjs` proves it. The card reaches you as a
+   Stop hook's message, which the model never sees, so it can't chase points, for example by refusing
+   work to earn a Wise Refusal.
 
 ## The guards (Level 1)
 
@@ -242,15 +256,15 @@ xp/
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
 │   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/; setup and the game from Level 2
-│   ├── hooks/                       ✓ hooks.json guard.mjs: the guards
+│   ├── hooks/                       ✓ hooks.json guard.mjs: the guards; game.mjs, the game's hook (Level 2)
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs; save.mjs statusline.mjs (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs; ledger quest gate save scope statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
 ├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, facts, guards, proof, drift, target, propose, retire-worktree; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
-├── scripts/                         ✓ drift.mjs: the weekly drift check (D24)
+├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills
 ├── .github/workflows/               ✓ ci.yml drift.yml
 └── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md  CONTRIBUTING.md

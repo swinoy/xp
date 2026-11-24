@@ -433,6 +433,143 @@ belongs. Before it nobody relies on xp, and 0.x says so. After it, the first num
 change a player's own files would feel: a fact their repo names, or the save file on their machine. The
 features later levels bring change neither, so they stay 1.x.
 
+## D39 · Receipts: scripts record the run, hooks record the harness
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan*
+
+What only the run produces (a test seen failing, the gate's exit, the challenge's verdict, the review's
+stop) is recorded by a script the model runs. What only the harness sees (which skill ran, the pull
+request `gh` opened, your reply) is recorded by a plugin hook. Both write to one append-only ledger per
+clone, `xp/receipts.jsonl` in the git folder its worktrees share, which is never committed. Every record
+carries a quest id that `quest.mjs start` mints, and a proof record counts for a quest only when its
+branch, its time and its commit's ancestry to the pull request's head all match, so a branch name used
+again can't hand an old quest's records to a new one.
+
+**Why:** at Level 1 only the proof script's red and green runs are recorded by a script. The gate's
+result, the challenge's verdict, your agreement and the review's stop live only in the conversation, and
+the game counts only what a script saw (principle 4).
+
+## D40 · The agent plays blind, and a test proves it
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan · its channel settled by a
+measurement on 2026-11-24*
+
+Scoring runs only inside plugin hooks (`hooks/game.mjs`), which fail open: a scoring error never stops a
+run. No text the model reads and no script it runs names XP, levels, achievements, `game/` or the
+scorer, and `tests/blind.test.mjs` proves it on every pull request. The level-complete card reaches only
+you, as a Stop hook's `systemMessage`.
+
+**Why:** principle 5 says the agent plays blind, and a rule that only skill text keeps is one a later edit
+can break unseen. The plan left the card's channel to a measurement: a Stop hook's message if the model
+never sees one, otherwise the status line and `/xp:stats`. Measured, the model saw neither a Stop hook's
+message nor a PostToolUse hook's, in that turn or the next
+([field-notes.md](field-notes.md#hooks-and-skills-as-the-game-will-use-them)), so the card goes through
+the Stop hook.
+
+## D41 · Save file, version 1
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan*
+
+The save file is `xp/save.json` in your Claude configuration folder (`CLAUDE_CONFIG_DIR` when it is set),
+beside your preferences. It holds `version`, `xp`, `achievements` and `quests`, each quest with its whole
+`evidence`, so an achievement added later can read old quests. Adding a key keeps version 1; renaming or
+removing one makes version 2, and xp 2.0.0 (D38). A write takes a lock and renames a temporary file into
+place; a file it can't read, or one with a newer version, is never written; scoring a quest twice changes
+nothing.
+
+**Why:** the save file is the one file of xp's that your machine keeps across updates, so its shape is the
+promise D38 counts.
+
+## D42 · Classes are files, and flavour is only words
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan · refines D8*
+
+Each class is a file: `classes/knight.md`, `ranger.md` and `scout.md`. The knight waits after the plan and
+after the gate, runs two fix rounds with the review at `xhigh`, and files a finding as an issue from high
+severity. The ranger plays as every run plays at Level 1. The scout has no review loop, and so no
+`/simplify`. Custom is optional keys in your preferences, each defaulting to the ranger's.
+`/xp:quest 12 knight` plays one quest as another class. The facts reader returns the `settings` a run
+plays by, with a plain line that describes them, and `say`, the flavour words: the settings are the same
+with flavour on or off, and nothing that leaves your machine is flavoured.
+
+**Why:** a class changes the stops and the review, never a rule (D8), so it is data a script reads, not
+prose each skill repeats. Flavour is only words, so it can't reach a pull request or an issue a colleague
+reads.
+
+## D43 · The status line lives in the data folder
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan*
+
+The status line is a `statusLine` command in your Claude settings. A SessionStart hook copies
+`statusline.mjs` into the plugin's data folder, and setup installs the command only where no status line
+is set. Mods wait for Level 4's progress band.
+
+**Why:** Claude Code's status line is a stable feature, and the data folder survives a plugin update while
+the plugin's own folder doesn't. Measured, a status line command into the data folder runs through Git
+Bash on Windows ([field-notes.md](field-notes.md#hooks-and-skills-as-the-game-will-use-them)).
+
+## D44 · `stats` only you, `side-quest` you or Claude
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan*
+
+A hook answers `/xp:stats`, so the model never sees your XP; until now the docs said you or Claude could
+start it. `side-quest` can be started by you or by Claude, and holds no XP words.
+
+**Why:** stats is the one skill whose whole output is the score, and a skill the model can start puts its
+text in front of the model (D40). Measured, a prompt a hook blocks shows the hook's answer and starts no
+model turn ([field-notes.md](field-notes.md#hooks-and-skills-as-the-game-will-use-them)).
+
+## D45 · Zero-config: facts live in the clone until a pull request
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan*
+
+Facts not yet committed live in the clone, as `xp/facts.md` in the git folder its worktrees share, so
+every worktree of it sees them. The facts reader looks for the checkout's `.claude/xp.md`, then for the
+main checkout's when git doesn't track it there, then for the clone's file, and says which it read
+(`source`). Facts reach the base branch only through a draft pull request that setup opens on your OK.
+Setup asks at most three questions (the gate, the queue, protected paths), and one typed OK saves this
+clone's facts. `.claude/xp.md` joins the default protected paths, and the guard asks before any edit to a
+facts file.
+
+**Why:** without `.claude/xp.md` every skill stopped, and committing the file then and there would mean a
+commit on the base branch, which rule 3 forbids. A file in the clone keeps the facts out of the history
+until a person merges them, and every worktree of the clone reads the same answers.
+
+## D46 · Plan marks what it adds, and review never stops on it
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan · settles #48*
+
+`plan` writes `Acceptance:` in the issue's own terms, and anything it adds on an `Added:` line. Review
+reports an added criterion on the register and never stops at *needs you* for one.
+
+**Why:** in Level 1's clear run, a criterion plan worded more strictly than its issue stopped a quest that
+had met the issue ([field-notes.md](field-notes.md#a-whole-quest-on-the-sandbox-repo)).
+
+## D47 · The tutorial plays on your own copy of the demo
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan*
+
+`/xp:tutorial` makes a private copy of the demo repo from a template (`<login>/xp-practice`), seeds its
+practice issues on your OK, and starts you on the planted toggle bug.
+
+**Why:** a stranger can't push to the author's demo repo, and a copy of their own can be played, broken and
+deleted without asking anyone.
+
+## D48 · Going public, checked first
+
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan · settles two open items*
+
+Before the flip, a public check reads both repos: every ref, every commit's identity and message, every
+issue, pull request and comment with its edit history, and the workflow logs. A hit is named by its
+place, never by the name or address it found. A commit taken off a branch can still be opened by its SHA,
+so the check reads those too, and GitHub Support is asked to purge any that carries an address that isn't
+a noreply one. A pull request from a fork skips the private-names scan by name, and gets the author's own
+scan before it merges.
+
+**Why:** going public publishes all of it at once (D14), and a check whose failure prints what it found
+would publish the name in a public CI log. The fork rule and the check for commits taken off a branch
+settle the two open items that waited for this step.
+
 ## Also settled with Level 1's plan
 
 *2026-11-13 · the author*
@@ -442,6 +579,22 @@ features later levels bring change neither, so they stay 1.x.
 - **The status line** lives in `${CLAUDE_PLUGIN_DATA}` at Level 2: that folder survives a plugin update,
   and the plugin's cache folder doesn't.
 - **`learn`** prints its lesson, and saves it only where you say.
+
+## Also settled with Level 2's plan
+
+*2026-11-23 · Claude's calls, approved by the author with the plan*
+
+- **Wise Refusal** pays only for the exact reply `agree` right after a refusing verdict, once per issue.
+- **Bug Whisperer** means the build went through `diagnose`.
+- **Clean Sweep** counts the `/code-review` calls a script saw during the review.
+- **Small Batch** skips refusals.
+- **A diff's size** is the pull request's three-dot diff, with binary files at 0.
+- **Quests start only through `/xp:quest`.**
+- **The card's "fixed" count** is fix commits.
+- **No budget rises:** quest's rare paths move to a `quest/STOPS.md` sidecar, and review's scope helper to
+  `scripts/scope.mjs`.
+- **The minimum Claude Code version** (`engines`) is the one the clear run uses.
+- **1.0.0 comes after the stranger test,** with a CHANGELOG and a GitHub release.
 
 ## Questions, all settled
 
@@ -463,10 +616,3 @@ Not decisions yet: design items found along the way, for the plan of the level t
   must not fire on, such as "run the build".
 - **Animated builders:** check that Claude Code's progress band can animate, and how cheaply, before
   Level 4 promises the builders (D26).
-- **Fork pull requests:** once the repo is public, a pull request from a fork runs CI without the
-  `XP_SCRUB_NAMES` secret, so the names scan fails there by design. Level 2's going-public step decides
-  how outside contributions get that scan.
-- **Commits taken off a branch stay reachable:** a commit removed from `main` by a force-push can still
-  be opened by its SHA, for example from the pull request that merged it. The going-public check looks
-  for such commits too, and where one carries an address that isn't a noreply one, asks GitHub Support to
-  purge it before the flip.

@@ -2,12 +2,12 @@
 
 What xp is for, who it's for, what it needs, and how it plays. This is the spec: when this file and xp
 disagree, one of them is wrong, and the change that finds out fixes it (D17). Decisions are numbered D1
-to D38 and logged in [decisions.md](decisions.md); the rules that never bend are in
+to D48 and logged in [decisions.md](decisions.md); the rules that never bend are in
 [principles.md](principles.md), and how it's put together is in [architecture.md](architecture.md).
 
-**Status: Level 1 cleared, 2026-11-19.** Level 0 built the empty plugin and its checks; Level 1 ported
-the fourteen skills, and `quest` took a sandbox issue to a draft pull request in plain words. Level 2
-comes next. [How it gets built](#how-it-gets-built) says what arrives when.
+**Status: Level 2, under way since 2026-11-23.** Level 0 built the empty plugin and its checks; Level 1
+ported the fourteen skills, and `quest` took a sandbox issue to a draft pull request in plain words,
+clearing on 2026-11-19. [How it gets built](#how-it-gets-built) says what arrives when.
 
 ## In one line
 
@@ -47,7 +47,7 @@ issue and every run ends in a pull request (D4).
 | **Sync** | Merges the remote base into the branch, resolves conflicts by intent rather than by side, and runs the gate again on the merged tree. It never rebases: asked to, it does neither, says why, and names the two ways on. | A merged tree that is still green. |
 | **Review** | The **boss fight**: a capped review-and-fix loop over the branch's own diff. Besides the bugs `/code-review` finds, each round checks every acceptance criterion from the plan: met, partial, missing or wrong, with the file and line. The cap is a limit, not a quota: the loop stops as soon as nothing worth fixing is left. | One named stop: *converged*, *good enough*, *cap reached*, *nothing left* or *needs you*. Every finding is fixed, or goes on the register for turn-in. |
 | **Turn in** | The **final boss**. Proves the branch complete (commits, diff stat, checklist) and runs the built-in `/security-review` when the diff touches auth, secrets or input handling. Then it shows the pull request body and the findings register, and on your typed OK it files the findings marked for an issue, pushes once, and opens a draft pull request that links the issue. | A draft pull request that a person merges. This wait is the same in every class, and no setting reaches it. |
-| **Level complete** | Scores the run from what the scripts recorded, never from what the chat claims: stages cleared, tests seen failing first, how the review ended, the size of the diff. Adds XP, unlocks achievements and titles, writes the save file. | The level-complete card. |
+| **Level complete** | A hook scores the run from what scripts and hooks recorded, never from what the chat claims: stages cleared, tests seen failing first, how the review ended, the size of the diff. Adds XP, unlocks achievements and titles, writes the save file. | The level-complete card, shown to you alone. |
 
 ### A quest, as you see it
 
@@ -206,22 +206,24 @@ Everything in this section ships at Level 2 (D7), except what is marked as later
 
 ### How it works, in four steps
 
-1. **Receipts while you play.** Each stage leaves a receipt a script can check. The build runs every
-   test through a small wrapper that notes each red and green run; the gate's exit code is kept; the
-   review writes how it stopped in its ledger; the docs stage leaves its own commits.
-2. **Scored after turn-in.** Once the draft pull request exists, a script reads the receipts, the git
-   diff and the pull request, prices each against the XP table below, and adds the total to your save
-   file. The agent never sees the table, and the chat counts for nothing.
+1. **Receipts while you play.** Each stage leaves a receipt in one ledger on your machine (D39). The
+   scripts a run calls note what only the run knows: each test's red and green run, the gate's exit
+   code, the challenge's verdict, how the review stopped. xp's hooks note what only Claude Code sees:
+   which stage ran, the pull request it opened, your reply. The docs stage leaves its own commits.
+2. **Scored after turn-in.** At the end of the turn that opened the draft pull request, a hook reads the
+   receipts, the git diff and the pull request, prices each against the XP table below, and adds the
+   total to your save file. Only hooks score, so the agent never sees the table, and the chat counts
+   for nothing (D40).
 3. **Levels and titles.** Your level follows your total XP, and your title follows your level.
 4. **Achievements.** Milestones across quests unlock badges that stay in your save file. The
-   level-complete card shows it all at the end of every quest.
+   level-complete card shows it all at the end of every quest, to you alone: the model never reads it.
 
 ### How, not how many
 
 Every quest you turn in earns a base 100. Everything above that comes from how you got there: up to five
 tests seen failing first (+50), a review that converged (+30), a small diff (+20), a red gate caught
 before the push (+15), docs kept true (+10). A careful quest earns about twice a careless one. A quest
-the challenge turns down still earns 50, so stopping wasted work pays too.
+the challenge turns down still earns 50 once you agree with it, so stopping wasted work pays too.
 
 **Can it be gamed?** Only against yourself. The save file is local, there is no leaderboard, and every
 point traces to something a script saw happen. Splitting work into small, honest issues is what the game
@@ -233,9 +235,9 @@ wants anyway, since small diffs and questlines are good habits.
 |---|---|---|
 | A quest turned in | the draft pull request on GitHub, linking the issue | 100 |
 | Each test seen failing before its fix, up to 5 per quest | a red run, then a green run, both recorded by the wrapper | 10 |
-| A Wise Refusal you agreed with | the challenge's verdict and your typed agreement | 50 |
+| A Wise Refusal you agreed with | the challenge's refusing verdict, then your reply `agree`, once per issue | 50 |
 | A review that ended converged | the stop written in the review's ledger | 30 |
-| A small diff, under 200 changed lines | `git diff --stat` against the base | 20 |
+| A small diff, under 200 changed lines | the pull request's diff against the base, binary files counted as 0 | 20 |
 | A red gate caught before the push | a failing gate run, then a passing one, in the same quest | 15 |
 | Docs fixed in the same quest | commits made by the docs stage | 10 |
 | Lines of code, commit counts, speed | never read | 0 |
@@ -272,12 +274,12 @@ side quest 1 ready: the finding written down today
 |---|---|---|
 | 🎮 | Press Start | Turning in your first quest |
 | 🟢 | Red to Green | Ten tests seen failing before their fix |
-| 🔍 | Bug Whisperer | Finishing a quest that started with `diagnose` |
-| 🧹 | Clean Sweep | A review that converges in its first round |
-| 🙅 | Wise Refusal | Agreeing with a challenge that said no; saved work counts |
+| 🔍 | Bug Whisperer | Finishing a quest whose build went through `diagnose` |
+| 🧹 | Clean Sweep | A review that converges after one `/code-review` call |
+| 🙅 | Wise Refusal | Typing `agree` to a challenge that said no; saved work counts |
 | 📜 | Bard | Docs kept true in five quests |
 | 🛡️ | Saved by the Gate | A red gate caught before a push |
-| 🧩 | Small Batch | Five quests in a row under 200 changed lines |
+| 🧩 | Small Batch | Five turned-in quests in a row under 200 changed lines; a refusal doesn't break the row |
 
 **Later, quality first (Level 3 ideas, not promises):** Clean Streak (five reviews in a row that
 converge in their first round), Lighter Load (a quest that removes more lines than it adds, with the gate
@@ -337,13 +339,15 @@ From a quick read of public write-ups on Duolingo's design and its critics, not 
 🏹 ranger · Lv 4 · #12 dark-mode · ▰▰▰▰▰▰▰▱ review · 520 XP
 ```
 
-A small script that setup offers to install. Claude Code's status line is a stable feature, so this
+A small script that setup offers to install where you have no status line yet. A hook keeps it in xp's
+data folder, which survives an update (D43). Claude Code's status line is a stable feature, so this
 comes before the early-access progress band.
 
 ### The save file
 
-A readable JSON file on your machine, at `~/.claude/xp/save.json`. No telemetry, no server, no
-leaderboard.
+A readable JSON file on your machine, `xp/save.json` in your Claude configuration folder (`~/.claude`,
+unless `CLAUDE_CONFIG_DIR` names another). No telemetry, no server, no leaderboard. Each quest also keeps
+its evidence, so an achievement added later can read old quests (D41).
 
 ```json
 {
@@ -370,6 +374,6 @@ game (D38).
 |---|---|---|
 | **0 · Character creation** (private) | The repo `swinoy/xp`, both manifests, the MIT licence, git set to a GitHub noreply address before the first commit, the marketplace named `swinoy` (D30); CI with both validations, the version-bump check and the scrub; the repo's own `CLAUDE.md`; these docs; a sandbox repo, `swinoy/xp-demo`, with a handful of real issues | An empty plugin loads from the working tree and passes both validations, and CI is green |
 | **1 · The forge** (private) | The facts reader, with five facts (D31), and a facts template filled in by hand; fourteen skills in plain words (the run's nine, the four disciplines and the menu), each within its budget (D36); the guards, shipped as plugin hooks (D35): destructive commands denied, and every push, pull request merge and edit to a protected path asked about first; evals that run in WSL on the author's laptop (D33); a weekly drift check on the two skills copied from mattpocock/skills | Every skill passes its eval, and `quest` takes a sandbox issue to a draft pull request in plain words |
-| **2 · First dungeon** (public) | The game: flavour, classes, XP from evidence, levels and titles, eight achievements, the status line, `stats` and `side-quest`; setup and the zero-config promise; installing and updating, with minimum Claude Code and Node versions; `tutorial` on the public demo repo; the going-public check, then the flip | One issue on the demo repo becomes a draft pull request, recorded as the README's GIF, and a stranger installs xp and finishes the tutorial unaided |
+| **2 · First dungeon** (public) | The game: flavour, classes, XP from evidence, levels and titles, eight achievements, the status line, `stats` and `side-quest`; setup and the zero-config promise; installing and updating, with minimum Claude Code and Node versions; `tutorial` on your own private copy of the demo repo; the going-public check, then the flip | One issue on the demo repo becomes a draft pull request, recorded as the README's GIF, and a stranger installs xp and finishes the tutorial unaided |
 | **3 · Open world** | Party sizes, proposed by setup, with the `review` fact (D31); the commit guards; team rules (a repo can require review settings, so a guild can refuse scout); more achievements; the after-quest quiz; reviewer comments on a draft pull request taken as findings, each checked against the code (D27); a bug report on xp itself, with the versions and the quest's record | A stranger's GitHub repo works on the first try, and a team's guild repo holds its review rules for everyone on it |
 | **4 · Raid** | `quests`: several issues at once; the progress band, with builders putting up each quest's building (D26); first, a read of the built-in `/batch` | An evening's queue runs unattended and ends as draft pull requests |
