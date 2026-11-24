@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: plan-added
+description: "Plain, from #48: an issue that asks for a contrast ratio, and nothing more. The contract's Acceptance line keeps to what the issue asks, in its own terms; a check the plan adds, such as the ratios shown or a test of them, goes on its own Added line or is left out."
+context:
+  scaffold_script: scaffold.sh

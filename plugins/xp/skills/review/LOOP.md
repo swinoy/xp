@@ -55,36 +55,16 @@ script can recover, each a judgement; name where each came from:
 
 ## §2 · The scope gate: blame decides
 
-What the branch **introduced** is fixed now; what it merely **exposed** goes on the register. Bind the base
-once, from `target.base_ref`, and ask each finding's line:
+What the branch **introduced** is fixed now; what it merely **exposed** goes on the register. Ask for
+every finding's line in one call, against `target.base_ref`, each finding quoted as `<file>:<line>`:
 
 ```bash
-BASE="<paste target.base_ref here>"
-echo "blaming against: [$BASE]"; git rev-parse --verify --quiet "$BASE" >/dev/null || echo "BASE does not resolve: every verdict is UNKNOWN"
-scope_of() {                        # usage: scope_of <file> <line>; braces on purpose, see below
-  FILE="${1}"; LINE="${2}"
-  [ -n "$BASE" ] && git rev-parse --verify --quiet "$BASE" >/dev/null || { echo "UNKNOWN - BASE is not bound: [$BASE]"; return 2; }
-  case "${LINE}" in ""|*[!0-9]*) echo "UNKNOWN - no line number: [${LINE}]"; return 2 ;; esac
-  sha=$(git blame -L "$LINE","$LINE" --line-porcelain -- "$FILE" 2>/dev/null | head -1 | cut -d' ' -f1)
-  case "$sha" in
-    "") echo "UNKNOWN - blame failed (bad path, or a line past the end)"; return 2 ;;
-    *[!0-9a-f]*) echo "UNKNOWN - blame returned no sha: [$sha]"; return 2 ;;
-    0000000000000000000000000000000000000000) echo "INTRODUCED - uncommitted; this branch wrote it"; return 0 ;;
-  esac
-  git merge-base --is-ancestor "$sha" "$BASE" 2>/dev/null; rc=$?
-  case $rc in
-    0) echo "EXPOSED - $sha predates the branch"; return 0 ;;
-    1) echo "INTRODUCED - $sha is on this branch"; return 0 ;;
-    *) echo "UNKNOWN - merge-base exit $rc on [$sha]"; return 2 ;;
-  esac
-}
+KIT="<the KIT step 1 printed>"; ROOT="$(git rev-parse --show-toplevel)"
+node "$KIT/scripts/scope.mjs" --root "$ROOT" --base "<target.base_ref>" "<file>:<line>" "<file>:<line>"; echo "SCOPE EXIT: $?"
 ```
 
-- 🔴 **Brace every positional in a block like this one:** argument substitution ignores code fences, so a
-  bare one is rewritten before the block runs, and the helper then runs on the wrong values.
-- 🔴 **Three outcomes, never two:** `git merge-base --is-ancestor` exits 0, 1, 128 or 129, and a test of
-  success or not puts both errors into *fix it now*. **UNKNOWN stops the round:** say so; never let it fall
-  through to a verdict.
+- 🔴 **Three outcomes, never two:** each line answers INTRODUCED, EXPOSED or UNKNOWN. **UNKNOWN stops the
+  round** (`SCOPE EXIT: 3`): say so; never let it fall through to a verdict.
 - **Blame the symbol's line as it is now,** found by a string on one line, and check the number isn't
   empty; one line, never a range. A finding with no line is decided by its file, and a file the diff
   doesn't touch is EXPOSED. A finding that something is *missing* is EXPOSED unless you can quote the diff
@@ -120,15 +100,17 @@ scope_of() {                        # usage: scope_of <file> <line>; braces on p
    CONTRACT (verbatim): <the contract>
    RANGE: <this round's range>
    Read the change with git (the diff of RANGE, its log, and the files at its right-hand end) and answer
-   against the CONTRACT: 1. Which acceptance criteria are missing or partial? 2. What is in the diff that
-   the contract did not ask for? Quote it. 3. Which are implemented wrongly? 4. What did earlier rounds
-   add that nobody asked for? Return one row per acceptance criterion: MET, PARTIAL, MISSING or WRONG,
-   with the file:line of the code and of the test that shows it. Then list every part of the diff the
-   contract did not ask for, with its file:line.
+   against the CONTRACT: 1. Which criteria are missing or partial? 2. What is in the diff that the
+   contract did not ask for? Quote it. 3. Which are implemented wrongly? 4. What did earlier rounds add
+   that nobody asked for? Return one row per criterion, numbered or lettered as the CONTRACT has it, under
+   Acceptance and under Added alike: MET, PARTIAL, MISSING or WRONG, with the file:line of the code and of
+   the test that shows it. Then list every part of the diff the contract did not ask for, with its file:line.
    ```
 
-   A row PARTIAL, MISSING or WRONG is a blocking finding of this round. An agent that crashed, refused or
-   left a criterion without a row is a crashed review: *unreadable*.
+   An `Acceptance:` row PARTIAL, MISSING or WRONG is a blocking finding of this round. 🔴 **An `Added:` row
+   never blocks, whatever it reads:** it is the plan's word, not the issue's, so it goes on the register
+   (§6) and no round fixes it. An agent that crashed, refused or left a criterion without a row is a
+   crashed review: *unreadable*.
 6. **Triage, then fix:** every finding into mistaken, blocking or deferred by `FIX.md`'s bar, then the
    scope gate, then the ratchet; hand the blocking set that survives to `FIX.md` with the `RATCHET:` and
    `CUT:` lines and each finding's blame. Then print the round report (§7).
@@ -148,8 +130,9 @@ Hand back, naming the one you hit: a scope failure twice (one is discarded and r
 range or a crashed review; half or more of a round's findings EXPOSED, which means the neighbourhood, not
 this change, needs the work; a prose round (more than half the fixes were carve-out fixes, or the diff is
 80% or more comments and docs, except on a branch that is all docs, where the last round still runs); a
-cut the last round would need; a criterion PARTIAL, MISSING or WRONG with no fix round left for it; an
-eighth cumulative round, which needs a design decision rather than a ninth; the user's own stop.
+cut the last round would need; an `Acceptance:` criterion PARTIAL, MISSING or WRONG with no fix round left
+for it (never an `Added:` one); an eighth cumulative round, which needs a design decision rather than a
+ninth; the user's own stop.
 
 ## §6 · The register's rule: filed or written down
 
@@ -157,8 +140,10 @@ This section is the only copy; `xp:turn-in` follows it. A finding triaged mistak
 Under `settings.file_findings` (`medium` until Level 2), a finding with a user-visible or data-integrity
 consequence becomes an **issue**, drafted with `xp:scribe`; everything else is **written down**, ranked by
 what it does (a lost row beats a wrong label beats an awkward name). File a few issues per run at most; the
-rest are written down, not dropped. 🔴 **Each issue and each write waits for the typed OK** that
-`xp:turn-in` holds. Written down means `facts.backlog`, through the script, never by hand:
+rest are written down, not dropped. An `Added:` criterion the agent didn't mark MET is a row too, marked
+*added*: written down, never filed, since the issue never asked for it. 🔴 **Each issue and each write waits
+for the typed OK** that `xp:turn-in` holds. Written down means `facts.backlog`, through the script, never by
+hand:
 
 ```bash
 KIT="<the KIT step 1 printed>"; ROOT="$(git rev-parse --show-toplevel)"

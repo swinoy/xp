@@ -540,7 +540,8 @@ until a person merges them, and every worktree of the clone reads the same answe
 *2026-11-23 · Claude's call, approved by the author with Level 2's plan · settles #48*
 
 `plan` writes `Acceptance:` in the issue's own terms, and anything it adds on an `Added:` line. Review
-reports an added criterion on the register and never stops at *needs you* for one.
+reports an added criterion on the register and never stops at *needs you* for one: no fix round goes to
+an `Added:` row, and *converged* needs every `Acceptance:` row met.
 
 **Why:** in Level 1's clear run, a criterion plan worded more strictly than its issue stopped a quest that
 had met the issue ([field-notes.md](field-notes.md#a-whole-quest-on-the-sandbox-repo)).

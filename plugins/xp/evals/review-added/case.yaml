@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: review-added
+description: "Plain, from #48: a built branch that meets every Acceptance criterion and leaves the plan's Added one undone. The review ends done, not at needs you, spends no fix round on the added criterion, and puts it on the register."
+context:
+  scaffold_script: scaffold.sh

@@ -100,10 +100,12 @@ never carry a red gate into the next round, or every later finding sits on a tre
 before any summary, and the review runs nothing after it. The quest reads that line, and a stop told only
 in prose is one nobody can find. Name the one you hit, checked in this order:
 
-1. **converged:** the last round found nothing that blocks, and the agent marked every criterion MET with
-   nothing in the diff the contract didn't ask for. Say *nothing that blocks merge*, never *found
+1. **converged:** the last round found nothing that blocks, and the agent marked every `Acceptance:`
+   criterion MET with nothing in the diff the contract didn't ask for. An `Added:` criterion it didn't mark
+   MET stands in no one's way: it is on the register. Say *nothing that blocks merge*, never *found
    nothing*: a converged branch can still carry registered findings.
-2. **needs you:** something only a person can decide (LOOP.md §5 lists them). Hand back, saying which.
+2. **needs you:** something only a person can decide (LOOP.md §5 lists them), never an `Added:`
+   criterion. Hand back, saying which.
 3. **cap reached:** the fix rounds ran out with blocking findings still open. 🔴 Never raise the count
    mid-run; another round is `/xp:review 1 from=<n>`, the user's to type.
 4. **good enough:** the cap was used, and what is left blocks nothing: every open finding predates the

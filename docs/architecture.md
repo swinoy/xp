@@ -110,7 +110,7 @@ pull request from a branch of their own, which a person merges, so nothing lands
 | **The run** | | | |
 | `/xp:quest` | Picks an issue from your queue, or takes the one you name, and runs it through the whole map to a draft pull request | you | 1 |
 | `/xp:challenge` | Should this issue be worked at all? Too big becomes a questline of thin slices | you or Claude | 1 |
-| `/xp:plan` | Writes the contract for one issue (the ask, its acceptance criteria, what is out of scope) and the approach, then reaches save point 1 | you or Claude | 1 |
+| `/xp:plan` | Writes the contract for one issue (the ask, its acceptance criteria in the issue's own terms, any check it adds marked as its own, what is out of scope) and the approach, then reaches save point 1 | you or Claude | 1 |
 | `/xp:build` | Branches off a fresh base and builds one behaviour at a time through `test-first` or `diagnose`, recording every red and green run | you or Claude | 1 |
 | `/xp:gate` | Runs the project's gate and reports pass or fail. Changes nothing | you or Claude | 1 |
 | `/xp:docs` | Fixes the prose the change made false, in separate commits on the same branch | you or Claude | 1 |
@@ -203,7 +203,7 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the tail of its output and its exit code, and records the run (D39) | 2 |
 | `save.mjs` | Imported only by the game's hook: reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file; its own command line only reads (D40, D41) | 2 |
 | `statusline.mjs` | Prints the status line: class, level, quest, stage, XP; a hook keeps a copy in the plugin's data folder (D43) | 2 |
-| `scope.mjs` | Review's scope helper, moved out of the skill so no budget rises | 2 |
+| `scope.mjs` | Review's scope gate: for each line a finding points at, whether the branch introduced it or only exposed it, by blame and ancestry, and UNKNOWN where it can't tell, which stops the round; moved out of the skill so no budget rises | 2 |
 | `tutorial.mjs` | Makes your private copy of the demo repo and seeds its practice issues, each on your OK (D47) | 2 |
 
 ### Scoring: receipts in, XP out (Level 2)
@@ -270,14 +270,14 @@ xp/
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs; ledger quest gate save scope statusline tutorial (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs; ledger quest gate save statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills
 ├── .github/workflows/               ✓ ci.yml drift.yml
-└── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md  CONTRIBUTING.md
+└── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md ✓  CONTRIBUTING.md
 ```
 
 ### The manifests and the ship list

@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Write the contract for one GitHub issue (what it asks, its acceptance criteria, what is out of scope, the docs it makes false) and the approach that will meet it, then print both as checkpoint 1. Builds nothing. Until classes arrive it plays as a ranger, so it shows the plan and carries on; only the push waits. Use when asked to plan an issue, or to write its contract or acceptance criteria before it is built; xp:quest calls it after xp:challenge.
+description: Write the contract for one GitHub issue (what it asks, its acceptance criteria in the issue's own terms, any check the plan adds marked as its own, what is out of scope, the docs it makes false) and the approach that will meet it, then print both as checkpoint 1. Builds nothing. Until classes arrive it plays as a ranger, so it shows the plan and carries on; only the push waits. Use when asked to plan an issue, or to write its contract or acceptance criteria before it is built; xp:quest calls it after xp:challenge.
 argument-hint: "<issue number>"
 ---
 
@@ -58,10 +58,17 @@ reprints it, and every reader, finds the same parts under the same names:
 ```text
 CONTRACT · #<n>
 Ask: <what the issue asks, in a line>
-Acceptance: (1) <something a test or a reader can check>; (2) <…>
+Acceptance: (1) <what the issue requires, in its own terms>; (2) <…>
+Added: (a) <a check of your own, beyond what the issue asks>; (b) <…>
 Out of scope: <what this change leaves alone>
 Docs: <each doc this change makes false, or none>
 ```
+
+🔴 **`Acceptance:` is the issue's bar, in the issue's terms:** each criterion says what the issue asks for,
+checkable by a test or a reader, and no stricter. A word that asks for more (a value shown or listed, a test
+of a kind, a place it must appear) is yours, not the issue's: put it on the `Added:` line, lettered, or
+leave it out, and with nothing added leave the line out. The review holds the branch to `Acceptance:` alone
+and only reports on `Added:`, so a change that meets its issue is never stopped by a word the plan chose.
 
 **The docs this change makes false** are a README sentence, a comment that says why, the entry in
 `facts.backlog` where there is one. 🔴 Name them here: the review's last round asks what the contract

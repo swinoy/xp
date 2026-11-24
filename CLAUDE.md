@@ -216,6 +216,7 @@ it.
 | The proof script: a red and a green record, worktrees, and refusals that run nothing | `tests/proof.test.mjs` | laptop, then every PR |
 | The drift check, against a GitHub stand-in both ways, and this repo's footers read offline | `tests/drift.test.mjs` | laptop, then every PR |
 | The review's target: a three-dot range of full refs, and a refusal by name for each thing it can't prove | `tests/target.test.mjs` | laptop, then every PR |
+| The review's scope gate: INTRODUCED, EXPOSED or UNKNOWN by blame and ancestry, and nothing blamed against a base that doesn't resolve | `tests/scope.test.mjs` | laptop, then every PR |
 | The register's writer: a file gets a dated line, a folder a new file, `backlog: none` nothing | `tests/propose.test.mjs` | laptop, then every PR |
 | The worktree teardown: removes a clean worktree and proves it gone, and refuses the rest, deleting nothing | `tests/retire-worktree.test.mjs` | laptop, then every PR |
 | The facts writer: a clone's draft and the committed file, each read back by the facts reader, and refusals that write nothing | `tests/write-facts.test.mjs` | laptop, then every PR |
