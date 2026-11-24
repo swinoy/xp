@@ -101,11 +101,11 @@ the stop itself, last: `Push · <turn-in's OK line>` at its wait, `Ended · <sta
 Read which, from the stage's own words: treating an ended run as a decline is how an issue the challenge
 turned down gets branched, built and pushed.
 
-- **It ends the run,** and nothing after it runs: a challenge verdict other than *worth doing* (*too big*
-  proposes a questline: `STOPS.md` says what follows); a hand-back from any stage (a protected path, a
-  claim, more scope than the issue implies); a stage stopped by its facts; a gate still red after one
-  return to the build; sync's red gate, or its *the base already did this*; a review stop that isn't
-  done. Say which stage ended it, in its own words, and stop.
+- **It ends the run,** and nothing after it runs: a challenge verdict other than *worth doing* (`STOPS.md`
+  says what follows a refusal, and *too big*); a hand-back from any stage (a protected path, a claim, more
+  scope than the issue implies); a stage stopped by its facts; a gate still red after one return to the
+  build; sync's red gate, or its *the base already did this*; a review stop that isn't done. Say which
+  stage ended it, in its own words, and stop.
 - **It declines,** in one line, and the run goes on: no gate configured (`gate: none`, reported as
   unverified from then on, never as passed), no review loop, a base already up to date, docs with nothing
   made false. Print its map line and carry on.

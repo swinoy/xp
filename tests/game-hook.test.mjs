@@ -1,0 +1,307 @@
+// The game's hook, plugins/xp/hooks/game.mjs (D39, D40), run as Claude Code runs it: a child process with
+// one event's JSON on stdin. It must exit 0 whatever happens, answer only with the fields its event
+// allows, start no process at all on its idle path (a spy preloaded into Node logs every child process,
+// proven on a planted git call first), log the stages, and score a pull request and an agreed refusal end
+// to end, with gh a stand-in on PATH and git the real one.
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
+import { after, describe, it } from 'node:test';
+
+import { read } from '../plugins/xp/scripts/ledger.mjs';
+import { PLUGIN, commitAll, fixtureRepo, git, readJson } from './lib/repo.mjs';
+
+const HOOK = join(PLUGIN, 'hooks', 'game.mjs');
+const QUEST = join(PLUGIN, 'scripts', 'quest.mjs');
+const SESSION = '0f8a2c4e-1b3d-4e5f-8a9b-0c1d2e3f4a5b';
+const base = mkdtempSync(join(tmpdir(), 'xp-game-'));
+const repos = [];
+after(() => [base, ...repos].forEach((d) => rmSync(d, { recursive: true, force: true })));
+let n = 0;
+const folder = (name) => {
+  const d = join(base, `${name}-${++n}`);
+  mkdirSync(d, { recursive: true });
+  return d;
+};
+
+// A spy preloaded into Node: every child process the hook starts is logged, whichever way it is imported.
+const SPY = join(base, 'spy.cjs');
+writeFileSync(
+  SPY,
+  `const cp = require('child_process'); const fs = require('fs');
+for (const name of ['spawn', 'spawnSync', 'exec', 'execSync', 'execFile', 'execFileSync', 'fork']) {
+  const orig = cp[name];
+  cp[name] = function (...args) { fs.appendFileSync(process.env.XP_SPY_LOG, JSON.stringify([name, String(args[0])]) + '\\n'); return orig.apply(this, args); };
+}
+require('module').syncBuiltinESMExports();
+`,
+);
+
+// A stand-in gh, first on PATH, answering from a table and logging each call.
+const STUB = join(base, 'gh-stub.cjs');
+writeFileSync(
+  STUB,
+  `const fs = require('fs'); const args = process.argv.slice(2);
+fs.appendFileSync(process.env.XP_GH_LOG, args.join(' ') + '\\n');
+const rows = JSON.parse(fs.readFileSync(process.env.XP_GH_TABLE, 'utf8'));
+const row = rows.find((r) => new RegExp(r.match).test(args.join(' ')));
+if (!row) { process.stderr.write('stand-in gh: no answer\\n'); process.exit(1); }
+process.stdout.write(row.stdout || ''); process.exit(row.exit || 0);
+`,
+);
+const BIN = folder('bin');
+if (process.platform === 'win32') writeFileSync(join(BIN, 'gh.cmd'), `@"${process.execPath}" "${STUB}" %*\r\n`);
+else {
+  writeFileSync(join(BIN, 'gh'), `#!/bin/sh\nexec "${process.execPath}" "${STUB}" "$@"\n`);
+  chmodSync(join(BIN, 'gh'), 0o755);
+}
+
+/** Runs the hook as Claude Code does, with `payload` on stdin; `spy` logs every child process it starts. */
+function hook(payload, { config, spy = false, gh = [] } = {}) {
+  const log = join(base, `spy-${++n}.log`);
+  const ghLog = join(base, `gh-${n}.log`);
+  const table = join(base, `gh-table-${n}.json`);
+  writeFileSync(log, '');
+  writeFileSync(ghLog, '');
+  writeFileSync(table, JSON.stringify(gh));
+  const path = Object.entries(process.env).find(([k]) => /^path$/i.test(k))?.[1] ?? '';
+  const env = { ...Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k))), PATH: `${BIN}${delimiter}${path}`, CLAUDE_CONFIG_DIR: config, XP_SPY_LOG: log, XP_GH_LOG: ghLog, XP_GH_TABLE: table };
+  const input = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  const r = spawnSync(process.execPath, [...(spy ? ['--require', SPY] : []), HOOK], { input, encoding: 'utf8', env, timeout: 60_000 });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr, spawned: readFileSync(log, 'utf8').split('\n').filter(Boolean), gh: readFileSync(ghLog, 'utf8').split('\n').filter(Boolean) };
+}
+
+const ev = (event, extra = {}) => ({ session_id: SESSION, hook_event_name: event, cwd: base, ...extra });
+const IDLE = [
+  ev('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'xp:plan' } }),
+  ev('UserPromptExpansion', { expansion_type: 'slash_command', command_name: 'xp:review', command_args: '1' }),
+  // A command the `if` filter can't read, so the hook runs (M4), though it opens no pull request.
+  ev('PostToolUse', { tool_name: 'Bash', tool_input: { command: 'echo "$(git --version)"' }, tool_response: { stdout: 'git version 2.56.0' } }),
+  ev('Stop', { stop_hook_active: false, last_assistant_message: 'done' }),
+  ev('UserPromptSubmit', { prompt: 'agree' }),
+];
+
+/** What the hook printed, as JSON, or null when it printed nothing; plain text fails the test. */
+const output = (r) => (r.stdout.trim() ? JSON.parse(r.stdout) : null);
+const ALLOWED = { Stop: ['systemMessage'], UserPromptSubmit: ['decision', 'reason', 'hookSpecificOutput', 'systemMessage'] };
+
+describe('the game hook fails open and keeps its idle path empty', () => {
+  let spyPassed = false;
+
+  it('CONTROL: the spy logs a git call made through an ESM import, as the hook would make one', () => {
+    const control = join(base, 'control.mjs');
+    writeFileSync(control, "import { execFileSync } from 'node:child_process';\nexecFileSync('git', ['--version']);\n");
+    const log = join(base, 'control.log');
+    writeFileSync(log, '');
+    spawnSync(process.execPath, ['--require', SPY, control], { encoding: 'utf8', env: { ...process.env, XP_SPY_LOG: log } });
+    assert.match(readFileSync(log, 'utf8'), /\["execFileSync","git"\]/);
+    spyPassed = true;
+  });
+
+  it('starts no process, prints nothing and exits 0 on every event when no quest is in play', () => {
+    assert.ok(spyPassed, 'its planted control did not pass first, so a quiet spy here would prove nothing');
+    const config = folder('config');
+    for (const payload of IDLE) {
+      const r = hook(payload, { config, spy: true });
+      assert.equal(r.status, 0, `${payload.hook_event_name}: ${r.stderr}`);
+      assert.equal(r.stdout, '', payload.hook_event_name);
+      assert.deepEqual(r.spawned, [], `${payload.hook_event_name} started a process on its idle path`);
+    }
+  });
+
+  it("exits 0 and prints nothing on input it can't read, or a session id that isn't one", () => {
+    const config = folder('config');
+    for (const stdin of ['', 'not json', '[]', JSON.stringify({ hook_event_name: 'Stop' }), JSON.stringify({ ...IDLE[3], session_id: '../../etc' })]) {
+      const r = hook(stdin, { config });
+      assert.equal(r.status, 0, stdin);
+      assert.equal(r.stdout, '', stdin);
+    }
+  });
+
+  it('exits 0 with at most an allowed field when its notes are broken', () => {
+    const config = folder('config');
+    mkdirSync(join(config, 'xp', 'pending'), { recursive: true });
+    mkdirSync(join(config, 'xp', 'sessions'), { recursive: true });
+    writeFileSync(join(config, 'xp', 'pending', `${SESSION}-score.json`), JSON.stringify({ quest: 'q-20261124-100000-aaaa', ledger: join(base, 'nowhere', 'receipts.jsonl') }));
+    writeFileSync(join(config, 'xp', 'pending', `${SESSION}-refusal.json`), '{broken');
+    writeFileSync(join(config, 'xp', 'sessions', `${SESSION}.json`), JSON.stringify({ quest: 'q-20261124-100000-aaaa', ledger: folder('a-folder-not-a-file') }));
+    for (const payload of IDLE) {
+      const r = hook(payload, { config });
+      assert.equal(r.status, 0, `${payload.hook_event_name}: ${r.stderr}`);
+      const out = output(r);
+      if (out) assert.ok(Object.keys(out).every((k) => (ALLOWED[payload.hook_event_name] ?? []).includes(k)), `${payload.hook_event_name}: ${r.stdout}`);
+    }
+  });
+});
+
+/** A quest in play: a repo on its work branch, its ledger, and this session's note naming it. */
+function inPlay() {
+  const dir = fixtureRepo('xp-game-repo-');
+  repos.push(dir);
+  const config = folder('config');
+  mkdirSync(join(dir, '.claude'));
+  writeFileSync(join(dir, '.claude', 'xp.md'), ['---', 'gate: node -e "process.exit(0)"', 'base_branch: main', 'queue: open', 'protected_paths: none', 'backlog: none', '---', ''].join('\n'));
+  writeFileSync(join(dir, 'todo.js'), 'module.exports = {};\n');
+  commitAll(dir, 'base');
+  git(dir, 'update-ref', 'refs/remotes/origin/main', 'main');
+  git(dir, 'remote', 'add', 'origin', 'https://github.com/demo/todo.git');
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
+  const start = spawnSync(process.execPath, [QUEST, 'start', '--root', dir, '--issue', '7', '--session', SESSION], { encoding: 'utf8', env });
+  const quest = /(q-\S+)/.exec(start.stdout)[1];
+  return { dir, config, env, quest, ledger: join(dir, '.git', 'xp', 'receipts.jsonl') };
+}
+
+describe('the game hook logs the stages of a quest in play', () => {
+  it('a stage the model starts and one you type, but no skill outside the quest', () => {
+    const q = inPlay();
+    hook(ev('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'xp:plan', args: '7' } }), { config: q.config });
+    hook(ev('UserPromptExpansion', { expansion_type: 'slash_command', command_name: 'xp:review', command_args: '1 from=1', command_source: 'plugin' }), { config: q.config });
+    hook(ev('PreToolUse', { tool_name: 'Skill', tool_input: { skill: 'code-review', args: 'high a...b' } }), { config: q.config });
+    for (const skill of ['frontend-design:frontend-design', 'xp:quest', 'review']) hook(ev('PreToolUse', { tool_name: 'Skill', tool_input: { skill } }), { config: q.config });
+    const logged = read(q.ledger).filter((r) => r.kind === 'skill').map((r) => [r.skill, r.via, r.quest]);
+    assert.deepEqual(logged, [['xp:plan', 'tool', q.quest], ['xp:review', 'typed', q.quest], ['code-review', 'tool', q.quest]]);
+  });
+});
+
+describe('the game hook scores a pull request at the end of the turn that opened it', () => {
+  const VIEW = (head) => ({ number: 31, url: 'https://github.com/demo/todo/pull/31', title: 'Clear every ticked to-do at once', isDraft: true, state: 'OPEN', headRefName: 'feat/7-clear', headRefOid: head, baseRefName: 'main', closingIssuesReferences: [{ number: 7 }], body: 'Closes #7' });
+
+  /** The quest built and pushed: a commit on its branch, a green gate and a converged stop. */
+  function built() {
+    const q = inPlay();
+    git(q.dir, 'switch', '-q', '-c', 'feat/7-clear');
+    writeFileSync(join(q.dir, 'todo.js'), 'module.exports = { clearDone: (t) => t.filter((x) => !x.done) };\n');
+    commitAll(q.dir, 'Clear every ticked to-do at once (#7)');
+    const g = spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'gate.mjs'), '--root', q.dir, '--session', SESSION], { encoding: 'utf8', env: q.env });
+    assert.equal(g.status, 0, g.stdout + g.stderr);
+    spawnSync(process.execPath, [QUEST, 'stop', '--root', q.dir, '--session', SESSION, '--stop', 'converged'], { input: 'nothing that blocks merge', encoding: 'utf8', env: q.env });
+    return { ...q, head: git(q.dir, 'rev-parse', 'HEAD') };
+  }
+  const created = (q, command) => ev('PostToolUse', { cwd: q.dir, tool_name: 'Bash', tool_input: { command }, tool_response: { stdout: 'https://github.com/demo/todo/pull/31\n', stderr: '', interrupted: false } });
+  const CREATE = 'cd "{dir}" && gh pr create --draft --base main --head feat/7-clear --title "Clear every ticked to-do at once" --body-file "$TMPDIR/body.md"';
+
+  it('records the pull request, waits for the turn to end, then scores it once and shows the card', () => {
+    const q = built();
+    const post = hook(created(q, CREATE.replace('{dir}', q.dir)), { config: q.config });
+    assert.equal(post.status, 0, post.stderr);
+    assert.equal(post.stdout, '', 'PostToolUse answers nothing');
+    assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'pr').map((r) => [r.quest, r.number, r.branch, r.base]), [[q.quest, 31, 'feat/7-clear', 'main']]);
+    const waiting = join(q.config, 'xp', 'pending', `${SESSION}-score.json`);
+    assert.ok(existsSync(waiting));
+
+    const table = [{ match: '^pr view 31 --repo demo/todo --json ', stdout: JSON.stringify(VIEW(q.head)) }];
+    const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: table });
+    assert.equal(stop.status, 0, stop.stderr);
+    const out = output(stop);
+    assert.deepEqual(Object.keys(out), ['systemMessage']);
+    assert.match(out.systemMessage, /^LEVEL COMPLETE/);
+    assert.match(out.systemMessage, /→ draft PR #31/);
+    assert.match(out.systemMessage, /^XP {8}quest 100 · converged 30$/m);
+    assert.match(out.systemMessage, /^ {10}small diff 20 +\+150$/m);
+    assert.deepEqual(stop.gh, [`pr view 31 --repo demo/todo --json number,url,title,isDraft,state,headRefName,headRefOid,baseRefName,closingIssuesReferences,body`], 'one gh call');
+    assert.equal(existsSync(waiting), false);
+    assert.equal(readJson(join(q.config, 'xp', 'save.json')).xp, 150);
+    assert.equal(read(q.ledger).at(-1).kind, 'end');
+
+    const again = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: table });
+    assert.equal(again.stdout, '', 'nothing waits any more');
+    assert.deepEqual(again.gh, []);
+  });
+
+  it('keeps the score waiting when gh fails, and says so to you alone', () => {
+    const q = built();
+    hook(created(q, CREATE.replace('{dir}', q.dir)), { config: q.config });
+    const stop = hook(ev('Stop'), { config: q.config, gh: [] });
+    assert.equal(stop.status, 0);
+    assert.match(output(stop).systemMessage, /^xp: the quest's card waits \(gh pr view didn't answer/);
+    assert.equal(readJson(join(q.config, 'xp', 'pending', `${SESSION}-score.json`)).attempts, 1);
+    assert.equal(existsSync(join(q.config, 'xp', 'save.json')), false);
+  });
+
+  it('records nothing for a pull request no quest opened', () => {
+    const config = folder('config');
+    const dir = fixtureRepo('xp-game-noquest-');
+    repos.push(dir);
+    commitAll(dir, 'base');
+    const r = hook(ev('PostToolUse', { cwd: dir, tool_name: 'Bash', tool_input: { command: 'gh pr create --draft --head feat/9-x' }, tool_response: { stdout: 'https://github.com/demo/todo/pull/40' } }), { config });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, '');
+    assert.equal(existsSync(join(config, 'xp', 'pending')), false);
+    assert.equal(existsSync(join(dir, '.git', 'xp', 'receipts.jsonl')), false);
+  });
+
+  it('reads the command as the guard does: no pull request for a command that only mentions one', () => {
+    const q = built();
+    for (const command of ['echo "gh pr create --draft"', 'git commit -m "gh pr create"']) {
+      hook(created(q, command), { config: q.config });
+    }
+    assert.equal(existsSync(join(q.config, 'xp', 'pending', `${SESSION}-score.json`)), false);
+    assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'pr'), []);
+  });
+});
+
+describe('the game hook answers the very next prompt after a refusing verdict', () => {
+  /** A quest whose challenge turned the issue down. */
+  function refused() {
+    const q = inPlay();
+    const v = spawnSync(process.execPath, [QUEST, 'verdict', '--root', q.dir, '--issue', '7', '--session', SESSION, '--verdict', 'already done'], { input: 'the footer shows it', encoding: 'utf8', env: q.env });
+    assert.equal(v.status, 0, v.stderr);
+    return q;
+  }
+
+  it('`agree` scores it and blocks the prompt with the card; `agree` again changes nothing', () => {
+    const q = refused();
+    const r = hook(ev('UserPromptSubmit', { prompt: 'agree' }), { config: q.config });
+    assert.equal(r.status, 0, r.stderr);
+    const out = output(r);
+    assert.deepEqual(Object.keys(out), ['decision', 'reason', 'hookSpecificOutput']);
+    assert.equal(out.decision, 'block');
+    assert.deepEqual(out.hookSpecificOutput, { hookEventName: 'UserPromptSubmit', suppressOriginalPrompt: true });
+    assert.match(out.reason, /^LEVEL COMPLETE[\s\S]*turned down at the challenge: already done[\s\S]*wise refusal 50/);
+    const save = readFileSync(join(q.config, 'xp', 'save.json'), 'utf8');
+    assert.deepEqual(read(q.ledger).slice(-2).map((x) => x.kind), ['agreed', 'end']);
+
+    const twice = hook(ev('UserPromptSubmit', { prompt: '  agree\n' }), { config: q.config });
+    assert.equal(output(twice).reason, out.reason, 'the same card');
+    assert.equal(readFileSync(join(q.config, 'xp', 'save.json'), 'utf8'), save, 'the save is as it was');
+    assert.equal(read(q.ledger).filter((x) => x.kind === 'agreed').length, 1);
+
+    const next = hook(ev('UserPromptSubmit', { prompt: 'what next?' }), { config: q.config });
+    assert.equal(next.stdout, '', 'any other prompt goes to the model untouched');
+    assert.equal(hook(ev('UserPromptSubmit', { prompt: 'agree' }), { config: q.config }).stdout, '', 'and the card is done');
+  });
+
+  it('anything else declines it, untouched; a later `agree` scores nothing', () => {
+    const q = refused();
+    const r = hook(ev('UserPromptSubmit', { prompt: 'why do you think so?' }), { config: q.config });
+    assert.equal(r.stdout, '');
+    assert.equal(read(q.ledger).at(-1).kind, 'declined');
+    assert.equal(hook(ev('UserPromptSubmit', { prompt: 'agree' }), { config: q.config }).stdout, '');
+    assert.equal(existsSync(join(q.config, 'xp', 'save.json')), false);
+  });
+});
+
+describe('hooks.json registers the game hook', () => {
+  const config = readJson(join(PLUGIN, 'hooks', 'hooks.json')).hooks;
+  const mine = (event) => (config[event] ?? []).filter((e) => e.hooks.some((h) => h.args?.some((a) => a.split('/').slice(-2).join('/') === 'hooks/game.mjs')));
+
+  it('on its five events, in exec form, failing open', () => {
+    assert.deepEqual(mine('PreToolUse').map((e) => e.matcher), ['Skill']);
+    assert.deepEqual(mine('PostToolUse').map((e) => e.matcher), ['Bash']);
+    for (const event of ['UserPromptExpansion', 'Stop', 'UserPromptSubmit']) assert.equal(mine(event).length, 1, event);
+    for (const event of ['PreToolUse', 'UserPromptExpansion', 'PostToolUse', 'Stop', 'UserPromptSubmit']) {
+      for (const entry of mine(event)) {
+        const [h] = entry.hooks;
+        assert.equal(h.command, 'node', 'exec form, no shell');
+        assert.deepEqual(h.args, ['${CLAUDE_PLUGIN_ROOT}/hooks/game.mjs']);
+        assert.equal(h.onFailure, undefined, 'a scoring error must never block: it fails open');
+        assert.ok(h.timeout > 0 && h.timeout <= 60);
+        assert.equal(h.async, undefined, 'never async');
+      }
+    }
+    assert.equal(mine('PostToolUse')[0].hooks[0].if, 'Bash(gh pr create *)', 'a pre-filter only: the hook reads the command again');
+  });
+});

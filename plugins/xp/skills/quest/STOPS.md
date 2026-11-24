@@ -9,6 +9,14 @@ as its note) and shows the draft. On the user's typed OK, create it from the dra
 number, from step 2's confirmation on. A line that reads two ways (new work, or an instruction for the
 pick): ask which.
 
+## Turned down
+
+A verdict of *wrong*, *already done* or *bad assumption* ends the run at the challenge. Close the map with
+its `Ended · challenge · <why>` line, then ask in one line whether the user agrees: *Type `agree` if the
+verdict is right, or say what it missed.* Their answer comes after the stop, as with any stop. One that
+disagrees and asks to go on is a go-ahead from the next stage, `xp:plan`; a question is answered. An
+`agree` that reaches you means the run has already ended: say so in one line, and nothing more.
+
 ## Too big
 
 `xp:challenge`'s *too big* stops the run with the questline it proposed: thin slices, each drafted with

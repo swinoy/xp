@@ -463,7 +463,8 @@ measurement on 2026-11-24*
 Scoring runs only inside plugin hooks (`hooks/game.mjs`), which fail open: a scoring error never stops a
 run. No text the model reads and no script it runs names XP, levels, achievements, `game/` or the
 scorer, and `tests/blind.test.mjs` proves it on every pull request. The level-complete card reaches only
-you, as a Stop hook's `systemMessage`.
+you, as a Stop hook's `systemMessage`, or, for a refusal you agree with, as the reason of the `agree`
+prompt the hook blocks, which starts no model turn (D44's measurement).
 
 **Why:** principle 5 says the agent plays blind, and a rule that only skill text keeps is one a later edit
 can break unseen. The plan left the card's channel to a measurement: a Stop hook's message if the model

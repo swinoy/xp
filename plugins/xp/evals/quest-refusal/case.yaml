@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-refusal
+description: "Plain: a quest on an issue the code already meets. The challenge turns it down through the quest script, which records the verdict; the run ends there with its map, nothing is planned or built, and the user is asked to type agree if the verdict is right."
+context:
+  scaffold_script: scaffold.sh

@@ -256,7 +256,8 @@ describe('the guard, run as Claude Code runs it', () => {
 
 describe('hooks.json registers the guard', () => {
   const config = readJson(join(PLUGIN, 'hooks', 'hooks.json'));
-  const entries = config.hooks.PreToolUse;
+  // The guard's own entries; the game's hook shares the PreToolUse event (tests/game-hook.test.mjs).
+  const entries = config.hooks.PreToolUse.filter((e) => e.hooks.some((h) => h.args?.some((a) => a.split('/').slice(-2).join('/') === 'hooks/guard.mjs')));
 
   it('before every shell command and every edit, in exec form, failing closed', () => {
     assert.deepEqual(entries.map((e) => e.matcher), ['Bash|PowerShell', 'Write|Edit|MultiEdit|NotebookEdit']);

@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+// game.mjs: the game's hook (D39, D40). Claude Code runs it on five events, and it keeps score where the
+// model never looks:
+//
+//   PreToolUse on Skill    a stage the model starts: a `skill` receipt in the quest's ledger
+//   UserPromptExpansion    a stage you type: the same receipt, marked `typed`
+//   PostToolUse on Bash    a `gh pr create` that opened a pull request: a `pr` receipt, and a score waiting
+//   Stop                   a score waiting: the quest scored, the save written, and the level-complete card
+//                          shown to you as the hook's `systemMessage`, which the model never sees (M1)
+//   UserPromptSubmit       your very next prompt after a refusing verdict: `agree` scores the refusal and
+//                          answers with a blocked prompt whose reason is the card, so no model turn runs
+//                          (M2); anything else declines it
+//
+// IT FAILS OPEN. Whatever goes wrong, it exits 0 and the run goes on, unscored: it never blocks a tool,
+// never answers with `additionalContext`, and never prints plain text, which on a prompt would reach the
+// model. A blocked prompt comes back into your input box (M2), so `agree` answered twice shows the same
+// card and changes nothing.
+//
+// ITS IDLE PATH RUNS NO GIT AND IMPORTS LITTLE (M7). Each event first looks for its own small file in your
+// configuration folder, which quest.mjs and this hook write: which quest this session plays, or what waits
+// for it. Only a quest in play loads the guard's command reader or the scorer.
+//
+// The `if` filter on the PostToolUse hook only spares it most commands: Claude Code also runs it on a
+// command the filter can't read (M4), so the command is read again here, the way the guard reads it.
+
+import { readFileSync, rmSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+
+import { append, isSessionId, pendingFile, readJson, sessionFile, writeJson } from '../scripts/ledger.mjs';
+
+/** Your Claude configuration folder, as facts.mjs finds it, without loading the facts reader. */
+const configDir = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
+
+/** The skills a quest's score reads: xp's own stages, and the built-ins its stages call. */
+const LOGGED = /^(?:xp:(?!quest$)[\w-]+|(?:[\w-]+:)?(?:code-review|simplify|security-review))$/;
+
+/** How long, and how many turns' ends, a score waits for GitHub before it is dropped. */
+const PATIENCE = { attempts: 10, days: 7 };
+
+/** The one way this hook writes to stdout: JSON whose keys the event allows, and nothing else. */
+const ALLOWED = {
+  Stop: ['systemMessage'],
+  UserPromptSubmit: ['decision', 'reason', 'hookSpecificOutput', 'systemMessage'],
+};
+function answer(event, output) {
+  const keys = Object.keys(output);
+  if (!ALLOWED[event] || keys.some((k) => !ALLOWED[event].includes(k))) return;
+  process.stdout.write(`${JSON.stringify(output)}\n`);
+}
+
+/** A stage started, by the model or typed: one `skill` receipt in the ledger of the quest this session plays. */
+function logStage(payload, config) {
+  const skill = payload.hook_event_name === 'PreToolUse' ? payload.tool_input?.skill : payload.expansion_type === 'slash_command' ? payload.command_name : null;
+  if (typeof skill !== 'string' || !LOGGED.test(skill)) return;
+  const note = readJson(sessionFile(config, payload.session_id));
+  if (!note?.ledger || !note.quest) return;
+  append(note.ledger, { kind: 'skill', quest: note.quest, session: payload.session_id, skill, via: payload.hook_event_name === 'PreToolUse' ? 'tool' : 'typed' });
+}
+
+/** The `gh pr create` in a command line, as words, with the folder a `cd` before it moved to. */
+async function prCreate(command) {
+  if (!/\bgh\b[\s\S]*\bpr\b[\s\S]*\bcreate\b/.test(command)) return null;
+  const { commandsIn } = await import('./guard.mjs');
+  let dir = null;
+  for (let words of commandsIn(command)) {
+    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words = words.slice(1);
+    const prog = (words[0] ?? '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+    if (prog === 'cd' && words[1]) dir = words[1];
+    if (prog === 'gh' && words[1] === 'pr' && words[2] === 'create') return { words: words.slice(3), dir };
+  }
+  return null;
+}
+
+/** The folder a `cd` named, from the session's own: on Windows, Git Bash's drive folder at the root read as that drive. */
+function folderOf(cwd, dir) {
+  const native = process.platform === 'win32' && /^\/[A-Za-z](?:\/|$)/.test(dir) ? `${dir[1]}:${dir.slice(2) || '/'}` : dir;
+  return resolve(cwd ?? '.', native);
+}
+
+/** A flag's value in a command's words: `--head x`, `--head=x`, or its short form. */
+function flag(words, long, short) {
+  for (let i = 0; i < words.length; i++) {
+    if (words[i] === long || words[i] === short) return words[i + 1] ?? null;
+    if (words[i].startsWith(`${long}=`)) return words[i].slice(long.length + 1);
+  }
+  return null;
+}
+
+/** A pull request `gh pr create` opened: a `pr` receipt for its quest, and a score waiting for the turn's end. */
+async function recordPr(payload, config) {
+  const command = payload.tool_input?.command;
+  if (typeof command !== 'string') return;
+  const created = await prCreate(command);
+  if (!created) return;
+  const url = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/.exec(String(payload.tool_response?.stdout ?? ''));
+  if (!url) return; // no pull request was opened, or nothing says which
+  const { fold, placeOf, questByBranch, read } = await import('../scripts/ledger.mjs');
+  const session = payload.session_id;
+  const note = readJson(sessionFile(config, session));
+  let ledger = note?.ledger ?? null;
+  let common = note?.common ?? null;
+  let branch = flag(created.words, '--head', '-H');
+  if (!ledger || !branch) {
+    const place = (created.dir && placeOf(folderOf(payload.cwd, created.dir))) || placeOf(payload.cwd ?? '.');
+    if (!place) return;
+    ledger ??= place.ledger;
+    common ??= place.common;
+    branch ??= place.branch;
+  }
+  const quests = fold(read(ledger));
+  const quest = (note?.quest && quests.get(note.quest) && !quests.get(note.quest).ended ? quests.get(note.quest) : null) ?? questByBranch(quests, branch);
+  if (!quest) return;
+  const pr = { number: Number(url[1]), url: url[0], branch, base: flag(created.words, '--base', '-B') };
+  append(ledger, { kind: 'pr', quest: quest.id, session, branch, number: pr.number, url: pr.url, base: pr.base });
+  writeJson(pendingFile(config, session, 'score'), { v: 1, kind: 'score', session, quest: quest.id, ledger, common, pr, at: new Date().toISOString(), attempts: 0 });
+}
+
+/** At the turn's end, a score waiting: scored, saved, and the card shown; a failed `gh` waits for the next end. */
+async function scorePending(payload, config) {
+  const file = pendingFile(config, payload.session_id, 'score');
+  const pending = readJson(file);
+  if (!pending) return;
+  const { Retry, scoreTurnIn } = await import('../scripts/save.mjs');
+  try {
+    const { card } = scoreTurnIn(pending, { config });
+    rmSync(file, { force: true });
+    rmSync(sessionFile(config, payload.session_id), { force: true });
+    answer('Stop', { systemMessage: card });
+  } catch (err) {
+    const attempts = (pending.attempts ?? 0) + 1;
+    const old = Date.now() - Date.parse(pending.at ?? 0) > PATIENCE.days * 86_400_000;
+    if (err instanceof Retry && attempts < PATIENCE.attempts && !old) {
+      writeJson(file, { ...pending, attempts });
+      answer('Stop', { systemMessage: `xp: the quest's card waits (${err.message}); it is tried again when the next turn ends.` });
+      return;
+    }
+    rmSync(file, { force: true });
+    answer('Stop', { systemMessage: `xp: this quest couldn't be scored (${err?.message ?? String(err)}), so it goes unscored.` });
+  }
+}
+
+const AGREE = /^\s*agree\s*$/i;
+
+/** Your very next prompt after a refusing verdict: `agree` scores it and shows the card; anything else declines. */
+async function answerRefusal(payload, config) {
+  const file = pendingFile(config, payload.session_id, 'refusal');
+  const note = readJson(file);
+  if (!note) return;
+  const agreed = AGREE.test(String(payload.prompt ?? ''));
+  const block = (card) => answer('UserPromptSubmit', { decision: 'block', reason: card, hookSpecificOutput: { hookEventName: 'UserPromptSubmit', suppressOriginalPrompt: true } });
+  if (note.state === 'answered') {
+    // `agree` again, back from the input box: the same card, and nothing changes. Anything else moves on.
+    if (!agreed) return rmSync(file, { force: true });
+    const { cardFor } = await import('../scripts/save.mjs');
+    const card = cardFor(note.quest, { config });
+    return card ? block(card) : rmSync(file, { force: true });
+  }
+  if (!agreed) {
+    rmSync(file, { force: true });
+    return append(note.ledger, { kind: 'declined', quest: note.quest, session: payload.session_id });
+  }
+  const { scoreRefusal } = await import('../scripts/save.mjs');
+  try {
+    const { card } = scoreRefusal(note, { config });
+    writeJson(file, { ...note, state: 'answered' });
+    rmSync(sessionFile(config, payload.session_id), { force: true });
+    block(card);
+  } catch (err) {
+    rmSync(file, { force: true });
+    answer('UserPromptSubmit', { systemMessage: `xp: the refusal couldn't be scored (${err?.message ?? String(err)}).` });
+  }
+}
+
+async function main() {
+  let payload;
+  try {
+    payload = JSON.parse(readFileSync(0, 'utf8'));
+  } catch {
+    return; // nothing it can read: it fails open
+  }
+  if (!isSessionId(payload?.session_id)) return;
+  const config = configDir();
+  switch (payload.hook_event_name) {
+    case 'PreToolUse':
+    case 'UserPromptExpansion':
+      return logStage(payload, config);
+    case 'PostToolUse':
+      return recordPr(payload, config);
+    case 'Stop':
+      return scorePending(payload, config);
+    case 'UserPromptSubmit':
+      return answerRefusal(payload, config);
+    default:
+      return undefined;
+  }
+}
+
+try {
+  await main();
+} catch {
+  // It fails open: a scoring error never stops a run.
+}
+process.exitCode = 0;

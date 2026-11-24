@@ -216,18 +216,23 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 2. **Scored by a hook** (D40). At the end of the turn that opened the draft pull request, the game's hook
    (`hooks/game.mjs`) has `save.mjs` read the receipts, the git diff and the pull request, price each
    against `game/xp.json`, and add the total to `xp/save.json` in your configuration folder (D41). The
-   hook fails open: a scoring error never stops a run.
+   hook fails open: a scoring error never stops a run. It runs on five events: a stage the model starts
+   (PreToolUse on `Skill`) or you type (`UserPromptExpansion`) leaves a receipt; a `gh pr create` that
+   opened a pull request (PostToolUse on `Bash`, its `if` only a pre-filter, the command read again as the
+   guard reads it) leaves one and a score waiting; the end of that turn (`Stop`) scores it and shows the
+   card; and your very next prompt after a refusing verdict (`UserPromptSubmit`) scores the refusal when it
+   is exactly `agree`. Its idle path reads one small note in your configuration folder and runs no git.
 3. **Derived, never stored.** Level and title are computed from XP each time, so the save file can't
    disagree with itself.
 4. **The agent plays blind** (D40). No text the model reads and no script it runs names XP, levels,
    achievements, `game/` or the scorer, and `tests/blind.test.mjs` proves it. The card reaches you as a
-   Stop hook's message, which the model never sees, so it can't chase points, for example by refusing
-   work to earn a Wise Refusal.
+   Stop hook's message, or as the reason of the `agree` the hook blocks, which the model never sees, so it
+   can't chase points, for example by refusing work to earn a Wise Refusal.
 
 ## The guards (Level 1)
 
-Hooks inside the plugin (D35): `plugins/xp/hooks/hooks.json` registers one Node script, `guard.mjs`,
-before every shell command (the `Bash` and `PowerShell` tools) and every file edit. It loads in every
+Hooks inside the plugin (D35): `plugins/xp/hooks/hooks.json` registers the guard, `guard.mjs`, and from
+Level 2 the game's hook (above). The guard runs before every shell command (the `Bash` and `PowerShell` tools) and every file edit. It loads in every
 session where xp is loaded, which at Level 1 means only the clean test profile.
 
 - **Deny, in every class** (rule 4): a force push in any spelling (`--force`, `-f` in a cluster such as
@@ -266,13 +271,13 @@ xp/
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
 │   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/ setup/; the game from Level 2
-│   ├── hooks/                       ✓ hooks.json guard.mjs: the guards; game.mjs, the game's hook (Level 2)
+│   ├── hooks/                       ✓ hooks.json guard.mjs game.mjs: the guards, and the game's hook
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
 │   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs; statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills

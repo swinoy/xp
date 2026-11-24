@@ -341,6 +341,13 @@ the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a n
 - **Plugin hooks run in eval cases.** In a case run by `claude plugin eval` in WSL (2.1.312), the
   SessionStart, UserPromptSubmit, UserPromptExpansion, PreToolUse, PostToolUse and Stop hooks all fired,
   and a hook could write into the case's workspace. So a hook can be tested in an eval like a skill.
+- **A note the model's shell writes to the configuration folder never reaches a hook in an eval case.** In
+  `quest-refusal`, `quest.mjs start` wrote the session's note there and exited 0, but after the run
+  neither the eval's configuration folder nor the sandbox's home held it, nor any other folder: the shell
+  writes inside the case's sandbox, what it writes outside the workspace is gone, and the hooks run
+  outside it. The ledger, in the workspace's git folder, was there. So the game hook's flows are proven
+  by `tests/game-hook.test.mjs` and a sandbox run, and an eval checks the receipts in the workspace
+  (2026-11-24, 2.1.312).
 - **A node hook costs 50 to 90 ms each time it runs on Windows.** Claude Code's own debug log timed a node
   hook that does nothing at 70 ms at SessionStart, 62 ms on a prompt and 50 ms at Stop. Run 21 times by
   hand, the same script took 61 to 89 ms; importing xp's facts reader first changed nothing measurable,
@@ -405,3 +412,6 @@ Open until someone measures them; each blocks the level that names it.
 - Whether the progress band can animate, and how cheaply (Level 4).
 - How the desktop app shows a blocked prompt's reason and a Stop hook's message, which a terminal shows
   in full (Level 2, before the game's card relies on either).
+- Whether `quest.mjs` can write its notes into the configuration folder when Claude Code's own sandbox
+  is on for the Bash tool; where it can't, a quest says it goes unrecorded and plays on unscored (Level 2,
+  before the public release).

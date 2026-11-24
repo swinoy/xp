@@ -4,6 +4,16 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.10
+
+- **The game's hook**, `hooks/game.mjs` (D39, D40), on five events. A stage the model starts or you type
+  leaves a receipt. A `gh pr create` that opened a pull request leaves one, and at the end of that turn the
+  quest is scored and the level-complete card shown to you alone, as the hook's message. When gh can't be
+  asked, the score waits for the next turn's end. After a refusing verdict, your very next prompt decides:
+  exactly `agree` scores the refusal and answers with the card, which the model never sees; anything else
+  declines it. `agree` sent twice changes nothing. The hook fails open and its idle path runs no git.
+- **A quest turned down at the challenge** now ends by asking you to type `agree` if the verdict is right.
+
 ## 0.1.9
 
 - **The scorer** (D40, D41): `scripts/save.mjs`, which only the game's hook will import, prices a quest

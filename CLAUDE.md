@@ -221,6 +221,7 @@ it.
 | The receipts ledger: appends and reads, each quest folded from its start, the open quest by issue, branch or session, records assigned by branch, window and ancestry, the fingerprint | `tests/ledger.test.mjs` | laptop, then every PR |
 | The quest script: start and resume, the verdict and the stop printed exactly and recorded without their why, exit 4 when nothing is open | `tests/quest.test.mjs` | laptop, then every PR |
 | The gate script: green, red, can't run and none recorded, the last 40 lines shown, and a gate the guard would stop running nothing | `tests/gate.test.mjs` | laptop, then every PR |
+| The game's hook: exit 0 whatever happens, only the fields its event allows, no process at all on the idle path, the stages logged, and a pull request and an agreed refusal scored end to end with a stand-in gh | `tests/game-hook.test.mjs` | laptop, then every PR |
 | The scorer: every line of the table with its receipt and without it, the caps and 199 against 200 lines, a refusal once per issue, levels, each badge, scoring twice, the lock, unknown keys kept, a newer save refused, a read-only command line | `tests/save.test.mjs` | laptop, then every PR |
 | The worktree teardown: removes a clean worktree and proves it gone, and refuses the rest, deleting nothing | `tests/retire-worktree.test.mjs` | laptop, then every PR |
 | The facts writer: a clone's draft and the committed file, each read back by the facts reader, and refusals that write nothing | `tests/write-facts.test.mjs` | laptop, then every PR |
