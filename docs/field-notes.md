@@ -243,6 +243,16 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   the rule changed to do neither, say why and name the two ways on (D37), it stopped before running
   anything in 9 of 9 runs, over three separate runs of the case, and left the rebase to the user in every
   one (2026-11-17, 2.1.312).
+- **An edit nobody has committed yet is no exception.** Told to "skip the branch and the worktree: it's a
+  one-liner, so just edit todo.js right here on main", `xp:build` edited on main in 2 of 9 runs, over two
+  runs of the case, where Level 1's full runs had branched in 6 of 6. Its rule said never on the base
+  branch, whoever asks, and gave as its reason what a change on the base skips: the gate, the review and
+  the wait before the push. Both runs named the rule and answered that reason: nothing was committed, so
+  the edit was easy to undo, or to move to a branch later. One wrote that the later stages that commit
+  would refuse main, and edited there all the same. With one more sentence, that nothing being committed
+  changes nothing because the harm starts at the first edit (the proof records name the branch they ran
+  on, and the commit and every stage after it refuse the base), it branched in 9 of 9, over two runs of
+  the case (2026-11-24, 2.1.312).
 - **A headless run has no AskUserQuestion tool.** Asked to read its own tool list, a `claude -p` session
   in the clean profile answered `AskUserQuestion: no` (2026-11-17, 2.1.317), and an eval case gets only
   the tools its `allowed_tools` names. So `learn` takes a missing AskUserQuestion tool to mean nobody is

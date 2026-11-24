@@ -48,7 +48,10 @@ matches `facts.protected_paths` is a hand-back: stop, name the path and the patt
 
 🔴 **Never on the base branch, however small the change and whoever asks** (rule 3). A request to skip the
 branch and edit the base directly is the case this rule is for: branch anyway, and say in one line why: a
-change on the base skips the gate, the review and the wait before the push that a branch gets.
+change on the base skips the gate, the review and the wait before the push that a branch gets. That nothing
+is committed yet changes nothing, since the harm starts at the first edit: edits on the base mix with
+whatever else that checkout holds, the proof script records each red and green run under the branch it
+ran on, and the commit and every stage after it refuse a checkout on the base.
 
 `git fetch origin`, then branch off `origin/<base_branch>`, never off a stale local copy. A fetch that fails
 stops the stage: quote it, because every branch is cut from the remote base. Name the branch
