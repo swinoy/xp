@@ -184,6 +184,39 @@ describe('the guard, on edits inside protected paths', () => {
     assert.match(answer.reason, /can't read this repo's protected paths \(.*`queue` must be/);
   });
 
+  it('asks before every edit to a facts file, whatever the protected paths say, and names which (D45)', () => {
+    const open = fixtureRepo('xp-guard-open-');
+    after(() => rmSync(open, { recursive: true, force: true }));
+    mkdirSync(join(open, '.claude'));
+    writeFileSync(join(open, '.claude', 'xp.md'), FACTS.replace(/protected_paths:\n(?: {2}- .*\n)+/, 'protected_paths: none\n'));
+    commitAll(open, 'facts that protect nothing');
+    assert.equal(edit(open, '.env'), 'silent', 'CONTROL: these facts protect nothing');
+    const factsAnswer = guard.decide({ tool_name: 'Edit', tool_input: { file_path: join(open, '.claude', 'xp.md') } });
+    assert.equal(factsAnswer?.decision, 'ask');
+    assert.match(factsAnswer.reason, /every edit to \.claude\/xp\.md: setup writes the facts/);
+    const cloneAnswer = guard.decide({ tool_name: 'Write', tool_input: { file_path: join(open, '.git', 'xp', 'facts.md') } });
+    assert.equal(cloneAnswer?.decision, 'ask');
+    assert.match(cloneAnswer.reason, /every edit to this clone's facts/);
+    assert.equal(edit(worktree, '.claude/xp.md'), 'ask', "a worktree's own copy asks too");
+    assert.equal(edit(open, '.CLAUDE/XP.md', {}, 'win32'), 'ask');
+    for (const rel of ['docs/xp.md', '.claude/xp.md.bak', '.claude/sub/xp.md', 'notes/xp/facts.md', '.claude/XP.md']) assert.equal(edit(open, rel), 'silent', rel);
+  });
+
+  it("reads the clone's facts in a worktree whose branch holds none, so its edits are guarded too", () => {
+    const clone = fixtureRepo('xp-guard-clone-');
+    after(() => rmSync(clone, { recursive: true, force: true }));
+    writeFileSync(join(clone, 'README.md'), 'x\n');
+    commitAll(clone, 'no facts committed');
+    const wt = join(base, 'clone-worktree');
+    git(clone, 'worktree', 'add', '-q', '-b', 'feat/y', wt, 'main');
+    assert.equal(edit(wt, '.env'), 'silent', 'CONTROL: no facts anywhere yet');
+    mkdirSync(join(clone, '.git', 'xp'));
+    writeFileSync(join(clone, '.git', 'xp', 'facts.md'), FACTS);
+    assert.equal(edit(wt, '.env'), 'ask');
+    assert.equal(edit(clone, 'secrets/key.pem'), 'ask');
+    assert.equal(edit(wt, 'src/app.js'), 'silent');
+  });
+
   it('CONTROL: the globs follow the documented dialect', () => {
     const covers = (glob, path) => guard.globCovers(glob, path.split('/'), 'linux');
     assert.ok(covers('**/*.pem', 'key.pem') && covers('**/*.pem', 'a/b/key.pem'), '**/ also matches no folder at all');

@@ -73,6 +73,7 @@ describe('facts.mjs: reading the facts', () => {
     const root = repoWith(factsText());
     assert.deepEqual(read(root), {
       facts: { gate: 'npm test', base_branch: 'main', queue: 'open', protected_paths: ['.env*', '.github/workflows/**'], backlog: 'none' },
+      source: 'checkout',
       preferences: { worktrees: 'on', background: null },
       settings: { class: 'ranger', involvement: 'low', fix_rounds: 1, review_level: 'high', review_loop: 'on', file_findings: 'medium' },
       files: { facts: join(root, '.claude', 'xp.md'), preferences: null },
@@ -409,6 +410,145 @@ describe('facts.mjs --work-branch: a step that commits refuses a checkout with n
     const inWorktree = run(['--root', dir, '--work-branch']);
     assert.equal(inWorktree.exit, 2, inWorktree.stderr);
     assert.match(inWorktree.stderr, /This is a linked worktree, which holds only what its branch holds/);
+  });
+});
+
+describe('facts.mjs: the read order, the checkout, then the main checkout, then the clone (D45)', () => {
+  const roots = [];
+  after(() => roots.forEach((r) => rmSync(r, { recursive: true, force: true })));
+  /** A clone on `main` with one commit and no facts, and a linked worktree of it on `feat/x`. */
+  function cloneAndWorktree() {
+    const main = fixtureRepo('xp-order-');
+    roots.push(main);
+    writeFileSync(join(main, 'README.md'), 'x\n');
+    commitAll(main, 'no facts yet');
+    const wt = join(base, `order-wt-${++n}`);
+    git(main, 'worktree', 'add', '-q', '-b', 'feat/x', wt, 'main');
+    const common = git(main, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+    return { main, wt, clone: join(common, 'xp', 'facts.md') };
+  }
+  const writeFacts = (file, over = {}) => {
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, factsText(over));
+  };
+
+  it("reads the checkout's own .claude/xp.md first, committed or not, though the clone holds facts too", () => {
+    const { main, clone } = cloneAndWorktree();
+    writeFacts(clone, { gate: 'clone gate' });
+    writeFacts(join(main, '.claude', 'xp.md'), { gate: 'checkout gate' });
+    const answer = read(main);
+    assert.equal(answer.source, 'checkout');
+    assert.equal(answer.facts.gate, 'checkout gate');
+    assert.equal(answer.files.facts, join(main, '.claude', 'xp.md'));
+  });
+
+  it("from a linked worktree, reads the main checkout's .claude/xp.md where git doesn't track it there", () => {
+    const { main, wt, clone } = cloneAndWorktree();
+    writeFacts(clone, { gate: 'clone gate' });
+    writeFacts(join(main, '.claude', 'xp.md'), { gate: 'main gate' });
+    const answer = read(wt);
+    assert.equal(answer.source, 'main checkout');
+    assert.equal(answer.facts.gate, 'main gate');
+  });
+
+  it("never reads the main checkout's committed .claude/xp.md from a worktree whose branch lacks it", () => {
+    const { main, wt } = cloneAndWorktree();
+    writeFacts(join(main, '.claude', 'xp.md'));
+    commitAll(main, 'facts on main only');
+    const message = refusal(() => read(wt), reader.Absent);
+    assert.equal(message, join(wt, '.claude', 'xp.md'));
+    const r = run(['--root', wt]);
+    assert.equal(r.exit, 2, r.stderr);
+    assert.match(r.stderr, /This is a linked worktree, which holds only what its branch holds/);
+  });
+
+  it("reads this clone's xp/facts.md last, from the main checkout and from every worktree", () => {
+    const { main, wt, clone } = cloneAndWorktree();
+    writeFacts(clone, { queue: 'label:ready' });
+    for (const root of [main, wt]) {
+      const answer = read(root);
+      assert.equal(answer.source, 'clone', root);
+      assert.equal(answer.facts.queue, 'label:ready');
+      assert.equal(answer.files.facts, clone);
+    }
+    const r = run(['--root', wt]);
+    assert.equal(r.exit, 0, r.stderr);
+    assert.equal(JSON.parse(r.stdout).source, 'clone');
+  });
+
+  it('refuses a bad file where it finds it, rather than reading the next place', () => {
+    const { main, wt, clone } = cloneAndWorktree();
+    writeFacts(clone);
+    writeFacts(join(main, '.claude', 'xp.md'), { queue: 'soon' });
+    assert.match(refusal(() => read(wt)), /^\.claude\/xp\.md in the main checkout: `queue` must be/);
+    rmSync(join(main, '.claude'), { recursive: true });
+    writeFacts(clone, { queue: 'soon' });
+    assert.match(refusal(() => read(main)), /^this clone's facts \(.*\): `queue` must be/);
+  });
+
+  it('exits 2 naming /xp:setup and every place it looked, and prints no answer', () => {
+    const { wt, clone } = cloneAndWorktree();
+    const r = run(['--root', wt]);
+    assert.equal(r.exit, 2, r.stderr);
+    assert.match(r.stderr, /Type \/xp:setup to set them up: it asks at most three questions/);
+    assert.match(r.stderr, /for an untracked \.claude\/xp\.md in the main checkout/);
+    assert.ok(r.stderr.includes(clone), r.stderr);
+    assert.ok(r.stderr.includes(join(PLUGIN, 'templates', 'xp.md')), r.stderr);
+    assert.equal(r.stdout, '');
+  });
+
+  it("says to pull, rather than set up again, when the remote base holds facts this checkout lacks", () => {
+    const { main } = cloneAndWorktree();
+    const quiet = run(['--root', main]);
+    assert.equal(quiet.exit, 2);
+    assert.doesNotMatch(quiet.stderr, /pull it/, 'CONTROL: no remote base, no pull');
+    git(main, 'switch', '-q', '-c', 'upstream');
+    writeFacts(join(main, '.claude', 'xp.md'));
+    commitAll(main, 'facts upstream');
+    git(main, 'update-ref', 'refs/remotes/origin/main', 'upstream');
+    git(main, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/main');
+    git(main, 'switch', '-q', 'main');
+    const r = run(['--root', main]);
+    assert.equal(r.exit, 2, r.stderr);
+    assert.match(r.stderr, /origin\/main has a \.claude\/xp\.md that this checkout lacks: pull it rather than set the facts up again/);
+  });
+});
+
+describe('facts.mjs --file: one facts file checked on its own', () => {
+  it('answers with the facts and the file, and reads no repo', () => {
+    const file = join(repoWith(factsText({ gate: 'make check' })), '.claude', 'xp.md');
+    const r = run(['--file', file]);
+    assert.equal(r.exit, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), {
+      file,
+      facts: { gate: 'make check', base_branch: 'main', queue: 'open', protected_paths: ['.env*', '.github/workflows/**'], backlog: 'none' },
+    });
+  });
+
+  it('exits 2 on a file that is not there, and 3 on a refused one, naming the file', () => {
+    const missing = join(base, 'no-such-draft.md');
+    const gone = run(['--file', missing]);
+    assert.equal(gone.exit, 2);
+    assert.ok(gone.stderr.includes(`no facts file at ${missing}`), gone.stderr);
+    const bad = join(repoWith(factsText({ backlog: '../x.md' })), '.claude', 'xp.md');
+    const refused = run(['--file', bad]);
+    assert.equal(refused.exit, 3);
+    assert.ok(refused.stderr.startsWith(`${bad}: \`backlog\` must be`), refused.stderr);
+  });
+
+  it('exits 1 given a repo, --work-branch or --preferences as well, with the usage', () => {
+    const file = join(repoWith(factsText()), '.claude', 'xp.md');
+    for (const args of [['--file', file, '--root', base], ['--file', file, '--work-branch'], ['--preferences', '--file', file], ['--file'], ['--file', file, '--file', file]]) {
+      const r = run(args, { CLAUDE_CONFIG_DIR: emptyConfig });
+      assert.equal(r.exit, 1, `${JSON.stringify(args)}: ${r.stderr}`);
+      assert.match(r.stderr, /usage: facts\.mjs --root <repo>/);
+      assert.match(r.stderr, /facts\.mjs --file <path>/);
+    }
+  });
+
+  it('parses a text by the very rules a read uses, for a writer to check before it writes', () => {
+    assert.equal(reader.parseFacts(factsText({ gate: '"npm run check # all"' })).gate, 'npm run check # all');
+    assert.match(refusal(() => reader.parseFacts(factsText({ queue: 'soon' }), 'the draft')), /^the draft: `queue` must be/);
   });
 });
 

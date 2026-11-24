@@ -211,8 +211,8 @@ it.
 | The scrub: machine paths, private names, noreply emails | `tests/scrub.test.mjs` | laptop, then every PR |
 | Every skill within its budgets (D36) | `tests/budget.test.mjs` | laptop, then every PR |
 | The blind check: nothing the model reads or runs names the game, and nothing it runs imports the game's files (D40) | `tests/blind.test.mjs` | laptop, then every PR |
-| The facts reader: its allow-list, exit codes, `--work-branch`, and the templates | `tests/facts.test.mjs` | laptop, then every PR |
-| The guards: planted commands both ways, protected-path edits, the hook end to end, `hooks.json` | `tests/guard.test.mjs` | laptop, then every PR |
+| The facts reader: its allow-list, its read order (D45), exit codes, `--work-branch`, `--file`, and the templates | `tests/facts.test.mjs` | laptop, then every PR |
+| The guards: planted commands both ways, protected-path and facts-file edits, the hook end to end, `hooks.json` | `tests/guard.test.mjs` | laptop, then every PR |
 | The proof script: a red and a green record, worktrees, and refusals that run nothing | `tests/proof.test.mjs` | laptop, then every PR |
 | The drift check, against a GitHub stand-in both ways, and this repo's footers read offline | `tests/drift.test.mjs` | laptop, then every PR |
 | The review's target: a three-dot range of full refs, and a refusal by name for each thing it can't prove | `tests/target.test.mjs` | laptop, then every PR |

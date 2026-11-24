@@ -3,10 +3,17 @@
 //
 //   node facts.mjs --root <repo>
 //   node facts.mjs --root <repo> --work-branch
+//   node facts.mjs --file <path>
 //   node facts.mjs --preferences
 //
-// `.claude/xp.md`, committed in the repo, holds the FACTS: what the repo is. Five keys, all required: a
-// fact xp doesn't know is one it must not guess (rule 2), so a repo without the file stops the run.
+// The FACTS say what a repo is: five keys, all required, since a fact xp doesn't know is one it must not
+// guess (rule 2). They are read from the first of three places (D45), and the answer's `source` says which:
+//   checkout       `.claude/xp.md` in the checkout, committed or not
+//   main checkout  from a linked worktree, the main checkout's `.claude/xp.md`, but only where git doesn't
+//                  track it there: a committed one belongs to that checkout's branch, not to this one
+//   clone          `xp/facts.md` in the git folder every worktree of the clone shares, where setup saves the
+//                  facts on your OK until a pull request commits them as `.claude/xp.md`
+// With none of the three, the run stops (exit 2), and the message names /xp:setup.
 // `xp/preferences.md`, in your Claude configuration folder, holds your PREFERENCES: how you work. Every key
 // is optional, and one you never set is its default.
 //
@@ -21,6 +28,9 @@
 // no branch, which is how rule 3 (no commit on the base branch) is kept, and names the worktrees of the
 // repo that are on another branch. It chooses none of them: which one holds the work is yours to say.
 //
+// `--file` checks one facts file wherever it is, such as a draft, by the same rules: it answers with the
+// facts and the file, and reads nothing else.
+//
 // `--preferences` reads your preferences alone, for a skill that needs no facts: `learn` pitches its
 // lessons at your background in any folder, whether the repo has xp's facts or not. It answers with every
 // preference resolved, the file they are read from and whether that file exists, so a skill can show you
@@ -29,7 +39,7 @@
 // Exit codes, which the skills branch on:
 //   0  the answer, as JSON on stdout
 //   1  a mistake in the call: an unknown argument, a flag without its value or given twice, a missing --root
-//   2  the repo has no .claude/xp.md: stop, and fill it in from templates/xp.md
+//   2  no facts in any of the three places (with --file, no file there): stop; /xp:setup sets them up
 //   3  refused: a key or value the reader doesn't accept, or under --work-branch a checkout with no branch
 //      to work on. An unexpected error exits 3 too, and names the error.
 //
@@ -50,11 +60,17 @@ export const TEMPLATES = join(HERE, '..', 'templates');
 export class Usage extends Error {}
 /** A data file the reader won't accept, or a checkout with no branch to work on (exit 3). */
 export class Refused extends Error {}
-/** The repo has no facts file (exit 2). `message` is the path looked for, `root` the checkout. */
+/**
+ * No facts in any of the places looked (exit 2). `message` is the checkout's `.claude/xp.md`, `root` the
+ * checkout, and `looked` every other place: the main checkout's file and the clone's, where there were any.
+ * With `--file`, `named` is set: the one file asked about isn't there.
+ */
 export class Absent extends Error {
-  constructor(file, root) {
+  constructor(file, root, { looked = [], named = false } = {}) {
     super(file);
     this.root = root;
+    this.looked = looked;
+    this.named = named;
   }
 }
 
@@ -207,6 +223,18 @@ function validate(schema, found, file, kind) {
   return out;
 }
 
+/** The entries of a data file's text: its frontmatter, read line by line. */
+function entriesOf(raw, label) {
+  const m = FENCE.exec(raw);
+  if (!m) throw new Refused(`${label}: has no \`---\` frontmatter at its top, so there is nothing to read`);
+  const fence = m[1] ?? '';
+  const crlf = (fence.match(/\r\n/g) ?? []).length;
+  if (crlf > 0 && crlf !== (fence.match(/\n/g) ?? []).length) {
+    throw new Refused(`${label}: its frontmatter mixes CRLF and LF line endings: save it with one or the other`);
+  }
+  return entries(fence, label);
+}
+
 /** The entries of one data file, or what `absent()` returns when there is no file at `path`. */
 function readDataFile(path, label, absent) {
   let raw;
@@ -219,33 +247,88 @@ function readDataFile(path, label, absent) {
     if (err.code === 'ENOENT' || err.code === 'ENOTDIR') return absent();
     throw new Refused(`${label}: can't be read (${err.code ?? err.message})`);
   }
-  const m = FENCE.exec(raw);
-  if (!m) throw new Refused(`${label}: has no \`---\` frontmatter at its top, so there is nothing to read`);
-  const fence = m[1] ?? '';
-  const crlf = (fence.match(/\r\n/g) ?? []).length;
-  if (crlf > 0 && crlf !== (fence.match(/\n/g) ?? []).length) {
-    throw new Refused(`${label}: its frontmatter mixes CRLF and LF line endings: save it with one or the other`);
-  }
-  return entries(fence, label);
+  return entriesOf(raw, label);
 }
 
 /** The Claude configuration folder: `CLAUDE_CONFIG_DIR`, else `.claude` in your home folder. */
 export const configDir = (env = process.env) => env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
 
-/** The repo's five facts, from `.claude/xp.md` in `root`. Throws `Absent` without the file, `Refused` on a bad one. */
-export function readProjectFacts(root) {
-  const file = join(root, '.claude', 'xp.md');
-  const label = '.claude/xp.md';
-  const found = readDataFile(file, label, () => {
-    throw new Absent(file, root);
-  });
+/** The five facts from a frontmatter's entries, every one required. */
+function factsFrom(found, label) {
   const facts = validate(FACTS, found, label, 'facts');
   for (const key of Object.keys(FACTS)) {
     if (!Object.hasOwn(facts, key)) {
       throw new Refused(`${label}: \`${key}\` is required and not set: fill it in rather than leave xp to guess (templates/xp.md shows how)`);
     }
   }
-  return { file, facts };
+  return facts;
+}
+
+/**
+ * The five facts in a facts file's text, by exactly the rules a read uses: what a writer checks before it
+ * writes, so a file is never written that this reader would refuse.
+ */
+export const parseFacts = (raw, label = 'the facts') => factsFrom(entriesOf(raw, label), label);
+
+/** The facts in one file, wherever it is (`--file`). Throws `Absent` without the file, `Refused` on a bad one. */
+export function readFactsFile(path) {
+  const found = readDataFile(path, path, () => {
+    throw new Absent(path, dirname(path), { named: true });
+  });
+  return { file: path, facts: factsFrom(found, path) };
+}
+
+/**
+ * Git's two folders for a checkout: the clone's shared `common` one, and `main`, the main checkout, when
+ * `root` is a linked worktree of it (null when `root` is the main checkout). Null outside a git checkout.
+ */
+export function gitPlaces(root) {
+  const dirs = git(root, ['rev-parse', '--path-format=absolute', '--git-dir', '--git-common-dir']);
+  if (!dirs.ok) return null;
+  const [own, common] = dirs.out.split(/\r?\n/);
+  if (!own || !common) return null;
+  let main = null;
+  if (resolve(own) !== resolve(common)) {
+    const list = git(root, ['worktree', 'list', '--porcelain']);
+    const first = list.ok ? list.out.split(/\r?\n\r?\n/)[0].split(/\r?\n/) : [];
+    const path = first.find((l) => l.startsWith('worktree '))?.slice('worktree '.length);
+    if (path && !first.includes('bare')) main = path;
+  }
+  return { common, main };
+}
+
+/** The clone's facts file: `xp/facts.md` in the git folder every worktree of the clone shares. */
+export const cloneFactsFile = (common) => join(common, 'xp', 'facts.md');
+
+/**
+ * The repo's five facts for the checkout at `root`, from the first of its three places, with the file and
+ * its `source`. Throws `Absent` when none of them holds a file, and `Refused` on a bad one: a file that is
+ * there but refused is never skipped for the next place, or a typo would quietly bring back old facts.
+ */
+export function readProjectFacts(root) {
+  const own = join(root, '.claude', 'xp.md');
+  const read = (file, label, source) => {
+    const found = readDataFile(file, label, () => null);
+    return found && { file, source, facts: factsFrom(found, label) };
+  };
+  const here = read(own, '.claude/xp.md', 'checkout');
+  if (here) return here;
+  const places = gitPlaces(root);
+  const looked = [];
+  if (places?.main) {
+    const theirs = join(places.main, '.claude', 'xp.md');
+    looked.push(`an untracked .claude/xp.md in the main checkout, ${places.main}`);
+    const tracked = git(places.main, ['ls-files', '--error-unmatch', '--', '.claude/xp.md']).ok;
+    const answer = !tracked && read(theirs, '.claude/xp.md in the main checkout', 'main checkout');
+    if (answer) return answer;
+  }
+  if (places) {
+    const clone = cloneFactsFile(places.common);
+    looked.push(`this clone's ${clone}`);
+    const answer = read(clone, `this clone's facts (${clone})`, 'clone');
+    if (answer) return answer;
+  }
+  throw new Absent(own, root, { looked });
 }
 
 /** Your preferences, every one resolved: from `xp/preferences.md` in `dir` where the file sets it, else its default. */
@@ -257,11 +340,11 @@ export function readPreferences(dir = configDir()) {
   return { file: found ? file : null, preferences };
 }
 
-/** The whole answer: the facts, your preferences, and the settings every run plays by. */
+/** The whole answer: the facts and where they came from, your preferences, and the settings every run plays by. */
 export function readFacts({ root, configDir: dir } = {}) {
-  const { file, facts } = readProjectFacts(root);
+  const { file, source, facts } = readProjectFacts(root);
   const prefs = readPreferences(dir);
-  return { facts, preferences: prefs.preferences, settings: { ...SETTINGS }, files: { facts: file, preferences: prefs.file } };
+  return { facts, source, preferences: prefs.preferences, settings: { ...SETTINGS }, files: { facts: file, preferences: prefs.file } };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -325,11 +408,25 @@ function linkedWorktree(root) {
   return Boolean(own && common) && extra === undefined && own !== common;
 }
 
-/** The exit-2 line. In a linked worktree it adds why the file may be missing there. */
+/** The remote base branch, as `origin/<base>`, when it holds a `.claude/xp.md`; null otherwise. */
+function originWithFacts(root) {
+  const head = git(root, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
+  if (!head.ok || !head.out.startsWith('origin/')) return null;
+  return git(root, ['cat-file', '-e', `${head.out}:.claude/xp.md`]).ok ? head.out : null;
+}
+
+/**
+ * The exit-2 message: where xp looked, and the way on, /xp:setup. Where the remote base already holds the
+ * facts, pulling them is the way on instead; in a linked worktree it adds why the file may be missing.
+ */
 export function absentMessage(err) {
+  if (err.named) return `no facts file at ${err.message}: nothing to check there.`;
   const lines = [
-    `no .claude/xp.md in ${err.root}: xp needs the repo's five facts before it can run. Fill them in from ${join(TEMPLATES, 'xp.md')} and commit the file.`,
+    `no facts for ${err.root}: xp looked for .claude/xp.md there${err.looked.map((l) => `, for ${l}`).join('')}, and found none.`,
+    `Type /xp:setup to set them up: it asks at most three questions and saves the answers for this clone on your OK. Or fill in .claude/xp.md by hand from ${join(TEMPLATES, 'xp.md')}.`,
   ];
+  const origin = originWithFacts(err.root);
+  if (origin) lines.push(`${origin} has a .claude/xp.md that this checkout lacks: pull it rather than set the facts up again.`);
   if (linkedWorktree(err.root)) {
     lines.push('This is a linked worktree, which holds only what its branch holds: if .claude/xp.md was committed in another checkout, that commit may not be on this branch yet.');
   }
@@ -342,11 +439,11 @@ export function absentMessage(err) {
 // still on its way down a pipe.
 // ---------------------------------------------------------------------------------------------------
 
-const SYNOPSIS = ['facts.mjs --root <repo>', 'facts.mjs --root <repo> --work-branch', 'facts.mjs --preferences'];
+const SYNOPSIS = ['facts.mjs --root <repo>', 'facts.mjs --root <repo> --work-branch', 'facts.mjs --file <path>', 'facts.mjs --preferences'];
 
 function main(argv) {
   try {
-    let root;
+    const given = { '--root': undefined, '--file': undefined };
     let workBranch = false;
     let preferencesOnly = false;
     for (let i = 0; i < argv.length; i++) {
@@ -359,13 +456,20 @@ function main(argv) {
         preferencesOnly = true;
         continue;
       }
-      if (tok !== '--root') throw new Usage(`unknown argument \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
+      if (!Object.hasOwn(given, tok)) throw new Usage(`unknown argument \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
       const v = argv[i + 1];
-      if (v === undefined || v.startsWith('--')) throw new Usage('`--root` needs a value');
-      if (v === '') throw new Usage('`--root` was given an empty value: name a folder');
-      if (root !== undefined) throw new Usage('`--root` was given twice: which one did you mean?');
-      root = v;
+      if (v === undefined || v.startsWith('--')) throw new Usage(`\`${tok}\` needs a value`);
+      if (v === '') throw new Usage(`\`${tok}\` was given an empty value: name a ${tok === '--root' ? 'folder' : 'file'}`);
+      if (given[tok] !== undefined) throw new Usage(`\`${tok}\` was given twice: which one did you mean?`);
+      given[tok] = v;
       i++;
+    }
+    const root = given['--root'];
+    if (given['--file'] !== undefined) {
+      if (root !== undefined || workBranch || preferencesOnly) throw new Usage('`--file` checks one facts file on its own: give it no `--root`, `--work-branch` or `--preferences`');
+      const answer = readFactsFile(resolve(given['--file']));
+      process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
+      return 0;
     }
     if (preferencesOnly) {
       if (root !== undefined || workBranch) throw new Usage('`--preferences` reads your preferences alone: give it no `--root` and no `--work-branch`');

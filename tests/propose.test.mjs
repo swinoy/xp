@@ -97,6 +97,7 @@ describe('propose.mjs writes nothing it was not asked to', () => {
     made.push(dir);
     const r = run(dir, 'A finding', ...DAY);
     assert.equal(r.status, 2);
-    assert.match(r.stderr, /no \.claude\/xp\.md/);
+    assert.match(r.stderr, /no facts for .*: xp looked for \.claude\/xp\.md there/);
+    assert.match(r.stderr, /Type \/xp:setup to set them up/);
   });
 });

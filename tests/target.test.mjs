@@ -111,7 +111,8 @@ describe('target.mjs refuses, by name, rather than let a round guess', () => {
     const bare = repo({ facts: false });
     const r = run(bare);
     assert.equal(r.status, 2, r.stderr);
-    assert.match(r.stderr, /no \.claude\/xp\.md/);
+    assert.match(r.stderr, /no facts for .*: xp looked for \.claude\/xp\.md there/);
+    assert.match(r.stderr, /Type \/xp:setup to set them up/);
     const dir = repo();
     for (const args of [['--branch'], ['--branch', ''], ['--base', 'main', '--base', 'main'], ['--range', 'x']]) {
       assert.equal(run(dir, ...args).status, 1, args.join(' '));

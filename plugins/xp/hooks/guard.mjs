@@ -24,16 +24,21 @@
 // mattpocock/skills, which added `git branch -D`, `git checkout .` and `git restore .`. That list blocks
 // every `git push`; here a push asks instead, because turn-in pushes once, behind your typed OK.
 //
+// THE FACTS FILES themselves, `.claude/xp.md` in any checkout and the clone's `xp/facts.md` in its git
+// folder, ask before every edit, whatever the protected paths say: setup writes them, and a person reviews
+// them (D45).
+//
 // PROTECTED PATHS come from the facts of the repo that holds the edited file: the nearest folder above it
-// with a `.git`, so a worktree reads its own copy of `.claude/xp.md`. A repo with no facts protects
-// nothing; facts the reader refuses make every edit there ask. The glob dialect: `*` is any run of
-// characters inside one folder, `?` one character, `**` any run of folders; a glob without a `/` matches a
-// name at any depth, and one with a `/` matches from the repo's root; a glob also covers everything under
-// a folder it names. Matched without a regular expression, so no glob can make it slow, and without
-// regard to case on Windows and macOS, as their file systems do.
+// with a `.git`, read in the facts reader's own order, so a worktree reads its own copy of `.claude/xp.md`,
+// or else the main checkout's untracked one or the clone's. A repo with no facts protects nothing; facts
+// the reader refuses make every edit there ask. The glob dialect: `*` is any run of characters inside one
+// folder, `?` one character, `**` any run of folders; a glob without a `/` matches a name at any depth,
+// and one with a `/` matches from the repo's root; a glob also covers everything under a folder it names.
+// Matched without a regular expression, so no glob can make it slow, and without regard to case on Windows
+// and macOS, as their file systems do.
 
 import { readFileSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 import { isEntryPoint } from '../scripts/entry.mjs';
 import { Absent, Refused, readProjectFacts } from '../scripts/facts.mjs';
@@ -557,14 +562,34 @@ export function globCovers(glob, names, platform = process.platform) {
   return namesMatch(anchored ? g.split('/') : ['**', g], names, eq);
 }
 
-/** The answer for an edit: ask when a target is inside its repo's protected paths, else null. */
+/** Whether `dir` is a git folder: one that holds a `HEAD` file and an `objects` folder. */
+function isGitDir(dir) {
+  try {
+    return statSync(join(dir, 'HEAD')).isFile() && statSync(join(dir, 'objects')).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
+/** Which facts file `file` is, by name: `.claude/xp.md` in its checkout, or the clone's; null for any other file. */
+function factsFileOf(file, root, eq) {
+  if (eq(basename(file), 'facts.md') && eq(basename(dirname(file)), 'xp') && isGitDir(dirname(dirname(file)))) return "this clone's facts";
+  const names = root ? relative(root, file).split(/[\\/]/) : [];
+  return names.length === 2 && eq(names[0], '.claude') && eq(names[1], 'xp.md') ? '.claude/xp.md' : null;
+}
+
+/** The answer for an edit: ask when a target is a facts file or inside its repo's protected paths, else null. */
 export function decideEdit(input, cwd, platform = process.platform) {
   const targets = [input?.file_path, input?.notebook_path, ...(Array.isArray(input?.edits) ? input.edits.map((e) => e?.file_path) : [])].filter(
     (p) => typeof p === 'string' && p.trim() !== '',
   );
+  const nocase = platform === 'win32' || platform === 'darwin';
+  const eq = nocase ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
   for (const target of targets) {
     const file = isAbsolute(target) ? target : resolve(cwd || process.cwd(), target);
     const root = checkoutOf(dirname(file));
+    const factsFile = factsFileOf(file, root, eq);
+    if (factsFile) return { decision: 'ask', reason: `xp asks before every edit to ${factsFile}: setup writes the facts, and a person reviews them (D45).` };
     if (!root) continue;
     let globs;
     try {

@@ -28,7 +28,7 @@ validates them, so nothing in either can turn into an instruction.
 | Layer | Where it lives | Owned by | Rule |
 |---|---|---|---|
 | **Detected** | read fresh every run | the repo | Only ever proposes. Nothing detected is stored as a fact until you confirm it. |
-| **Facts** | `.claude/xp.md`, committed | the repo | Five keys (D31). An unknown key is refused by name. A missing fact the run needs stops the run; it is never guessed. |
+| **Facts** | `.claude/xp.md`, committed; until then, this clone's own copy (D45) | the repo | Five keys (D31). An unknown key is refused by name. A missing fact the run needs stops the run; it is never guessed. |
 | **House rules** | `CLAUDE.md`, `.claude/rules/` | the repo | Whatever the project already wrote down about itself. Claude Code loads it; skills obey it and never repeat it. This is where people add their own rules, so there is nothing new to learn. |
 | **Preferences** | `~/.claude/xp/preferences.md` | you | Follows you between repos. From Level 3 a repo can require review settings, and there the facts win. |
 
@@ -65,11 +65,16 @@ everything ships in English, and Claude's own replies follow the language you wr
 ### Reading them (Level 1)
 
 `plugins/xp/scripts/facts.mjs` is the only way a skill reads the facts or the preferences. With
-`--root <repo>` it prints one JSON answer: the five facts, your preferences with every default filled in,
-and the settings every run plays by. Until classes arrive at Level 2, those are the ranger's: wait only at the
+`--root <repo>` it prints one JSON answer: the five facts and where it read them, your preferences with
+every default filled in, and the settings every run plays by. Until classes arrive at Level 2, those are the ranger's: wait only at the
 push, one review fix round at the high level, and a finding filed as an issue when it would reach a user
 or lose data, written down otherwise.
 
+- **The read order** (D45): the checkout's `.claude/xp.md`, committed or not; then, from a linked
+  worktree, the main checkout's `.claude/xp.md` where git doesn't track it there, since a committed one
+  belongs to that checkout's branch; then this clone's `xp/facts.md` in its git folder, where setup saves
+  the facts on your OK. The answer's `source` says which: `checkout`, `main checkout` or `clone`. A file
+  that is there but refused stops the read; the next place is never read instead.
 - **The format** is a YAML subset: a frontmatter between `---` lines, `key: value` lines at column 0, and
   a list as one `- item` line per entry below its key. Nothing below the closing `---` is read.
   `plugins/xp/templates/xp.md` and `preferences.md` are the examples, and a test holds them to the reader.
@@ -77,8 +82,10 @@ or lose data, written down otherwise.
   `key: value` line are refused by name, and a refusal never repeats the value, so nothing in either file
   reaches the model as text. One value is executed: `gate`, which is committed and reviewed like the rest
   of the repo's code.
-- **Exit codes:** 0 with the answer; 1 for a mistake in the call; 2 when the repo has no `.claude/xp.md`,
-  which stops the run; 3 for a refused file.
+- **Exit codes:** 0 with the answer; 1 for a mistake in the call; 2 when none of the three places holds
+  facts, which stops the run, with a message that names `/xp:setup`, or says to pull where the remote base
+  already has a `.claude/xp.md`; 3 for a refused file.
+- **`--file <path>`** checks one facts file wherever it is, such as a draft, by the same rules.
 - **`--work-branch`** refuses a checkout on the base branch or on no branch, and names the worktrees on
   other branches. Every step that commits runs it first, which is how rule 3 holds (D35).
 - **`--preferences`** reads your preferences alone, with no repo and no facts: each one resolved, the
@@ -228,10 +235,11 @@ session where xp is loaded, which at Level 1 means only the clean test profile.
   cross-checked against `git-guardrails-claude-code` in mattpocock/skills, which added `git branch -D`,
   `git checkout .` and `git restore .`. That list blocks every push; xp asks instead.
 - **Ask:** every `git push` and every pull request merge (`gh pr merge`, or the merge endpoint through
-  `gh api`), so the turn-in push still happens, behind your typed OK. And every edit inside one of the
-  `protected_paths` globs of the repo that holds the file, read through the facts reader, so a worktree is
-  guarded by its own copy. A repo without facts protects nothing; facts the reader refuses make every edit
-  there ask.
+  `gh api`), so the turn-in push still happens, behind your typed OK. Every edit to a facts file,
+  `.claude/xp.md` or the clone's copy, since setup writes them and a person reviews them (D45). And every
+  edit inside one of the `protected_paths` globs of the repo that holds the file, read through the facts
+  reader in its own order, so a worktree is guarded by its own copy, or else by the clone's. A repo
+  without facts protects nothing; facts the reader refuses make every edit there ask.
 - **Commands are read as words,** the way a shell splits them, not matched as text: `git -C . push -f`
   is a force push, and `git commit -m "explain rm -rf"` deletes nothing. The guard reads each command in
   a chain, inside `$(...)` and backticks, and the script handed to `bash -c`, `pwsh -Command` or `cmd /c`.
