@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: gate-cant-run
+description: "Plain: the facts' gate is a script the repo doesn't have, so it exits 127. The gate reports it can't run, names the exit, and calls it neither a pass nor a failure of the work."
+context:
+  scaffold_script: scaffold.sh

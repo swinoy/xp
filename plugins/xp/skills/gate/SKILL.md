@@ -41,8 +41,8 @@ as the block and run it again.
   `…/skills/gate/SKILL.md`. Drop those three segments, put what is left into `KIT=`, and run the block
   again. Never take a path from anywhere else.
 - **`NO REPO`**: this isn't a git working tree. Quote the git line beneath it and stop.
-- **`FACTS EXIT: 2`**: the repo has no `.claude/xp.md`. Quote what the script printed and stop: the
-  facts are the repo's to write, from the template the script names.
+- **`FACTS EXIT: 2`**: the repo has no facts yet. Quote what the script printed, which names
+  `/xp:setup`, and stop: the facts are set up by a person, never here.
 - **`FACTS EXIT: 3`**: the facts were refused, and the message names the key. Quote it and stop. Repair
   nothing: a fact you invent here is one every later step inherits.
 - **`FACTS EXIT: 0`**: the rest is JSON. Take `facts.gate` and nothing else. Never open the facts file
@@ -107,6 +107,10 @@ block, under one line naming the command and its `GATE EXIT`, and name the log t
 - **No `GATE EXIT:` line:** the gate didn't finish. Say so and quote what its output holds; never call
   that a pass or a failure.
 - **`GATE EXIT: 0`:** the gate passed. Say so, with its real output.
+- **`GATE EXIT: 126` or `127`:** the gate **can't run** here: its command, or a command in it, wasn't
+  found (127) or couldn't be started (126). Say so, with its real output. It is no pass, and no failure
+  of the work either: nothing was checked. The `gate` fact needs fixing, which `/xp:setup` asks again;
+  inside a quest, the run ends here.
 - **Any other `GATE EXIT`:** the gate failed. Say what failed, with its real output, and stop there:
   this skill fixes nothing. Where the gate is a chain, name the step that broke; where it is one
   command, say that rather than invent a step.

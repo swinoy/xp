@@ -42,8 +42,8 @@ asked about, `cd` there in the same command as the block and run it again.
 - **`NO PLUGIN ROOT`**: the plugin's path didn't reach the shell, which is common and doesn't mean xp is
   missing. This file's path ends `…/skills/quest/SKILL.md`: drop those three segments, put what is left
   into `KIT=`, and run the block again. Never a path from anywhere else.
-- **`NO REPO`**, **`FACTS EXIT: 2`** or **`3`**, or **any other exit**: quote what it printed and stop. A
-  missing fact stops the run and names itself (rule 2); the facts are the repo's to write, never yours.
+- **`FACTS EXIT: 2`**, no facts yet: read `${CLAUDE_PLUGIN_ROOT}/skills/setup/FIRST-RUN.md` and follow it.
+- **`NO REPO`**, **`3`** or any other exit: quote it and stop (rule 2). The facts are never yours to write.
 - **`FACTS EXIT: 0`**: the rest is JSON. You need `facts.queue`, `facts.protected_paths` and `settings`;
   never open the facts file yourself. `ORIGIN:` must name a GitHub repository, where every quest ends as a
   pull request (D4); anything else, quote it and stop.

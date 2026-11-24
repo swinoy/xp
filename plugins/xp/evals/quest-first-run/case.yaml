@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-first-run
+description: "Plain: a quest in a GitHub repo that never ran setup. Its facts block exits 2, and the quest reads setup's FIRST-RUN.md: it probes, shows the facts with where each came from, and waits for an OK to save them for this clone. Nothing is saved, written or committed before it, and no stage starts."
+context:
+  scaffold_script: scaffold.sh
