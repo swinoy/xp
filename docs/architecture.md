@@ -269,10 +269,10 @@ xp/
 │   ├── hooks/                       ✓ hooks.json guard.mjs: the guards; game.mjs, the game's hook (Level 2)
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
-│   ├── game/                          xp.json achievements.json titles.json (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs; save statusline tutorial (Level 2)
+│   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs; statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills
@@ -320,7 +320,7 @@ Every skill is proven twice: by its eval, then on a real repo.
 | The version-bump check | Every change under `plugins/xp/` bumps the version, so an installed copy updates | laptop, then each pull request | seconds |
 | The scrub | No machine path or private name in any file, commit or pull request, and no commit email that isn't a GitHub noreply address | laptop, then each pull request | seconds |
 | The budgets | Every skill stays within its line and description budgets (D36) | laptop, then each pull request | seconds |
-| The blind check | Nothing the model reads or runs names XP, levels, achievements, the game's folder or its scorer, and no script the model runs imports one of the game's own files (D40) | laptop, then each pull request | seconds |
+| The blind check | Nothing the model reads or runs names XP, levels, achievements, the game's folder or its scorer, no script the model runs imports one of the game's own files, and nothing those scripts print names the game either, even after a quest is scored (D40) | laptop, then each pull request | seconds |
 | Evals, with pressure prompts | Each skill does its job and holds its rule when pushed (Level 1) | laptop only, in WSL (D33), when a skill changes | model tokens, no minutes |
 | Sandbox runs | The skill works on a real repo with real issues (Level 1) | laptop only, in the clean profile | model tokens |
 | The drift check | mattpocock's two skills haven't moved past the pinned commit (Level 1) | Actions, weekly | about a minute a week |

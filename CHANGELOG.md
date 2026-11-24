@@ -4,6 +4,20 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.9
+
+- **The scorer** (D40, D41): `scripts/save.mjs`, which only the game's hook will import, prices a quest
+  turned in against the table in `game/xp.json`, from its receipts, one `gh pr view` and local git: the
+  quest itself 100, each behaviour seen red then green 10 (at most 5), a converged review 30, a diff under
+  200 changed lines 20, a red gate caught 15, docs kept true 10. A refusal you agree with pays 50, once per
+  issue. Levels and titles follow `game/titles.json`, the eight badges `game/achievements.json`.
+- **The save file**, `xp/save.json` in your Claude configuration folder: written under a lock through a
+  file renamed into place, never when it can't be read or is newer than this xp, keeping keys it doesn't
+  know, and unchanged by scoring a quest twice. `save.mjs --stats` and `--check` only read it.
+- **The level-complete card** is drawn here, for the hook to show you at Level 2's next step.
+- **The blind check** now also runs the model's scripts after a quest is scored, and fails if what they
+  print names the game.
+
 ## 0.1.8
 
 - **A quest leaves receipts** (D39), in one ledger per clone, `xp/receipts.jsonl` in its git folder, never

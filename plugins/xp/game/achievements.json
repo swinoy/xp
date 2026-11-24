@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "achievements": [
+    { "id": "press-start", "badge": "🎮", "name": "Press Start", "unlocked_by": "Turning in your first quest" },
+    { "id": "red-to-green", "badge": "🟢", "name": "Red to Green", "unlocked_by": "Ten tests seen failing before their fix" },
+    { "id": "bug-whisperer", "badge": "🔍", "name": "Bug Whisperer", "unlocked_by": "Finishing a quest whose build went through diagnose" },
+    { "id": "clean-sweep", "badge": "🧹", "name": "Clean Sweep", "unlocked_by": "A review that converges after one /code-review call" },
+    { "id": "wise-refusal", "badge": "🙅", "name": "Wise Refusal", "unlocked_by": "Typing agree to a challenge that said no" },
+    { "id": "bard", "badge": "📜", "name": "Bard", "unlocked_by": "Docs kept true in five quests" },
+    { "id": "saved-by-the-gate", "badge": "🛡️", "name": "Saved by the Gate", "unlocked_by": "A red gate caught before a push" },
+    { "id": "small-batch", "badge": "🧩", "name": "Small Batch", "unlocked_by": "Five turned-in quests in a row under 200 changed lines; a refusal doesn't break the row" }
+  ]
+}

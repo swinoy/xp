@@ -1,22 +1,29 @@
 // The blind check (D40): the agent plays blind, so nothing the model reads or runs names XP, levels,
 // achievements, the game's folder or its scorer. The model reads the skills, the templates, the classes
 // and the manifest, and runs the scripts and the guard; only the game's own files may name it, and no
-// script the model runs may import one of them, or its output could carry the game after all. Each
-// detector is proven on a planted tree both ways before the plugin's own scan counts.
+// script the model runs may import one of them, or its output could carry the game after all. And what
+// those scripts print, and the notes they write, must name no game word either, even once the scorer has
+// written its save and closed a quest in the ledger they read. Each detector is proven on a planted tree or
+// a planted receipt both ways before the plugin's own scan counts.
 
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
+import { read } from '../plugins/xp/scripts/ledger.mjs';
+import { scoreRefusal } from '../plugins/xp/scripts/save.mjs';
 import { GAME_WORDS, blindHits, gameImports, gameWords, modelFacing } from './lib/blind.mjs';
-import { PLUGIN } from './lib/repo.mjs';
+import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
 
 const CONTROL_FIRST = 'its planted control did not pass first, so a clean result here would prove nothing';
 
 const base = mkdtempSync(join(tmpdir(), 'xp-blind-'));
 after(() => rmSync(base, { recursive: true, force: true }));
+const repos = [];
+after(() => repos.forEach((d) => rmSync(d, { recursive: true, force: true })));
 
 /** A plugin tree holding `files` ({ relative path: text }), and its path. */
 let n = 0;
@@ -139,5 +146,63 @@ describe('the blind check: no model-facing text names the game', () => {
   it("no script the model runs imports one of the game's own files", () => {
     assert.ok(treePassed, CONTROL_FIRST);
     assert.deepEqual(gameImports(PLUGIN), []);
+  });
+});
+
+describe("the blind check: what the model's scripts print names no game either", () => {
+  const SESSION = '0f8a2c4e-1b3d-4e5f-8a9b-0c1d2e3f4a5b';
+  const SCRIPTS = join(PLUGIN, 'scripts');
+  const FACTS = ['---', 'gate: node -e "process.exit(0)"', 'base_branch: main', 'queue: open', 'protected_paths: none', 'backlog: docs/backlog.md', '---', ''].join('\n');
+  let outputPassed = false;
+
+  /** A repo with facts and a GitHub origin, and a configuration folder of its own. */
+  function quested() {
+    const dir = fixtureRepo('xp-blind-out-');
+    repos.push(dir);
+    const config = join(base, `config-${++n}`);
+    mkdirSync(join(dir, '.claude'), { recursive: true });
+    mkdirSync(config);
+    writeFileSync(join(dir, '.claude', 'xp.md'), FACTS);
+    writeFileSync(join(dir, 'a.txt'), 'one\n');
+    commitAll(dir, 'base');
+    git(dir, 'remote', 'add', 'origin', 'https://github.com/demo/todo.git');
+    return { dir, config };
+  }
+  const node = ({ dir, config }, script, args, input = '') => {
+    const r = spawnSync(process.execPath, [join(SCRIPTS, script), ...args], { cwd: dir, input, encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: config } });
+    return `${r.stdout}${r.stderr}`;
+  };
+
+  it('CONTROL: a game word planted in a receipt reaches what quest.mjs status prints, and is caught', () => {
+    const r = quested();
+    node(r, 'quest.mjs', ['start', '--root', r.dir, '--issue', '7', '--session', SESSION]);
+    const id = read(join(r.dir, '.git', 'xp', 'receipts.jsonl'))[0].quest;
+    writeFileSync(join(r.dir, '.git', 'xp', 'receipts.jsonl'), `${JSON.stringify({ v: 1, at: new Date().toISOString(), kind: 'verdict', quest: id, verdict: 'Wise Refusal, +50 XP' })}\n`, { flag: 'a' });
+    const out = node(r, 'quest.mjs', ['status', '--root', r.dir, '--issue', '7']);
+    assert.ok(gameWords(out).some((h) => h.word === 'XP') && gameWords(out).some((h) => h.word === 'Wise Refusal'), out);
+    outputPassed = true;
+  });
+
+  it('after the scorer has written its save and closed a quest, every script the model runs prints no game word', () => {
+    assert.ok(outputPassed, CONTROL_FIRST);
+    const r = quested();
+    const outputs = [];
+    outputs.push(node(r, 'quest.mjs', ['start', '--root', r.dir, '--issue', '7', '--session', SESSION]));
+    outputs.push(node(r, 'quest.mjs', ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'already done'], 'the footer already shows it'));
+    const pending = JSON.parse(readFileSync(join(r.config, 'xp', 'pending', `${SESSION}-refusal.json`), 'utf8'));
+    scoreRefusal(pending, { config: r.config });
+    assert.ok(readFileSync(join(r.config, 'xp', 'save.json'), 'utf8').includes('wise_refusal'), 'the scorer wrote its save, game words and all');
+    outputs.push(node(r, 'quest.mjs', ['status', '--root', r.dir, '--issue', '7']));
+    outputs.push(node(r, 'quest.mjs', ['start', '--root', r.dir, '--issue', '7', '--session', SESSION]));
+    git(r.dir, 'switch', '-q', '-c', 'feat/7-thing');
+    outputs.push(node(r, 'gate.mjs', ['--root', r.dir, '--session', SESSION]));
+    outputs.push(node(r, 'quest.mjs', ['stop', '--root', r.dir, '--session', SESSION, '--stop', 'converged'], 'nothing that blocks merge'));
+    outputs.push(node(r, 'propose.mjs', ['--root', r.dir, '--source', 'review round 1'], 'a finding'));
+    outputs.push(node(r, 'proof.mjs', ['--root', r.dir, '--list']));
+    outputs.push(node(r, 'facts.mjs', ['--root', r.dir]));
+    outputs.push(readFileSync(join(r.config, 'xp', 'sessions', `${SESSION}.json`), 'utf8'));
+    outputs.push(readFileSync(join(r.dir, '.git', 'xp', 'receipts.jsonl'), 'utf8'));
+    assert.equal(outputs.length, 11);
+    for (const out of outputs) assert.deepEqual(gameWords(out), [], out);
   });
 });

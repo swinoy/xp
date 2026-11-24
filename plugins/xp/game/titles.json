@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "cost": { "base": 100, "step": 25, "rule": "reaching level L costs base(L-1) + step(L-1)(L-2) XP in all: 100, 250, 450, 700, 1000" },
+  "titles": [
+    { "from": 1, "title": "Apprentice" },
+    { "from": 4, "title": "Journeyman" },
+    { "from": 7, "title": "Artisan" },
+    { "from": 10, "title": "Master" },
+    { "from": 15, "title": "Legend" }
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "lines": [
+    { "id": "turned_in", "label": "quest", "xp": 100, "proof": "a draft pull request whose head is the quest's branch and which closes its issue" },
+    { "id": "red_first", "label": "red first", "xp": 10, "max": 5, "proof": "each behaviour seen red, then green, both measured by the proof script" },
+    { "id": "wise_refusal", "label": "wise refusal", "xp": 50, "proof": "a refusing verdict, then the very next prompt is exactly agree; once per issue" },
+    { "id": "converged", "label": "converged", "xp": 30, "proof": "the review's last stop before the pull request was converged" },
+    { "id": "small_diff", "label": "small diff", "xp": 20, "under": 200, "proof": "the pull request's three-dot diff, binary files counted as 0, under 200 changed lines" },
+    { "id": "gate_saved", "label": "gate saved", "xp": 15, "proof": "a gate that ran and failed, then a green one, before the pull request" },
+    { "id": "docs", "label": "docs", "xp": 10, "proof": "a commit in the docs stage's window that the pull request's head contains" }
+  ]
+}

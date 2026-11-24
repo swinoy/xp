@@ -44,7 +44,7 @@ function onPath(name) {
  * A command's answer, `{ ok, out, err, missing }`, never a throw. A Windows shim runs through cmd, every
  * word quoted; no word here carries a `"` or a `%`, which cmd would still read, and one that did is refused.
  */
-function ask(name, args, root) {
+export function ask(name, args, root) {
   const file = onPath(name);
   if (!file) return { ok: false, out: '', err: `${name} is not on PATH`, missing: true };
   let run = [file, args, {}];
