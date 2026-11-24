@@ -218,6 +218,7 @@ it.
 | The review's target: a three-dot range of full refs, and a refusal by name for each thing it can't prove | `tests/target.test.mjs` | laptop, then every PR |
 | The register's writer: a file gets a dated line, a folder a new file, `backlog: none` nothing | `tests/propose.test.mjs` | laptop, then every PR |
 | The worktree teardown: removes a clean worktree and proves it gone, and refuses the rest, deleting nothing | `tests/retire-worktree.test.mjs` | laptop, then every PR |
+| Setup's probe: every key present, the must-haves and who fixes each, the candidates with their evidence, against a stand-in `gh` that sees only questions | `tests/probe.test.mjs` | laptop, then every PR |
 | Evals with pressure prompts, and sandbox runs | `plugins/xp/evals/`, from Level 1 | laptop only: evals in WSL, sandbox runs in the clean profile |
 | Drift of the two skills copied from mattpocock/skills (D24) | `scripts/drift.mjs`, from `.github/workflows/drift.yml` | Actions, weekly and on demand |
 

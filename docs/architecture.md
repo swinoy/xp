@@ -196,6 +196,7 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `target.mjs` | Resolves the range a review round reads (the branch, the base, at least one commit between them), refuses by name whatever it can't prove, and hands back the facts in the same answer | 1 |
 | `propose.mjs` | Writes down a finding nobody is fixing or filing, dated, where the `backlog` fact says: a line in a file, or a new file in a folder; with `backlog: none` it writes nothing | 1 |
 | `retire-worktree.mjs` | Takes a build's worktree away without ever following a link, refuses one with uncommitted work, and proves its folder gone; turn-in prints it for you to run | 1 |
+| `probe.mjs` | Setup's look at a repo, asking git and gh only questions: the must-haves with who can fix each, the gate, queue and protected-path candidates with where each was found, the backlog by its shape, and any facts file already there | 2 |
 | `ledger.mjs` | Appends to and reads the receipts ledger, `xp/receipts.jsonl` in the clone's git folder, and assigns proof records to a quest by branch, time and ancestry (D39) | 2 |
 | `quest.mjs` | Starts a quest and mints its id, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree (D39) | 2 |
 | `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the tail of its output and its exit code, and records the run (D39) | 2 |
@@ -268,9 +269,9 @@ xp/
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                       knight.md ranger.md scout.md (Level 2)
 │   ├── game/                          xp.json achievements.json titles.json (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs; ledger quest gate save scope statusline tutorial (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs; ledger quest gate save scope statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills

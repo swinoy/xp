@@ -1,0 +1,275 @@
+// The probe, plugins/xp/scripts/probe.mjs: setup's read-only look at a repo. It reaches GitHub through gh, so
+// here gh and claude are stand-ins first on the child process's PATH, which answer from a table and log
+// every call, so a test can see the probe only ever asked. git is the real one, on fixture repos.
+
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { after, describe, it } from 'node:test';
+
+import { PLUGIN, commitAll, fixtureRepo, git, which } from './lib/repo.mjs';
+
+const SCRIPT = join(PLUGIN, 'scripts', 'probe.mjs');
+const base = mkdtempSync(join(tmpdir(), 'xp-probe-'));
+after(() => rmSync(base, { recursive: true, force: true }));
+const repos = [];
+after(() => repos.forEach((r) => rmSync(r, { recursive: true, force: true })));
+
+// The stand-in: one script that answers as `gh` or `claude` from a table of { match, stdout, exit } rows.
+const STUB = join(base, 'stub.cjs');
+writeFileSync(
+  STUB,
+  `const fs = require('fs');
+const [tool, ...args] = process.argv.slice(2);
+fs.appendFileSync(process.env.XP_STUB_LOG, JSON.stringify([tool, ...args]) + '\\n');
+const rows = JSON.parse(fs.readFileSync(process.env.XP_STUB_TABLE, 'utf8'))[tool] || [];
+const row = rows.find((r) => new RegExp(r.match).test(args.join(' ')));
+if (!row) { process.stderr.write('stand-in ' + tool + ': no answer for ' + args.join(' ') + '\\n'); process.exit(1); }
+process.stdout.write(row.stdout || '');
+process.stderr.write(row.stderr || '');
+process.exit(row.exit || 0);
+`,
+);
+
+/** A folder holding stand-ins for `tools`, named as each platform runs them: a `.cmd` shim on Windows. */
+let n = 0;
+function standIns(tools, extra = {}) {
+  const dir = join(base, `bin-${++n}`);
+  mkdirSync(dir);
+  for (const tool of tools) {
+    if (process.platform === 'win32') {
+      writeFileSync(join(dir, `${tool}.cmd`), `@"${process.execPath}" "${STUB}" ${tool} %*\r\n`);
+    } else {
+      writeFileSync(join(dir, tool), `#!/bin/sh\nexec "${process.execPath}" "${STUB}" ${tool} "$@"\n`);
+      chmodSync(join(dir, tool), 0o755);
+    }
+  }
+  for (const [name, target] of Object.entries(extra)) {
+    // a program passed through, such as git, where the rest of PATH must stay out of reach
+    if (process.platform === 'win32') writeFileSync(join(dir, `${name}.cmd`), `@"${target}" %*\r\n`);
+    else {
+      writeFileSync(join(dir, name), `#!/bin/sh\nexec "${target}" "$@"\n`);
+      chmodSync(join(dir, name), 0o755);
+    }
+  }
+  return dir;
+}
+
+/** The gh answers for a signed-in GitHub repo, `demo/todo`; `over` replaces rows by tool. */
+const GITHUB = {
+  gh: [
+    { match: '^auth status$', stdout: 'Logged in to github.com\n' },
+    { match: '^repo view demo/todo --json hasIssuesEnabled,projectsV2$', stdout: JSON.stringify({ hasIssuesEnabled: true, projectsV2: { Nodes: [{ number: 3, title: 'Roadmap', closed: false }] } }) },
+    { match: '^label list --repo demo/todo', stdout: JSON.stringify([{ name: 'bug' }, { name: 'ready' }, { name: 'Ready for dev' }]) },
+    { match: '^api repos/demo/todo/milestones\\?state=open&per_page=100$', stdout: JSON.stringify([{ title: 'later', due_on: null }, { title: 'v1', due_on: '2026-12-01T08:00:00Z' }]) },
+    { match: '^project field-list 3 --owner demo --format json$', stdout: JSON.stringify({ fields: [{ name: 'Title' }, { name: 'Status', options: [{ name: 'Todo' }, { name: 'In progress' }, { name: 'Done' }] }] }) },
+  ],
+  claude: [{ match: '^--version$', stdout: '2.1.999 (Claude Code)\n' }],
+};
+
+/** Runs the probe on `root` with `bin` first on PATH, answering from `table`; its JSON and gh's calls. */
+function probe(root, table = GITHUB, bin = standIns(['gh', 'claude'])) {
+  const log = join(base, `calls-${++n}.jsonl`);
+  const tableFile = join(base, `table-${n}.json`);
+  writeFileSync(tableFile, JSON.stringify(table));
+  writeFileSync(log, '');
+  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k)));
+  const r = spawnSync(process.execPath, [SCRIPT, '--root', root], {
+    encoding: 'utf8',
+    timeout: 120_000,
+    env: { ...env, PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`, XP_STUB_LOG: log, XP_STUB_TABLE: tableFile, GH_TOKEN: '', GITHUB_TOKEN: '' },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  const calls = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  return { answer: JSON.parse(r.stdout), calls };
+}
+
+/** A repo on `main` whose origin answers for `url` from a bare repo beside it, pushed, with origin's HEAD set. */
+function githubRepo(files = {}, { url = 'https://github.com/demo/todo.git', head = true } = {}) {
+  const dir = fixtureRepo('xp-probe-repo-');
+  repos.push(dir);
+  for (const [rel, text] of Object.entries({ 'README.md': '# todo\n', ...files })) {
+    mkdirSync(dirname(join(dir, rel)), { recursive: true });
+    writeFileSync(join(dir, rel), text);
+  }
+  commitAll(dir, 'a tiny repo');
+  const bare = `${dir}-origin.git`;
+  repos.push(bare);
+  git(dir, 'init', '-q', '--bare', bare);
+  git(dir, 'remote', 'add', 'origin', url);
+  git(dir, 'config', `url.${bare.replace(/\\/g, '/')}.insteadOf`, url);
+  git(dir, 'push', '-q', 'origin', 'main');
+  if (head) git(dir, 'remote', 'set-head', 'origin', 'main');
+  return dir;
+}
+
+const READ_ONLY = /^(?:auth status|repo view|label list|api repos\/[\w.-]+\/[\w.-]+\/milestones\?state=open&per_page=100|project field-list)\b/;
+
+describe('probe.mjs: a GitHub repo, read and never changed', () => {
+  const root = githubRepo({
+    'package.json': JSON.stringify({ name: 'todo', scripts: { check: 'npm run lint && npm test', lint: 'eslint .', test: 'node --test' } }),
+    '.github/workflows/ci.yml': 'on: [pull_request]\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: npm ci\n      - run: npm run check\n      - run: npm test # again\n      - run: echo ${{ github.sha }} && npm test\n',
+    'db/migrate/001_init.sql': 'create table todos (id int);\n',
+    'src/auth/session.js': '// sessions\n',
+    'docs/backlog.md': '# Backlog\n',
+    '.gitignore': '.worktrees/\n',
+  });
+  const { answer, calls } = probe(root);
+
+  it('names the repo, its base branch, gh, issues, node and Claude Code', () => {
+    assert.equal(answer.origin, 'https://github.com/demo/todo.git');
+    assert.equal(answer.repo, 'demo/todo');
+    assert.equal(answer.base_branch, 'main');
+    assert.equal(answer.gh, 'signed in');
+    assert.equal(answer.issues, true);
+    assert.equal(answer.claude, '2.1.999');
+    assert.equal(answer.node, process.version);
+    assert.ok(answer.must_haves.every((m) => m.ok), JSON.stringify(answer.must_haves));
+  });
+
+  it('lists every gate candidate with where it was found, the umbrella script before the CI steps', () => {
+    assert.deepEqual(answer.gate_candidates, [
+      { command: 'npm run check', from: 'package.json\'s "check" script' },
+      { command: 'npm test', from: '.github/workflows/ci.yml' },
+    ]);
+    assert.equal(answer.package_json, 'readable');
+  });
+
+  it('finds the narrower queues: a ready label, a dated milestone, a ready column of a linked board', () => {
+    assert.deepEqual(answer.queue_candidates.map((c) => c.queue), ['label:ready', 'label:Ready for dev', 'milestone', 'board:3/Todo']);
+    assert.match(answer.queue_candidates.find((c) => c.queue === 'milestone').from, /1 open milestone with a due date, the next "v1" due 2026-12-01/);
+    assert.equal(answer.queue_note, 'none');
+  });
+
+  it('proposes protected paths beyond the defaults, finds the backlog by its shape, and reads what is ignored', () => {
+    assert.deepEqual(answer.protected_defaults, ['.env*', '.github/workflows/**', '.claude/xp.md']);
+    assert.deepEqual(answer.protected_candidates, [
+      { glob: 'db/migrate/**', from: 'a folder of database migrations' },
+      { glob: 'src/auth/**', from: 'a folder of authentication' },
+    ]);
+    assert.equal(answer.backlog, 'docs/backlog.md');
+    assert.deepEqual(answer.ignored, { '.worktrees/': true, '.claude/xp.md': false });
+    assert.deepEqual(answer.facts_file, { checkout: 'absent', main_checkout: 'none', clone: 'absent', origin: 'absent' });
+  });
+
+  it('asked gh only questions: no create, edit, delete or merge, and no request that writes', () => {
+    const gh = calls.filter(([tool]) => tool === 'gh').map(([, ...args]) => args.join(' '));
+    assert.ok(gh.length >= 5, `CONTROL: the stand-in logged the calls: ${gh.join(' | ')}`);
+    for (const call of gh) assert.match(call, READ_ONLY, call);
+    assert.ok(!gh.some((c) => /\s(?:-X|--method|-f|-F|--field|--raw-field)\b/.test(c)), gh.join(' | '));
+  });
+});
+
+describe('probe.mjs: what blocks setup, and who fixes it', () => {
+  const byNeed = (answer, need) => answer.must_haves.find((m) => m.need === need);
+
+  it("without origin's HEAD the base is unknown, and xp can fix it with one command", () => {
+    const { answer } = probe(githubRepo({}, { head: false }));
+    assert.equal(answer.base_branch, 'unknown');
+    assert.deepEqual(byNeed(answer, 'the base branch known'), { need: 'the base branch known', ok: false, blocks: true, evidence: "origin's HEAD: unknown", fix: { by: 'xp', run: 'git remote set-head origin --auto' } });
+  });
+
+  it('issues switched off is xp\'s to fix, and never blocks the facts', () => {
+    const table = { ...GITHUB, gh: [{ match: '^repo view', stdout: JSON.stringify({ hasIssuesEnabled: false, projectsV2: { Nodes: [] } }) }, ...GITHUB.gh] };
+    const { answer } = probe(githubRepo(), table);
+    assert.equal(answer.issues, false);
+    assert.deepEqual(byNeed(answer, 'issues switched on'), { need: 'issues switched on', ok: false, blocks: false, evidence: 'issues: false', fix: { by: 'xp', run: 'gh repo edit demo/todo --enable-issues' } });
+  });
+
+  it('gh signed out: yours to fix, and GitHub is not read at all', () => {
+    const table = { ...GITHUB, gh: [{ match: '^auth status$', stderr: 'You are not logged into any GitHub hosts.\n', exit: 1 }] };
+    const { answer, calls } = probe(githubRepo(), table);
+    assert.equal(answer.gh, 'signed out');
+    assert.equal(answer.issues, 'unknown');
+    assert.equal(answer.queue_candidates, 'unknown');
+    assert.equal(answer.queue_note, 'gh is not signed in');
+    assert.deepEqual(byNeed(answer, 'the GitHub CLI, signed in').fix, { by: 'you', step: 'gh auth login' });
+    assert.equal(byNeed(answer, 'the GitHub CLI, signed in').blocks, false);
+    assert.deepEqual(calls.filter(([t]) => t === 'gh').map(([, ...a]) => a.join(' ')), ['auth status']);
+  });
+
+  it('gh missing: install it first', () => {
+    const gitExe = which('git');
+    const bin = process.platform === 'win32' ? `${standIns(['claude'])}${delimiter}${dirname(gitExe)}` : standIns(['claude'], { git: gitExe });
+    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k)));
+    const log = join(base, `calls-missing.jsonl`);
+    const tableFile = join(base, 'table-missing.json');
+    writeFileSync(log, '');
+    writeFileSync(tableFile, JSON.stringify(GITHUB));
+    const r = spawnSync(process.execPath, [SCRIPT, '--root', githubRepo()], { encoding: 'utf8', timeout: 120_000, env: { ...env, PATH: bin, XP_STUB_LOG: log, XP_STUB_TABLE: tableFile } });
+    assert.equal(r.status, 0, r.stderr);
+    const answer = JSON.parse(r.stdout);
+    assert.equal(answer.repo, 'demo/todo', 'CONTROL: git still answered');
+    assert.equal(answer.gh, 'missing');
+    assert.deepEqual(byNeed(answer, 'the GitHub CLI, signed in').fix, { by: 'you', step: 'install the GitHub CLI, then gh auth login' });
+  });
+
+  it("a remote that isn't GitHub blocks, and a remote's credentials are never shown", () => {
+    const gitlab = probe(githubRepo({}, { url: 'https://gitlab.com/demo/todo.git' })).answer;
+    assert.equal(gitlab.repo, 'unknown');
+    assert.equal(byNeed(gitlab, 'a GitHub repository as origin').ok, false);
+    assert.equal(byNeed(gitlab, 'a GitHub repository as origin').blocks, true);
+    const token = probe(githubRepo({}, { url: 'https://someone:s3cr3t-token@github.com/demo/todo.git' })).answer;
+    assert.equal(token.origin, 'https://github.com/demo/todo.git');
+    assert.equal(token.repo, 'demo/todo');
+    assert.ok(!JSON.stringify(token).includes('s3cr3t'), 'the token never reaches the answer');
+  });
+
+  it('no remote at all: origin, repo, base and issues are none', () => {
+    const dir = fixtureRepo('xp-probe-local-');
+    repos.push(dir);
+    writeFileSync(join(dir, 'a.txt'), 'x\n');
+    commitAll(dir, 'local only');
+    const { answer } = probe(dir);
+    assert.deepEqual([answer.origin, answer.repo, answer.base_branch, answer.issues], ['none', 'none', 'none', 'none']);
+    assert.equal(answer.facts_file.origin, 'none');
+  });
+});
+
+describe('probe.mjs: the gate and the facts files, from the repo alone', () => {
+  it("proposes node --test where only node's default test names point at one", () => {
+    const { answer } = probe(githubRepo({ 'test/app.test.mjs': "import 'node:test';\n", 'app.mjs': '' }));
+    assert.deepEqual(answer.gate_candidates, [{ command: 'node --test', from: 'test/app.test.mjs, a file node --test runs by default' }]);
+    assert.equal(answer.package_json, 'none');
+  });
+
+  it("says a package.json that won't parse is unreadable, and skips npm's placeholder test script", () => {
+    assert.equal(probe(githubRepo({ 'package.json': '{ not json' })).answer.package_json, 'unreadable');
+    const placeholder = probe(githubRepo({ 'package.json': JSON.stringify({ scripts: { test: 'echo "Error: no test specified" && exit 1' } }) })).answer;
+    assert.deepEqual(placeholder.gate_candidates, []);
+  });
+
+  it('reports each facts file already there: tracked or not, in the main checkout, the clone, and the remote base', () => {
+    const root = githubRepo({ '.claude/xp.md': '---\n---\n' });
+    git(root, 'push', '-q', 'origin', 'main');
+    const wt = join(base, `probe-wt-${++n}`);
+    git(root, 'worktree', 'add', '-q', '-b', 'feat/x', wt, 'main');
+    rmSync(join(wt, '.claude'), { recursive: true });
+    mkdirSync(join(root, '.git', 'xp'));
+    writeFileSync(join(root, '.git', 'xp', 'facts.md'), '---\n---\n');
+    assert.deepEqual(probe(root).answer.facts_file, { checkout: 'tracked', main_checkout: 'none', clone: 'present', origin: 'present' });
+    assert.deepEqual(probe(wt).answer.facts_file, { checkout: 'absent', main_checkout: 'tracked', clone: 'present', origin: 'present' });
+  });
+
+  it('answers with every key, whatever it could see', () => {
+    const plain = join(base, 'not-a-repo');
+    mkdirSync(plain);
+    const keys = Object.keys(probe(plain).answer);
+    assert.deepEqual(keys, [
+      'root', 'git', 'is_git', 'origin', 'repo', 'base_branch', 'gh', 'issues', 'node', 'claude', 'facts_file', 'gate_candidates',
+      'package_json', 'queue_candidates', 'queue_note', 'protected_defaults', 'protected_candidates', 'backlog', 'ignored', 'must_haves',
+    ]);
+    assert.equal(probe(plain).answer.is_git, false);
+  });
+
+  it('exits 1 on a mistake in the call', () => {
+    for (const args of [[], ['--root'], ['--root', join(base, 'nowhere')], ['--repo', base]]) {
+      const r = spawnSync(process.execPath, [SCRIPT, ...args], { encoding: 'utf8', timeout: 60_000 });
+      assert.equal(r.status, 1, `${JSON.stringify(args)}: ${r.stderr}`);
+      assert.match(r.stderr, /probe\.mjs: /);
+      assert.equal(r.stdout, '');
+    }
+  });
+});
