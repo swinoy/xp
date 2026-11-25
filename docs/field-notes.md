@@ -322,8 +322,8 @@ the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a n
 - **A blocked prompt shows the hook's reason, and goes back into the input.** A UserPromptSubmit hook that
   answered `decision: "block"` with a three-line `reason` and `suppressOriginalPrompt: true` printed
   `UserPromptSubmit operation blocked by hook:` and the three lines, with no `Original prompt:` line. No
-  model turn ran, and the blocked text was back in the input box afterwards. Measured in a terminal; how
-  the desktop app shows both is still open (below).
+  model turn ran, and the blocked text was back in the input box afterwards. Measured in a terminal; the
+  desktop app shows both differently (below).
 - **A skill the model calls fires PreToolUse and PostToolUse on `Skill`, nested or not.** `tool_input` is
   `{"skill": "<plugin>:<name>"}`, with `"args"` added when the call passes any, and PostToolUse adds
   `tool_response`, `{"success": true, "commandName": "<plugin>:<name>"}`. A skill the model called while
@@ -372,6 +372,26 @@ the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a n
   outside it. The ledger, in the workspace's git folder, was there. So the game hook's flows are proven
   by `tests/game-hook.test.mjs` and a sandbox run, and an eval checks the receipts in the workspace
   (2026-11-24, 2.1.312).
+
+The author looked at the two cards in the desktop app on Windows (Claude Code 2.1.330 there), in a
+scratch folder, never committed, whose hooks sent the cards the scorer had drawn and logged every run
+(2026-11-25).
+
+- **The desktop app shows a blocked prompt's reason at once, then folds it away.** Right after the
+  block, the reason showed under the prompt in a box headed *A hook blocked your prompt*, with its line
+  breaks, emoji, ✓ and ▰▱ kept, but every run of spaces squeezed to one, in a proportional font: text
+  lined up with spaces no longer lined up, and each 50-character rule of `─` wrapped at the box's edge.
+  No model turn ran: the Stop hook fired only after the next prompt. The prompt stayed in the
+  conversation as a sent message and the input box was empty, where a terminal puts the text back. After
+  the next prompt the box folded into one line, *Prompt blocked by a hook*; *View details* opened the
+  reason again with its spaces kept, still in a proportional font, its rules still wrapping.
+- **The desktop app folds a Stop hook's message out of sight.** Under the reply, the turned-in card showed
+  only as one folded line, *Claude Code notice*. Opened, each of its lines began `Stop says:`, with its
+  spaces and emoji kept and its rules whole, in a proportional font. So in the app a player sees no card
+  unless they open the notice.
+- **A status line shows in a terminal, not in the desktop app.** The same folder's `statusLine` command
+  printed its line under the input box in Windows Terminal, emoji, `·` separators and ▰▱ bar intact
+  (2.1.331 and 2.1.332). The desktop app showed no status line.
 - **A node hook costs 50 to 90 ms each time it runs on Windows.** Claude Code's own debug log timed a node
   hook that does nothing at 70 ms at SessionStart, 62 ms on a prompt and 50 ms at Stop. Run 21 times by
   hand, the same script took 61 to 89 ms; importing xp's facts reader first changed nothing measurable,
@@ -434,8 +454,6 @@ Open until someone measures them; each blocks the level that names it.
 - Whether two repos can hold different `userConfig` values through project-scope installs.
 - Whether two marketplaces really can't share a name on one machine, which D30 assumes (Level 2).
 - Whether the progress band can animate, and how cheaply (Level 4).
-- How the desktop app shows a blocked prompt's reason and a Stop hook's message, which a terminal shows
-  in full (Level 2, before the game's card relies on either).
 - Whether `quest.mjs` can write its notes into the configuration folder when Claude Code's own sandbox
   is on for the Bash tool; where it can't, a quest says it goes unrecorded and plays on unscored (Level 2,
   before the public release).
