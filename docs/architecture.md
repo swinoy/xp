@@ -231,8 +231,8 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
    hook fails open: a scoring error never stops a run. It runs on six events: a session's start (`SessionStart`)
    copies the status line into the plugin's data folder, printing nothing; a stage the model starts
    (PreToolUse on `Skill`) or you type (`UserPromptExpansion`) leaves a receipt; a `gh pr create` that
-   opened a pull request (PostToolUse on `Bash`, its `if` only a pre-filter, the command read again as the
-   guard reads it) leaves one and a score waiting; the end of that turn (`Stop`) scores it and shows the
+   opened a pull request (PostToolUse on `Bash` or `PowerShell`, each entry's `if` only a pre-filter, the
+   command read again as the guard reads it, in its own shell's dialect) leaves one and a score waiting; the end of that turn (`Stop`) scores it and shows the
    card; and a prompt you type (`UserPromptSubmit`): `/xp:stats` is answered there, blocked with where you
    stand as its reason, and your very next prompt after a refusing verdict scores the refusal when it is
    exactly `agree`. Its idle path reads one small note in your configuration folder and runs no git.

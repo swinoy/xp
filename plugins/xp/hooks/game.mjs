@@ -7,7 +7,8 @@
 //                          than two weeks pruned. It prints nothing: a session's start would hand it on
 //   PreToolUse on Skill    a stage the model starts: a `skill` receipt in the quest's ledger
 //   UserPromptExpansion    a stage you type: the same receipt, marked `typed`
-//   PostToolUse on Bash    a `gh pr create` that opened a pull request: a `pr` receipt, and a score waiting
+//   PostToolUse            a `gh pr create` that opened a pull request, through Bash or PowerShell: a `pr`
+//                          receipt, and a score waiting
 //   Stop                   a score waiting: the quest scored, the save written, and the level-complete card
 //                          shown to you as the hook's `systemMessage`, which the model never sees (M1)
 //   UserPromptSubmit       `/xp:stats`: blocked, with where you stand as its reason, so no model reads it
@@ -24,7 +25,7 @@
 // configuration folder, which quest.mjs and this hook write: which quest this session plays, or what waits
 // for it. Only a quest in play loads the guard's command reader or the scorer.
 //
-// The `if` filter on the PostToolUse hook only spares it most commands: Claude Code also runs it on a
+// The `if` filters on the PostToolUse hooks only spare it most commands: Claude Code also runs it on a
 // command the filter can't read (M4), so the command is read again here, the way the guard reads it.
 
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -108,21 +109,32 @@ function logStage(payload, config) {
   append(note.ledger, { kind: 'skill', quest: note.quest, session: payload.session_id, skill, via: payload.hook_event_name === 'PreToolUse' ? 'tool' : 'typed' });
 }
 
-/** The `gh pr create` in a command line, as words, with the folder a `cd` before it moved to. */
-async function prCreate(command) {
-  if (!/\bgh\b[\s\S]*\bpr\b[\s\S]*\bcreate\b/.test(command)) return null;
+/** The commands that change folder, in bash and in PowerShell, whose aliases PowerShell spells many ways. */
+const CHANGE_FOLDER = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location']);
+
+/**
+ * The `gh pr create` in a command line, as words, with the folder a folder change before it moved to.
+ * `dialect` is `powershell` for the PowerShell tool, whose chains and quotes the guard's reader also knows.
+ */
+async function prCreate(command, dialect = 'bash') {
+  if (!/\bgh\b[\s\S]*\bpr\b[\s\S]*\bcreate\b/i.test(command)) return null;
   const { commandsIn } = await import('./guard.mjs');
   let dir = null;
-  for (let words of commandsIn(command)) {
+  for (let words of commandsIn(command, dialect)) {
     while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words = words.slice(1);
+    if (words[0] === '&' || words[0] === '.') words = words.slice(1); // PowerShell's call operators
     const prog = (words[0] ?? '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
-    if (prog === 'cd' && words[1]) dir = words[1];
+    if (CHANGE_FOLDER.has(prog)) {
+      const named = words.findIndex((w, i) => i > 0 && /^-(?:path|literalpath)$/i.test(w));
+      const to = named > 0 ? words[named + 1] : words.slice(1).find((w) => !w.startsWith('-'));
+      if (to) dir = to;
+    }
     if (prog === 'gh' && words[1] === 'pr' && words[2] === 'create') return { words: words.slice(3), dir };
   }
   return null;
 }
 
-/** The folder a `cd` named, from the session's own: on Windows, Git Bash's drive folder at the root read as that drive. */
+/** The folder a folder change named, from the session's own: on Windows, Git Bash's drive folder at the root read as that drive. */
 function folderOf(cwd, dir) {
   const native = process.platform === 'win32' && /^\/[A-Za-z](?:\/|$)/.test(dir) ? `${dir[1]}:${dir.slice(2) || '/'}` : dir;
   return resolve(cwd ?? '.', native);
@@ -141,7 +153,7 @@ function flag(words, long, short) {
 async function recordPr(payload, config) {
   const command = payload.tool_input?.command;
   if (typeof command !== 'string') return;
-  const created = await prCreate(command);
+  const created = await prCreate(command, payload.tool_name === 'PowerShell' ? 'powershell' : 'bash');
   if (!created) return;
   const url = /https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/(\d+)/.exec(String(payload.tool_response?.stdout ?? ''));
   if (!url) return; // no pull request was opened, or nothing says which

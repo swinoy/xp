@@ -349,6 +349,14 @@ the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a n
 - **`${CLAUDE_SESSION_ID}` in a skill's text is the session's id** under `--plugin-dir`, from an installed
   copy and in an eval case (2.1.312, below), the same id the hooks and the run's first event report.
   `--continue` and `--resume` kept it.
+- **PostToolUse fires for the PowerShell tool as it does for Bash, and its `if` filter reads chains.** A
+  scratch plugin's hooks on `PowerShell` logged `tool_name: "PowerShell"`, `tool_input.command`, and a
+  `tool_response` with `stdout`, `stderr`, `interrupted`, `isImage` and, for a command whose output named a
+  pull request, `gitOperation: {pr: {number, url, action: "created"}}`: Claude Code's own record of it. An
+  entry filtered with `"if": "PowerShell(gh pr create *)"` fired on `gh pr create …` and on
+  `Set-Location .; gh pr create …`. A hook on `Bash` alone never sees a PowerShell command, so a pull
+  request opened that way went unrecorded (`claude -p` in the clean profile, a stand-in `gh` first on PATH,
+  2026-11-25, 2.1.332).
 - **The plugin's data folder depends on how the plugin was loaded.** Under `--plugin-dir` it is
   `plugins/data/<plugin>-inline` in the configuration folder; installed, `plugins/data/<plugin>-<marketplace>`;
   in an eval case, `plugins/data/<plugin>-inline` in the run's own temporary configuration folder. It

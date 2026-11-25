@@ -259,6 +259,34 @@ describe('the game hook scores a pull request at the end of the turn that opened
     assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'pr'), []);
   });
 
+  it('records a pull request opened through PowerShell, whose tool the Bash entry never sees, and scores it', () => {
+    const viaPs = (q, command) => ({ ...created(q, command), tool_name: 'PowerShell' });
+    const q = built();
+    // From another folder: PowerShell's own way of moving there, as the measured payload had it.
+    hook(viaPs(q, `Set-Location -Path '${q.dir}'; gh pr create --draft --base main --head feat/7-clear --title "Clear every ticked to-do at once" --body-file body.md`), { config: q.config });
+    assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'pr').map((r) => [r.quest, r.number, r.branch, r.base]), [[q.quest, 31, 'feat/7-clear', 'main']]);
+    const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: [{ match: '^pr view 31 ', stdout: JSON.stringify(VIEW(q.head)) }] });
+    assert.match(output(stop).systemMessage, /^LEVEL COMPLETE/);
+  });
+
+  it('reads PowerShell as PowerShell: cd and its aliases, the call operator, gh.exe, and a mention that opens nothing', () => {
+    const viaPs = (q, command) => ({ ...created(q, command), tool_name: 'PowerShell', cwd: base });
+    for (const command of [
+      `cd "{dir}"; gh pr create --draft --head feat/7-clear --base main`,
+      `sl '{dir}'; & gh.exe pr create --draft --head feat/7-clear --base main`,
+      `Push-Location {dir}; gh pr create --draft --head feat/7-clear --base main; Pop-Location`,
+    ]) {
+      const q = built();
+      hook(viaPs(q, command.replace('{dir}', q.dir)), { config: q.config });
+      assert.equal(read(q.ledger).filter((r) => r.kind === 'pr').length, 1, command);
+    }
+    const q = built();
+    for (const command of ['Write-Output "gh pr create --draft"', "git commit -m 'gh pr create'", '# gh pr create --draft']) {
+      hook(viaPs(q, command), { config: q.config });
+    }
+    assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'pr'), []);
+  });
+
   it('reads the command as the guard does: no pull request for a command that only mentions one', () => {
     const q = built();
     for (const command of ['echo "gh pr create --draft"', 'git commit -m "gh pr create"']) {
@@ -359,7 +387,7 @@ describe('hooks.json registers the game hook', () => {
 
   it('on its six events, in exec form, failing open', () => {
     assert.deepEqual(mine('PreToolUse').map((e) => e.matcher), ['Skill']);
-    assert.deepEqual(mine('PostToolUse').map((e) => e.matcher), ['Bash']);
+    assert.deepEqual(mine('PostToolUse').map((e) => e.matcher), ['Bash', 'PowerShell']);
     for (const event of ['SessionStart', 'UserPromptExpansion', 'Stop', 'UserPromptSubmit']) assert.equal(mine(event).length, 1, event);
     for (const event of ['SessionStart', 'PreToolUse', 'UserPromptExpansion', 'PostToolUse', 'Stop', 'UserPromptSubmit']) {
       for (const entry of mine(event)) {
@@ -372,5 +400,6 @@ describe('hooks.json registers the game hook', () => {
       }
     }
     assert.equal(mine('PostToolUse')[0].hooks[0].if, 'Bash(gh pr create *)', 'a pre-filter only: the hook reads the command again');
+    assert.equal(mine('PostToolUse')[1].hooks[0].if, 'PowerShell(gh pr create *)', 'the same for PowerShell, which the Bash entry never sees');
   });
 });

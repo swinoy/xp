@@ -4,6 +4,14 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.17
+
+- **A pull request opened through PowerShell is scored too.** The game's hook listened for `gh pr create`
+  on the Bash tool only, so on Windows a quest whose turn-in ran it through PowerShell went unscored. A
+  second entry listens on PowerShell, and the command is read again with the guard's PowerShell reader:
+  `cd`, `Set-Location` and their aliases, the call operator `&` and `gh.exe`, and a command that only
+  mentions `gh pr create` records nothing.
+
 ## 0.1.16
 
 - **`/xp:side-quest`** (D44): one small, optional next thing from what the repo already holds, a finding
