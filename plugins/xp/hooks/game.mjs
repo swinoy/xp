@@ -10,9 +10,10 @@
 //   PostToolUse on Bash    a `gh pr create` that opened a pull request: a `pr` receipt, and a score waiting
 //   Stop                   a score waiting: the quest scored, the save written, and the level-complete card
 //                          shown to you as the hook's `systemMessage`, which the model never sees (M1)
-//   UserPromptSubmit       your very next prompt after a refusing verdict: `agree` scores the refusal and
-//                          answers with a blocked prompt whose reason is the card, so no model turn runs
-//                          (M2); anything else declines it
+//   UserPromptSubmit       `/xp:stats`: blocked, with where you stand as its reason, so no model reads it
+//                          (D44). And your very next prompt after a refusing verdict: `agree` scores the
+//                          refusal and answers with a blocked prompt whose reason is the card, so no model
+//                          turn runs (M2); anything else declines it
 //
 // IT FAILS OPEN. Whatever goes wrong, it exits 0 and the run goes on, unscored: it never blocks a tool,
 // never answers with `additionalContext`, and never prints plain text, which on a prompt would reach the
@@ -195,6 +196,21 @@ async function scorePending(payload, config) {
 }
 
 const AGREE = /^\s*agree\s*$/i;
+/** `/xp:stats`, typed as the prompt: the hook answers it, so no model ever reads where you stand (D44). */
+const STATS = /^\s*\/xp:stats(?:\s|$)/;
+
+/** A prompt the hook answers itself: blocked, with `reason` shown to you, and no model turn. */
+const block = (reason) => answer('UserPromptSubmit', { decision: 'block', reason, hookSpecificOutput: { hookEventName: 'UserPromptSubmit', suppressOriginalPrompt: true } });
+
+/** `/xp:stats`: where you stand, read from the save file. A refusal waiting for its answer waits on. */
+async function answerStats(config) {
+  const { statsText } = await import('../scripts/save.mjs');
+  try {
+    block(statsText(config));
+  } catch (err) {
+    block(`xp: your stats can't be shown (${err?.message ?? String(err)}).`);
+  }
+}
 
 /** Your very next prompt after a refusing verdict: `agree` scores it and shows the card; anything else declines. */
 async function answerRefusal(payload, config) {
@@ -202,7 +218,6 @@ async function answerRefusal(payload, config) {
   const note = readJson(file);
   if (!note) return;
   const agreed = AGREE.test(String(payload.prompt ?? ''));
-  const block = (card) => answer('UserPromptSubmit', { decision: 'block', reason: card, hookSpecificOutput: { hookEventName: 'UserPromptSubmit', suppressOriginalPrompt: true } });
   if (note.state === 'answered') {
     // `agree` again, back from the input box: the same card, and nothing changes. Anything else moves on.
     if (!agreed) return rmSync(file, { force: true });
@@ -246,7 +261,7 @@ async function main() {
     case 'Stop':
       return scorePending(payload, config);
     case 'UserPromptSubmit':
-      return answerRefusal(payload, config);
+      return STATS.test(String(payload.prompt ?? '')) ? answerStats(config) : answerRefusal(payload, config);
     default:
       return undefined;
   }

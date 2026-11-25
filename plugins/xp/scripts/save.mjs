@@ -2,7 +2,7 @@
 // save.mjs: the game's scorer. It prices a quest's receipts against the table in game/xp.json, keeps the
 // save file, and draws the level-complete card.
 //
-//   node save.mjs --stats     where you stand: level, title, XP, achievements, the last quests
+//   node save.mjs --stats     where you stand: level, title, XP, your class, achievements, the last quests
 //   node save.mjs --check     whether the save file can be read, and written
 //
 // IMPORTED ONLY BY THE GAME'S HOOK, hooks/game.mjs. No skill runs this script and no text the model reads
@@ -38,7 +38,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isEntryPoint } from './entry.mjs';
-import { configDir, readPreferences } from './facts.mjs';
+import { configDir, iconOf, preferredClass, readPreferences, settingsFor } from './facts.mjs';
 import { REFUSING, append, assign, fold, read } from './ledger.mjs';
 import { ask } from './probe.mjs';
 import { bar as barFor, costOf as costFor, levelOf as levelFor } from './statusline.mjs';
@@ -503,16 +503,49 @@ export function renderCard({ entry, save, newly = [] }, { plain = false } = {}) 
 // The command line: it only reads
 // ---------------------------------------------------------------------------------------------------
 
-/** Where you stand, as lines: level, title and XP, the badges, and the last five quests. */
-export function stats(save) {
-  const { level, title, next } = levelOf(save.xp);
-  const out = [`Lv ${level} ${title} · ${save.xp} XP · ${next - save.xp} to Lv ${level + 1}`];
-  const got = ACHIEVEMENTS.achievements.filter((a) => save.achievements[a.id]);
-  out.push(got.length ? `Achievements: ${got.map((a) => `${a.badge} ${a.name} (${save.achievements[a.id]})`).join(' · ')}` : 'Achievements: none yet');
+const ENDED = { 'turned-in': 'turned in', refused: 'turned down', 'not-counted': 'not counted' };
+/** A quest's line in the stats: its day, its repo and issue, how it ended, and with flavour on its XP. */
+const questLine = (q, plain) => [q.date, String(q.quest).replace(/^github:/, ''), ENDED[q.ended] ?? q.ended, ...(plain ? [] : [`+${q.xp}`])].join(' · ');
+
+/**
+ * Where you stand, as lines, one fact a line (/xp:stats, D44). With flavour on: level, title and XP, the
+ * bar to the next level, your class beside what it does, each badge, and the last five quests. With
+ * flavour off (`plain`): what your class does, how many quests ended how, and the last five, with no
+ * score. `klass` is your class's settings, read from your preferences.
+ */
+export function stats(save, { plain = false, klass = null } = {}) {
   const last = save.quests.slice(-5).reverse();
-  out.push(last.length ? 'Last quests:' : 'No quest scored yet.');
-  for (const q of last) out.push(`  ${q.date}  ${q.quest}  ${q.ended}  +${q.xp}`);
+  if (plain) {
+    const count = (ended) => save.quests.filter((q) => q.ended === ended).length;
+    const out = klass ? [klass.plain] : [];
+    out.push(`Quests recorded: ${count('turned-in')} turned in, ${count('refused')} turned down`);
+    for (const q of last) out.push(questLine(q, true));
+    return out;
+  }
+  const { level, title, next } = levelOf(save.xp);
+  const out = [`📈 Lv ${level} ${title} · ${save.xp} XP · ${next - save.xp} to Lv ${level + 1}`, `${bar(save.xp)} ${save.xp} / ${next}`];
+  if (klass) out.push(`${iconOf(klass.class)} ${klass.class} · ${klass.plain}`);
+  const got = ACHIEVEMENTS.achievements.filter((x) => save.achievements[x.id]);
+  if (!got.length) out.push('🏆 No achievement yet');
+  for (const x of got) out.push(`🏆 ${x.badge} ${x.name}, ${save.achievements[x.id]}`);
+  out.push(last.length ? '📒 Last quests:' : '📒 No quest scored yet.');
+  for (const q of last) out.push(questLine(q, false));
   return out;
+}
+
+/** /xp:stats as the hook answers it: the save file, your flavour and your class, read from `config`. */
+export function statsText(config = configDir()) {
+  let klass = null;
+  let plain = false;
+  try {
+    const prefs = readPreferences(config);
+    plain = prefs.preferences.flavour === 'off';
+    const played = preferredClass(prefs);
+    klass = settingsFor(played.class, prefs.preferences, played.from);
+  } catch {
+    // preferences xp can't read: no class line, and the game's words
+  }
+  return stats(readSave(saveFile(config)), { plain, klass }).join('\n');
 }
 
 function main(argv) {
@@ -523,11 +556,11 @@ function main(argv) {
     return 1;
   }
   try {
-    const save = readSave(file);
     if (argv[0] === '--stats') {
-      process.stdout.write(`${stats(save).join('\n')}\n`);
+      process.stdout.write(`${statsText(config)}\n`);
       return 0;
     }
+    const save = readSave(file);
     process.stdout.write(`${file}: version ${save.version}, ${save.quests.length} quest${save.quests.length === 1 ? '' : 's'}, ${save.xp} XP: readable and writable\n`);
     return 0;
   } catch (err) {

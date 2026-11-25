@@ -429,8 +429,10 @@ describe('save.mjs: its command line only reads', () => {
     const bytes = readFileSync(saveFile(s.config), 'utf8');
     const stats = cli(s.config, '--stats');
     assert.equal(stats.status, 0, stats.stderr);
-    assert.match(stats.stdout, /^Lv 2 Apprentice · 195 XP · 55 to Lv 3$/m);
-    assert.match(stats.stdout, /github:demo\/todo#7 {2}turned-in {2}\+195/);
+    assert.match(stats.stdout, /^📈 Lv 2 Apprentice · 195 XP · 55 to Lv 3$/m);
+    assert.match(stats.stdout, /^🏹 ranger · waits only at the push · 1 review round$/m);
+    assert.match(stats.stdout, /^\d{4}-\d{2}-\d{2} · demo\/todo#7 · turned in · \+195$/m);
+    assert.ok(!/ {2}/.test(stats.stdout), 'one fact a line, with no runs of spaces to line anything up');
     assert.equal(cli(s.config, '--check').status, 0);
     assert.equal(readFileSync(saveFile(s.config), 'utf8'), bytes);
   });

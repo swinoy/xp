@@ -137,7 +137,7 @@ pull request from a branch of their own, which a person merges, so nothing lands
 | **Setup and game** | | | |
 | `/xp:menu` | Every skill and what it does, read from the plugin's own manifest | you or Claude | 1 |
 | `/xp:setup` | Checks what xp needs, asks at most three questions, saves this clone's facts on your OK, and offers to commit them in a draft pull request. Later in Level 2 it also offers the status line, the built-in `/init` where the repo has no `CLAUDE.md`, and `/run-skill-generator` where it has an app | you | 2 |
-| `/xp:stats` | Your save file: level, XP, achievements, recent quests. A hook answers it, so the model never sees your XP (D44) | you | 2 |
+| `/xp:stats` | Your save file: level, XP, your class beside what it does, achievements, recent quests; with flavour off, a plain record. A hook answers it, blocking the prompt with the answer as its reason, so the model never sees your XP (D44) | you | 2 |
 | `/xp:side-quest` | One small thing: a finding the review wrote down, or a good first issue | you or Claude | 2 |
 | `/xp:tutorial` | A guided first quest on your own private copy of the demo repo (D47) | you | 2 |
 | **Later** | | | |
@@ -233,8 +233,9 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
    (PreToolUse on `Skill`) or you type (`UserPromptExpansion`) leaves a receipt; a `gh pr create` that
    opened a pull request (PostToolUse on `Bash`, its `if` only a pre-filter, the command read again as the
    guard reads it) leaves one and a score waiting; the end of that turn (`Stop`) scores it and shows the
-   card; and your very next prompt after a refusing verdict (`UserPromptSubmit`) scores the refusal when it
-   is exactly `agree`. Its idle path reads one small note in your configuration folder and runs no git.
+   card; and a prompt you type (`UserPromptSubmit`): `/xp:stats` is answered there, blocked with where you
+   stand as its reason, and your very next prompt after a refusing verdict scores the refusal when it is
+   exactly `agree`. Its idle path reads one small note in your configuration folder and runs no git.
 3. **Derived, never stored.** Level and title are computed from XP each time, so the save file can't
    disagree with itself.
 4. **The agent plays blind** (D40). No text the model reads and no script it runs names XP, levels,

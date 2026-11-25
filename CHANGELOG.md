@@ -4,6 +4,15 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.15
+
+- **`/xp:stats`** (D44): where you stand, one fact a line: your level and its bar, your class beside what
+  it does, each achievement with its day, and your last five quests; with flavour off, what your class
+  does and a plain record, with no score. Only you start it, and xp's hook answers it: the prompt is
+  blocked with the answer as its reason, so no model turn runs and no model reads it. A refusal waiting for
+  your `agree` waits on. The skill's own text is only a fallback, and names nothing of the game.
+- **`save.mjs --stats`** prints the same lines.
+
 ## 0.1.14
 
 - **The status line** (D43): `scripts/statusline.mjs` prints one line under the input box in a terminal:

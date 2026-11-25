@@ -365,6 +365,11 @@ the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a n
   the save file unchanged. Asked next, from its context alone, to list every line it could see starting
   with LEVEL, XP or Lv, the model answered NONE. Under `claude -p` the reason came back as the turn's result
   and as a `system` event of subtype `informational` (2026-11-24, 2.1.331, Sonnet 5.5).
+- **A slash command that a UserPromptSubmit hook blocks never expands, and its answer stays out of the
+  model's sight.** `claude -p "/xp:stats"` in the clean profile came back as the hook's reason, `UserPromptSubmit
+  operation blocked by hook:` and the stats, with 0 turns and $0, and no skill expansion. Asked next in the
+  same session to quote any line starting with the stats' markers, or holding `Lv` and a number, the model
+  answered NONE (2026-11-25, 2.1.332, Sonnet 5.5).
 - **The game scores a whole quest at the end of the turn that opened its pull request.** In a sandbox run
   on the demo repo, with a stand-in `gh` that never reached GitHub, the quest on issue #2 left a receipt at
   every stage, and on the OK opened its draft pull request; the PostToolUse hook recorded it, and the

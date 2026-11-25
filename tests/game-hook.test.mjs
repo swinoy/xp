@@ -310,6 +310,49 @@ describe('the game hook answers the very next prompt after a refusing verdict', 
   });
 });
 
+describe('the game hook answers /xp:stats itself (D44)', () => {
+  const save = (config) => {
+    mkdirSync(join(config, 'xp'), { recursive: true });
+    writeFileSync(join(config, 'xp', 'save.json'), JSON.stringify({ version: 1, xp: 520, achievements: { 'press-start': '2026-11-02' }, quests: [{ quest: 'github:demo/todo#12', id: 'q-20261125-101500-a1b2', ended: 'turned-in', xp: 200, date: '2026-11-25' }] }));
+  };
+
+  it('blocks the prompt with where you stand as its reason, so no model turn runs, and starts no process', () => {
+    const config = folder('config');
+    save(config);
+    const r = hook(ev('UserPromptSubmit', { prompt: '/xp:stats' }), { config, spy: true });
+    assert.equal(r.status, 0, r.stderr);
+    const out = output(r);
+    assert.deepEqual(Object.keys(out).toSorted(), ['decision', 'hookSpecificOutput', 'reason']);
+    assert.equal(out.decision, 'block');
+    assert.equal(out.hookSpecificOutput.suppressOriginalPrompt, true);
+    assert.match(out.reason, /^📈 Lv 4 Journeyman · 520 XP · 180 to Lv 5$/m);
+    assert.match(out.reason, /^🏆 🎮 Press Start, 2026-11-02$/m);
+    assert.match(out.reason, /^2026-11-25 · demo\/todo#12 · turned in · \+200$/m);
+    assert.deepEqual(r.spawned, []);
+  });
+
+  it('answers a fresh player too, and in plain words with flavour off', () => {
+    const config = folder('config');
+    assert.match(output(hook(ev('UserPromptSubmit', { prompt: '/xp:stats' }), { config })).reason, /^📈 Lv 1 Apprentice · 0 XP · 100 to Lv 2$/m);
+    save(config);
+    writeFileSync(join(config, 'xp', 'preferences.md'), '---\nflavour: off\n---\n');
+    const plain = output(hook(ev('UserPromptSubmit', { prompt: '  /xp:stats please' }), { config })).reason;
+    assert.equal(plain, 'waits only at the push · 1 review round\nQuests recorded: 1 turned in, 0 turned down\n2026-11-25 · demo/todo#12 · turned in');
+  });
+
+  it('leaves a prompt that only mentions it to the model, and a refusal waiting for its answer waits on', () => {
+    const q = inPlay();
+    spawnSync(process.execPath, [QUEST, 'verdict', '--root', q.dir, '--issue', '7', '--session', SESSION, '--verdict', 'already done'], { input: 'the footer already says it', encoding: 'utf8', env: q.env });
+    assert.equal(hook(ev('UserPromptSubmit', { prompt: 'what does /xp:stats show?' }), { config: q.config }).stdout, '');
+    assert.equal(existsSync(join(q.config, 'xp', 'pending', `${SESSION}-refusal.json`)), false, 'a question about it is the next prompt, and declines the refusal');
+    const q2 = inPlay();
+    spawnSync(process.execPath, [QUEST, 'verdict', '--root', q2.dir, '--issue', '7', '--session', SESSION, '--verdict', 'already done'], { input: 'the footer already says it', encoding: 'utf8', env: q2.env });
+    assert.equal(output(hook(ev('UserPromptSubmit', { prompt: '/xp:stats' }), { config: q2.config })).decision, 'block');
+    assert.ok(existsSync(join(q2.config, 'xp', 'pending', `${SESSION}-refusal.json`)), '/xp:stats answers no verdict');
+    assert.equal(output(hook(ev('UserPromptSubmit', { prompt: 'agree' }), { config: q2.config })).decision, 'block', 'agree still scores it');
+  });
+});
+
 describe('hooks.json registers the game hook', () => {
   const config = readJson(join(PLUGIN, 'hooks', 'hooks.json')).hooks;
   const mine = (event) => (config[event] ?? []).filter((e) => e.hooks.some((h) => h.args?.some((a) => a.split('/').slice(-2).join('/') === 'hooks/game.mjs')));
