@@ -41,6 +41,7 @@ import { isEntryPoint } from './entry.mjs';
 import { configDir, readPreferences } from './facts.mjs';
 import { REFUSING, append, assign, fold, read } from './ledger.mjs';
 import { ask } from './probe.mjs';
+import { bar as barFor, costOf as costFor, levelOf as levelFor } from './statusline.mjs';
 
 const GAME = join(dirname(fileURLToPath(import.meta.url)), '..', 'game');
 const table = (name) => JSON.parse(readFileSync(join(GAME, name), 'utf8'));
@@ -61,16 +62,14 @@ const line = (id) => XP_TABLE.lines.find((l) => l.id === id);
 // Levels and titles, from XP, never stored
 // ---------------------------------------------------------------------------------------------------
 
+// The arithmetic lives in statusline.mjs, which runs from the plugin's data folder and so can import
+// nothing of xp's: one implementation, so the card and the status line can't disagree about a level.
+
 /** The XP in all that reaching `level` takes: base(L-1) + step(L-1)(L-2), so 0, 100, 250, 450, 700, 1000. */
-export const costOf = (level) => TITLES.cost.base * (level - 1) + TITLES.cost.step * (level - 1) * (level - 2);
+export const costOf = (level) => costFor(level, TITLES);
 
 /** Where `xp` stands: `{ level, title, floor, next }`, floor and next being the XP of this level and the next. */
-export function levelOf(xp) {
-  let level = 1;
-  while (costOf(level + 1) <= xp) level++;
-  const title = TITLES.titles.filter((t) => level >= t.from).at(-1).title;
-  return { level, title, floor: costOf(level), next: costOf(level + 1) };
-}
+export const levelOf = (xp) => levelFor(xp, TITLES);
 
 // ---------------------------------------------------------------------------------------------------
 // The evidence for a quest turned in
@@ -433,11 +432,7 @@ const cut = (s, n) => (width(s) > n ? `${[...s].slice(0, n - 1).join('')}…` : 
 const badge = (id) => ACHIEVEMENTS.achievements.find((a) => a.id === id);
 
 /** A level's progress bar: ten blocks, filled by how far `xp` is from this level's floor to the next. */
-export function bar(xp) {
-  const { floor, next } = levelOf(xp);
-  const filled = Math.max(0, Math.min(10, Math.round(((xp - floor) / (next - floor)) * 10)));
-  return `${'▰'.repeat(filled)}${'▱'.repeat(10 - filled)}`;
-}
+export const bar = (xp) => barFor(xp, TITLES);
 
 /** The XP lines: each earned line's label and points, wrapped under `XP`, with the total at the right. */
 function xpLines(entry) {

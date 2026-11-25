@@ -342,12 +342,16 @@ From a quick read of public write-ups on Duolingo's design and its critics, not 
 ### The status line
 
 ```text
-🏹 ranger · Lv 4 · #12 dark-mode · ▰▰▰▰▰▰▰▱ review · 520 XP
+🏹 ranger · Lv 4 · #12 add a dark-mode… · ▰▰▰▰▰▰▰▱▱ review · 520 XP
+waits only at the push · #12 · 7/9 review
 ```
 
-A small script that setup offers to install where you have no status line yet. A hook keeps it in xp's
-data folder, which survives an update (D43). Claude Code's status line is a stable feature, so this
-comes before the early-access progress band.
+The first with flavour on: your class, your level, the quest and how far along the map it is, one block
+per stage, and your XP. The second with flavour off: where the class waits, the issue and the stage. A
+small script that setup offers to install where you have no status line yet; it reads a few small files
+and never runs git. A hook keeps it in xp's data folder, which survives an update (D43). Claude Code's
+status line is a stable feature, so this comes before the early-access progress band. It shows in a
+terminal, under the input box; the desktop app shows no status line.
 
 ### The save file
 

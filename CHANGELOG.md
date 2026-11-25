@@ -4,6 +4,18 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.14
+
+- **The status line** (D43): `scripts/statusline.mjs` prints one line under the input box in a terminal:
+  `🏹 ranger · Lv 4 · #12 add a dark-mode… · ▰▰▰▰▰▰▰▱▱ review · 520 XP`, or with flavour off `waits only at
+  the push · #12 · 7/9 review`. It reads the session's note, your flavour, the save file and the quest's
+  receipts, never runs git, and prints a line whatever goes wrong. `--print-command` prints the command for
+  your settings' `statusLine`; setup will offer to install it.
+- **At a session's start,** the game's hook copies the script and the titles table into the plugin's data
+  folder, which survives an update, whenever they changed, prunes notes older than two weeks, and prints
+  nothing. The scorer takes its level arithmetic from the status line, so the two never disagree.
+- **The quest's session note** keeps the class's icon and plain line, for the status line.
+
 ## 0.1.13
 
 - **Flavour** (D42): with `flavour: on`, the default, a quest prints the game's words (`QUEST #12 · … · 🏹

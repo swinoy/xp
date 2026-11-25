@@ -451,9 +451,12 @@ export function readFlavour(dir = CLASSES) {
  */
 export function sayFor(flavour, settings, dir = CLASSES) {
   const words = readFlavour(dir);
-  const icon = settings.class === 'custom' ? words.icons.custom : readClass(settings.class, dir).icon;
+  const icon = iconOf(settings.class, dir);
   return { flavour, class: flavour === 'on' ? `${icon} ${settings.class}` : settings.plain, ...Object.fromEntries(SAY_KEYS.map((k) => [k, words[flavour][k]])) };
 }
+
+/** A class's icon: from its file, or for a custom class from the flavour file. */
+export const iconOf = (name, dir = CLASSES) => (name === 'custom' ? readFlavour(dir).icons.custom : readClass(name, dir).icon);
 
 /** The class your preferences play, and where it came from. */
 export const preferredClass = (prefs) => ({ class: prefs.preferences.class, from: prefs.set.includes('class') ? 'preferences' : 'default' });

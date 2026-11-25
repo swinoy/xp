@@ -67,7 +67,7 @@ import { readFileSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { isEntryPoint } from './entry.mjs';
-import { Absent, PLAYABLE, Refused, absentMessage, configDir, preferredClass, readPreferences, readProjectFacts, sayFor, settingsFor } from './facts.mjs';
+import { Absent, PLAYABLE, Refused, absentMessage, configDir, iconOf, preferredClass, readPreferences, readProjectFacts, sayFor, settingsFor } from './facts.mjs';
 import {
   DONE_STOPS,
   REFUSING,
@@ -223,7 +223,7 @@ export function start({ root, issue, session, klass = null, title = '' }, { conf
     lines = [`QUEST: #${issue} · resumed · ${id} · open since ${open.started.slice(0, 16).replace('T', ' ')} UTC`, ...resumeLines(work, nextOf(open, work))];
   }
   try {
-    writeJson(sessionFile(config, session), { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, class: played.class, from: played.from, title, at: now.toISOString() });
+    writeJson(sessionFile(config, session), { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, class: played.class, from: played.from, icon: iconOf(played.class), plain: settings.plain, title, at: now.toISOString() });
   } catch (err) {
     throw new Unrecorded([...lines, `QUEST: recorded in the ledger, but this session's note couldn't be written (${err.code ?? err.message}), so what follows goes unrecorded`, ...header].join('\n'));
   }

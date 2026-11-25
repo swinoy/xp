@@ -214,7 +214,7 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `quest.mjs` | Starts a quest and mints its id, or resumes the open quest for the same issue with the stage it goes on from, prints the run's header and the checkpoints its class waits at, notes the class a quest plays for its later stages, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree; a line it couldn't record is still printed, and the run goes on (D39) | 2 |
 | `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the last 40 lines of its output, its log and its exit code, and records the run as green, red, can't run or none; the gate skill runs it instead of the command (D39) | 2 |
 | `save.mjs` | Imported only by the game's hook: reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file; its own command line only reads (D40, D41) | 2 |
-| `statusline.mjs` | Prints the status line: class, level, quest, stage, XP; a hook keeps a copy in the plugin's data folder (D43) | 2 |
+| `statusline.mjs` | Prints the status line from the session's note, your flavour, the save file and the quest's `skill` receipts: class, level, quest, how far along the map, XP, or with flavour off where the class waits, the issue and the stage. It runs no git and imports nothing of xp's, so the game hook copies it with `game/titles.json` into the plugin's data folder at a session's start, and `save.mjs` takes the level arithmetic from it; `--print-command` prints the settings command (D43) | 2 |
 | `scope.mjs` | Review's scope gate: for each line a finding points at, whether the branch introduced it or only exposed it, by blame and ancestry, and UNKNOWN where it can't tell, which stops the round; moved out of the skill so no budget rises | 2 |
 | `tutorial.mjs` | Makes your private copy of the demo repo and seeds its practice issues, each on your OK (D47) | 2 |
 
@@ -228,7 +228,8 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 2. **Scored by a hook** (D40). At the end of the turn that opened the draft pull request, the game's hook
    (`hooks/game.mjs`) has `save.mjs` read the receipts, the git diff and the pull request, price each
    against `game/xp.json`, and add the total to `xp/save.json` in your configuration folder (D41). The
-   hook fails open: a scoring error never stops a run. It runs on five events: a stage the model starts
+   hook fails open: a scoring error never stops a run. It runs on six events: a session's start (`SessionStart`)
+   copies the status line into the plugin's data folder, printing nothing; a stage the model starts
    (PreToolUse on `Skill`) or you type (`UserPromptExpansion`) leaves a receipt; a `gh pr create` that
    opened a pull request (PostToolUse on `Bash`, its `if` only a pre-filter, the command read again as the
    guard reads it) leaves one and a score waiting; the end of that turn (`Stop`) scores it and shows the
@@ -287,9 +288,9 @@ xp/
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                     ✓ knight.md ranger.md scout.md flavour.json: the classes and the words (Level 2)
 │   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs; statusline tutorial (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs statusline.mjs; tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills

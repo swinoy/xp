@@ -1,7 +1,10 @@
 #!/usr/bin/env node
-// game.mjs: the game's hook (D39, D40). Claude Code runs it on five events, and it keeps score where the
+// game.mjs: the game's hook (D39, D40). Claude Code runs it on six events, and it keeps score where the
 // model never looks:
 //
+//   SessionStart           the status line (D43): statusline.mjs and game/titles.json copied into the
+//                          plugin's data folder when they changed, which survives an update; notes older
+//                          than two weeks pruned. It prints nothing: a session's start would hand it on
 //   PreToolUse on Skill    a stage the model starts: a `skill` receipt in the quest's ledger
 //   UserPromptExpansion    a stage you type: the same receipt, marked `typed`
 //   PostToolUse on Bash    a `gh pr create` that opened a pull request: a `pr` receipt, and a score waiting
@@ -23,9 +26,10 @@
 // The `if` filter on the PostToolUse hook only spares it most commands: Claude Code also runs it on a
 // command the filter can't read (M4), so the command is read again here, the way the guard reads it.
 
-import { readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { append, isSessionId, pendingFile, readJson, sessionFile, writeJson } from '../scripts/ledger.mjs';
 
@@ -37,6 +41,51 @@ const LOGGED = /^(?:xp:(?!quest$)[\w-]+|(?:[\w-]+:)?(?:code-review|simplify|secu
 
 /** How long, and how many turns' ends, a score waits for GitHub before it is dropped. */
 const PATIENCE = { attempts: 10, days: 7 };
+
+/** The plugin's own folder, and what the status line takes from it into the data folder (D43). */
+const PLUGIN = join(dirname(fileURLToPath(import.meta.url)), '..');
+const STATUS_LINE = [['scripts/statusline.mjs', 'statusline.mjs'], ['game/titles.json', 'titles.json']];
+/** A note older than this is a session long gone: a score waits a week at most (PATIENCE). */
+const STALE_DAYS = 14;
+
+/** At a session's start: the status line copied where it survives an update, when it changed; old notes pruned. */
+function sessionStart(config, now = Date.now()) {
+  const data = process.env.CLAUDE_PLUGIN_DATA;
+  if (data) {
+    const dir = join(data, 'statusline');
+    for (const [from, to] of STATUS_LINE) {
+      const text = readFileSync(join(PLUGIN, from));
+      let current = null;
+      try {
+        current = readFileSync(join(dir, to));
+      } catch {
+        // not copied yet
+      }
+      if (current?.equals(text)) continue;
+      mkdirSync(dir, { recursive: true });
+      const part = join(dir, `${to}.${process.pid}.part`);
+      writeFileSync(part, text);
+      renameSync(part, join(dir, to));
+    }
+  }
+  const before = now - STALE_DAYS * 86_400_000;
+  for (const kind of ['sessions', 'pending']) {
+    let names = [];
+    try {
+      names = readdirSync(join(config, 'xp', kind));
+    } catch {
+      continue;
+    }
+    for (const name of names.filter((n) => n.endsWith('.json'))) {
+      const file = join(config, 'xp', kind, name);
+      try {
+        if (statSync(file).mtimeMs < before) rmSync(file, { force: true });
+      } catch {
+        // gone already
+      }
+    }
+  }
+}
 
 /** The one way this hook writes to stdout: JSON whose keys the event allows, and nothing else. */
 const ALLOWED = {
@@ -187,6 +236,8 @@ async function main() {
   if (!isSessionId(payload?.session_id)) return;
   const config = configDir();
   switch (payload.hook_event_name) {
+    case 'SessionStart':
+      return sessionStart(config);
     case 'PreToolUse':
     case 'UserPromptExpansion':
       return logStage(payload, config);

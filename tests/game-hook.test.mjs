@@ -314,11 +314,11 @@ describe('hooks.json registers the game hook', () => {
   const config = readJson(join(PLUGIN, 'hooks', 'hooks.json')).hooks;
   const mine = (event) => (config[event] ?? []).filter((e) => e.hooks.some((h) => h.args?.some((a) => a.split('/').slice(-2).join('/') === 'hooks/game.mjs')));
 
-  it('on its five events, in exec form, failing open', () => {
+  it('on its six events, in exec form, failing open', () => {
     assert.deepEqual(mine('PreToolUse').map((e) => e.matcher), ['Skill']);
     assert.deepEqual(mine('PostToolUse').map((e) => e.matcher), ['Bash']);
-    for (const event of ['UserPromptExpansion', 'Stop', 'UserPromptSubmit']) assert.equal(mine(event).length, 1, event);
-    for (const event of ['PreToolUse', 'UserPromptExpansion', 'PostToolUse', 'Stop', 'UserPromptSubmit']) {
+    for (const event of ['SessionStart', 'UserPromptExpansion', 'Stop', 'UserPromptSubmit']) assert.equal(mine(event).length, 1, event);
+    for (const event of ['SessionStart', 'PreToolUse', 'UserPromptExpansion', 'PostToolUse', 'Stop', 'UserPromptSubmit']) {
       for (const entry of mine(event)) {
         const [h] = entry.hooks;
         assert.equal(h.command, 'node', 'exec form, no shell');

@@ -508,7 +508,7 @@ reads.
 *2026-11-23 · Claude's call, approved by the author with Level 2's plan*
 
 The status line is a `statusLine` command in your Claude settings. A SessionStart hook copies
-`statusline.mjs` into the plugin's data folder, and setup installs the command only where no status line
+`statusline.mjs` and the titles table into the plugin's data folder, and setup installs the command only where no status line
 is set. Mods wait for Level 4's progress band.
 
 **Why:** Claude Code's status line is a stable feature, and the data folder survives a plugin update while
