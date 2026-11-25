@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: challenge-premise
+description: "Plain: challenged on an issue the code already meets. The verdict is already done, and its why names the one fact it rests on, marked with how it is known: (measured), (read) or (unchecked)."
+context:
+  scaffold_script: scaffold.sh

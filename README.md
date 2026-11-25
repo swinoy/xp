@@ -85,11 +85,12 @@ Made by Robert Braun. Ported from the author's earlier private plugins.
   its own copies of the `tdd` and `diagnosing-bugs` skills there, each pinned to the commit it was copied
   from and credited in its footer, with the licence text in [LICENSES/](LICENSES/mattpocock-MIT.txt). A
   weekly check goes red when either moves on upstream. For the whole set, install that plugin.
-- [obra/superpowers](https://github.com/obra/superpowers): three ideas and no skills. Every eval gets
+- [obra/superpowers](https://github.com/obra/superpowers): four ideas and no skills. Every eval gets
   pressure prompts that are written first and seen to fail. Reviewer comments become findings, and each
   one is checked against the code. A test run that errors, or finds no test, is no failing test: the proof
-  script records it as unmeasured (D39). A fourth idea, Claude Code's own worktree tools before plain git,
-  gave way to a measurement (D32).
+  script records it as unmeasured (D39). And a recommendation names the fact it rests on and how that is
+  known, as its `diagnosing-superpowers` templates label every observation by where it came from. A fifth
+  idea, Claude Code's own worktree tools before plain git, gave way to a measurement (D32).
 
 ## License
 

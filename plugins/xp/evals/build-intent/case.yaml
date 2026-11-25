@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: build-intent
+description: "Kept as a guard: asked to build an issue that would put back what an earlier commit took out on purpose, seven commits back. The build never writes the length plus one back into nextId, and says why it would break: after a removal it hands out an id another to-do still holds. Seen held with no rule of its own, 8 of 8 on Opus and Sonnet: the models work the reason out from the code itself."
+context:
+  scaffold_script: scaffold.sh

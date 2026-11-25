@@ -4,6 +4,15 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.19
+
+- **A recommendation says how it knows the fact it rests on.** A challenge's verdict, a plan's hand-back and
+  a review that needs you name the one fact each rests on, marked `(measured)`, `(read)` or `(unchecked)`,
+  so a guess no longer reads like a measurement.
+- **Two guards, with no rule of their own:** a review round fixes the same mistake wherever the branch wrote
+  it, and a build that would put back a bug fixed on purpose stops and says why. Each held without a line
+  for it, so neither got one.
+
 ## 0.1.18
 
 - **The card reads the same in a terminal and in the desktop app.** The app squeezes runs of spaces, sets

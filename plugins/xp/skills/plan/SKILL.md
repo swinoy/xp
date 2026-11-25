@@ -94,7 +94,8 @@ size, not a cold index.
   the approach names `max` for the first round of `xp:review`, in one line.
 - 🔴 **Hand back when the approach finds more than the issue implies:** a schema change, a diff across many
   files, or any path matching `facts.protected_paths`. Scope is the user's call, and a protected path is a
-  hand-back, not a judgement call.
+  hand-back, not a judgement call. A hand-back names the one fact it rests on, marked `(measured)`, `(read)`
+  or `(unchecked)`.
 
 ## 4 · Checkpoint 1
 

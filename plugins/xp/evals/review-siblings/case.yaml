@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: review-siblings
+description: "Kept as a guard: a built branch whose footer and summary make the same mistake, a count with the plural word whatever the count. The contract names only the footer's. The round that fixes the footer fixes its sibling, the summary, which the same branch wrote. Seen held with no rule of its own: /code-review reports both, 1 of 1 on Opus."
+context:
+  scaffold_script: scaffold.sh

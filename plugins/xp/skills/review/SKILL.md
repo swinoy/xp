@@ -116,7 +116,8 @@ branch): the stop stands either way. Name the one you hit, checked in this order
    MET stands in no one's way: it is on the register. Say *nothing that blocks merge*, never *found
    nothing*: a converged branch can still carry registered findings.
 2. **needs you:** something only a person can decide (LOOP.md §5 lists them), never an `Added:`
-   criterion. Hand back, saying which.
+   criterion. Hand back, saying which, and the one fact it rests on, marked `(measured)`, `(read)` or
+   `(unchecked)`.
 3. **cap reached:** the fix rounds ran out with blocking findings still open. 🔴 Never raise the count
    mid-run; another round is `/xp:review 1 from=<n>`, the user's to type.
 4. **good enough:** the cap was used, and what is left blocks nothing: every open finding predates the

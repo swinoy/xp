@@ -81,6 +81,10 @@ Four verdicts end the quest, each with its evidence as `file:line`: **wrong** (t
 issue describes) · **already done** · **bad assumption** (it rests on something untrue) · **too big** (more
 than one pull request's worth: the next section).
 
+🔴 **The why names the one fact the verdict rests on, marked with how you know it:** `(measured)` where you
+ran something, `(read)` where you saw it in the code or the issue, `(unchecked)` otherwise. A reader weighs
+a verdict by that, never by its tone.
+
 🔴 **Test "already done" by the idea, not by the issue's words, and name where you looked.** An issue speaks
 its reporter's words and the code speaks its own, so a search for the issue's words finds nothing and reads
 as *not built*: an absence dressed up as a measurement.
