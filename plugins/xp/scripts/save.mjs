@@ -424,33 +424,50 @@ export function scoreRefusal(pending, { config = configDir(), now = new Date() }
 // The card
 // ---------------------------------------------------------------------------------------------------
 
-const WIDTH = 50;
-const RULE = '─'.repeat(WIDTH);
-const width = (s) => [...s].length;
-const spread = (left, right) => `${left}${' '.repeat(Math.max(2, WIDTH - width(left) - width(right)))}${right}`;
-const cut = (s, n) => (width(s) > n ? `${[...s].slice(0, n - 1).join('')}…` : s);
+// The card reads the same in a terminal and in the desktop app, which squeezes every run of spaces to one,
+// sets the text in a proportional font and wraps it at its box's edge (field notes, 2026-11-25). So it is
+// laid out one fact a line, each opening with an emoji or a word as its marker, nothing lined up with
+// spaces and no rule across it, every line within CARD_WIDTH columns as a terminal counts them, but for a
+// reason a quest wasn't counted, which is kept whole and wraps as any prose does.
+
+/** The widest a card's line may be, in a terminal's columns, with room to spare in the app's box. */
+export const CARD_WIDTH = 48;
+const PICTURE = /\p{Extended_Pictographic}/u;
+/** A line's width in a terminal's columns: a pictograph takes two, a joiner or a variation selector none. */
+export const columns = (s) => [...s].reduce((n, ch) => n + (PICTURE.test(ch) ? 2 : /[‍︎️]/.test(ch) ? 0 : 1), 0);
+/** `s` cut to `n` columns, with … where it was cut. */
+const cut = (s, n) => {
+  if (columns(s) <= n) return s;
+  let out = '';
+  for (const ch of s) {
+    if (columns(`${out}${ch}…`) > n) break;
+    out += ch;
+  }
+  return `${out}…`;
+};
+/** Parts joined by ` · ` into lines that each open with `marker` and fit the card. */
+function wrap(marker, parts) {
+  const rows = [];
+  let row = '';
+  for (const p of parts) {
+    const next = row ? `${row} · ${p}` : `${marker} ${p}`;
+    if (row && columns(next) > CARD_WIDTH) {
+      rows.push(row);
+      row = `${marker} ${p}`;
+    } else row = next;
+  }
+  if (row) rows.push(row);
+  return rows;
+}
 const badge = (id) => ACHIEVEMENTS.achievements.find((a) => a.id === id);
 
 /** A level's progress bar: ten blocks, filled by how far `xp` is from this level's floor to the next. */
 export const bar = (xp) => barFor(xp, TITLES);
 
-/** The XP lines: each earned line's label and points, wrapped under `XP`, with the total at the right. */
+/** The XP lines: the total, then each earned line's label and points. */
 function xpLines(entry) {
   const parts = XP_TABLE.lines.filter((l) => entry.earned?.[l.id]).map((l) => `${l.label} ${entry.earned[l.id]}`);
-  if (!parts.length) parts.push('nothing this time');
-  const rows = [];
-  let row = '';
-  for (const p of parts) {
-    if (row && width(`${row} · ${p}`) > WIDTH - 11) {
-      rows.push(row);
-      row = p;
-    } else row = row ? `${row} · ${p}` : p;
-  }
-  rows.push(row);
-  return rows.map((r, i) => {
-    const left = `${i === 0 ? 'XP' : '  '}        ${r}`;
-    return i === rows.length - 1 ? spread(left, `+${entry.xp}`) : left;
-  });
+  return wrap('⭐', [`+${entry.xp} XP`, ...(parts.length ? parts : ['nothing this time'])]);
 }
 
 /**
@@ -467,35 +484,46 @@ export function renderPlain({ entry }) {
   return `Recorded · ${parts.join(' · ')}`;
 }
 
-/** The level-complete card, for the player alone: a Stop hook's message, or a blocked prompt's reason. */
-export function renderCard({ entry, save, newly = [] }, { plain = false } = {}) {
+/** The line that ends a card where it was just earned: /xp:stats shows it again, in the app too. */
+export const AGAIN = '👉 /xp:stats shows this card again';
+
+/**
+ * The level-complete card, for the player alone: a Stop hook's message, or a blocked prompt's reason.
+ * `again` ends it with the line that says /xp:stats shows it again, and `level` shows the level it left you
+ * at; /xp:stats leaves both out, since it shows the level right below.
+ */
+export function renderCard({ entry, save, newly = [] }, { plain = false, again = true, level: showLevel = true } = {}) {
   if (plain) return renderPlain({ entry });
   const e = entry.evidence ?? {};
   const issue = entry.quest.split('#').pop();
-  const when = entry.minutes != null ? `${entry.class} · ${entry.minutes} min` : entry.class;
+  const when = [entry.class, ...(entry.minutes != null ? [`${entry.minutes} min`] : [])].join(' · ');
   const out = [];
   if (entry.ended === 'not-counted') {
-    out.push(spread('QUEST NOT COUNTED', when), `#${issue} → PR #${entry.pr}`, RULE);
-    for (const why of e.not_counted ?? []) out.push(`not counted: ${why}`);
+    out.push(`🏁 QUEST NOT COUNTED · ${when}`, `#${issue} → PR #${entry.pr}`);
+    // A reason is kept whole, never cut: it is the one thing this card has to say.
+    for (const why of e.not_counted ?? []) out.push(`✗ ${why}`);
+    if (again) out.push('👉 /xp:stats shows where you stand');
     return out.join('\n');
   }
-  out.push(spread('LEVEL COMPLETE', when));
+  out.push(`🏁 LEVEL COMPLETE · ${when}`);
   if (entry.ended === 'refused') {
-    out.push(`#${issue} · turned down at the challenge: ${e.refused}`, RULE, '✓ pick ✓ challenge · you agreed');
+    out.push(`#${issue} turned down at the challenge`, `❎ ${e.refused} · you agreed`, '✓ pick ✓ challenge');
   } else {
-    out.push(`${cut(`#${issue} ${entry.title ?? ''}`.trim(), WIDTH - 2)} → draft PR #${entry.pr}`, RULE);
+    out.push(cut(`#${issue} ${entry.title ?? ''}`.trim(), CARD_WIDTH), `→ draft PR #${entry.pr}`);
     const marks = STAGES.map((s) => `${(e.stages ?? []).includes(s) ? '✓' : '·'} ${s}`);
     out.push(marks.slice(0, 5).join(' '), marks.slice(5).join(' '));
-    out.push(`tests     ${e.red_first ? `${e.red_first} seen failing first` : 'none seen failing first'}`);
-    out.push(`review    ${e.stop ?? 'none'}${e.stop ? ` · ${e.fixed ?? 0} fixed · ${e.written ?? 0} written down` : ''}`);
-    if (e.diff) out.push(`diff      +${e.diff.additions} −${e.diff.deletions} in ${e.diff.files} file${e.diff.files === 1 ? '' : 's'}`);
+    out.push(`🧪 tests: ${e.red_first ? `${e.red_first} seen failing first` : 'none seen failing first'}`);
+    out.push(...wrap('🔁', [e.stop ? `review: ${e.stop}` : 'review: none', ...(e.stop ? [`${e.fixed ?? 0} fixed`, `${e.written ?? 0} written down`] : [])]));
+    if (e.diff) out.push(`📐 diff: +${e.diff.additions} −${e.diff.deletions} in ${e.diff.files} file${e.diff.files === 1 ? '' : 's'}`);
   }
-  out.push(RULE, ...xpLines(entry));
-  if (entry.ended === 'refused' && !entry.earned?.wise_refusal) out.push("          this issue's refusal already counted once");
-  const { level, title, next } = levelOf(save.xp);
-  out.push(`Lv ${level} ${title}  ${bar(save.xp)}  ${save.xp} / ${next}`);
-  const names = newly.map(badge).filter(Boolean).map((a) => `${a.badge} ${a.name}`);
-  if (names.length) out.push(`unlocked  ${names.join(' · ')}`);
+  out.push(...xpLines(entry));
+  if (entry.ended === 'refused' && !entry.earned?.wise_refusal) out.push("⭐ this issue's refusal already counted once");
+  if (showLevel) {
+    const { level, title, next } = levelOf(save.xp);
+    out.push(`📈 Lv ${level} ${title} · ${save.xp} / ${next}`, `📈 ${bar(save.xp)} ${next - save.xp} to go`);
+  }
+  for (const a of newly.map(badge).filter(Boolean)) out.push(`🏆 unlocked: ${a.badge} ${a.name}`);
+  if (again) out.push(AGAIN);
   return out.join('\n');
 }
 
@@ -508,28 +536,33 @@ const ENDED = { 'turned-in': 'turned in', refused: 'turned down', 'not-counted':
 const questLine = (q, plain) => [q.date, String(q.quest).replace(/^github:/, ''), ENDED[q.ended] ?? q.ended, ...(plain ? [] : [`+${q.xp}`])].join(' · ');
 
 /**
- * Where you stand, as lines, one fact a line (/xp:stats, D44). With flavour on: level, title and XP, the
+ * Where you stand, as lines, one fact a line (/xp:stats, D44), opening with the last quest's card. Then,
+ * with flavour on: level, title and XP, the
  * bar to the next level, your class beside what it does, each badge, and the last five quests. With
  * flavour off (`plain`): what your class does, how many quests ended how, and the last five, with no
  * score. `klass` is your class's settings, read from your preferences.
  */
 export function stats(save, { plain = false, klass = null } = {}) {
   const last = save.quests.slice(-5).reverse();
+  // It opens with the last quest's card: in the desktop app a Stop hook's card folds out of sight, while
+  // the answer to a blocked prompt, as this one is, shows at once.
+  const latest = save.quests.at(-1);
+  const opening = latest ? [renderCard({ entry: latest, save, newly: latest.unlocked ?? [] }, { plain, again: false, level: false }), ''] : [];
   if (plain) {
     const count = (ended) => save.quests.filter((q) => q.ended === ended).length;
-    const out = klass ? [klass.plain] : [];
+    const out = [...opening, ...(klass ? [klass.plain] : [])];
     out.push(`Quests recorded: ${count('turned-in')} turned in, ${count('refused')} turned down`);
     for (const q of last) out.push(questLine(q, true));
     return out;
   }
   const { level, title, next } = levelOf(save.xp);
-  const out = [`📈 Lv ${level} ${title} · ${save.xp} XP · ${next - save.xp} to Lv ${level + 1}`, `${bar(save.xp)} ${save.xp} / ${next}`];
+  const out = [...opening, `📈 Lv ${level} ${title} · ${save.xp} XP · ${next - save.xp} to Lv ${level + 1}`, `📈 ${bar(save.xp)} ${save.xp} / ${next}`];
   if (klass) out.push(`${iconOf(klass.class)} ${klass.class} · ${klass.plain}`);
   const got = ACHIEVEMENTS.achievements.filter((x) => save.achievements[x.id]);
   if (!got.length) out.push('🏆 No achievement yet');
   for (const x of got) out.push(`🏆 ${x.badge} ${x.name}, ${save.achievements[x.id]}`);
   out.push(last.length ? '📒 Last quests:' : '📒 No quest scored yet.');
-  for (const q of last) out.push(questLine(q, false));
+  for (const q of last) out.push(`· ${questLine(q, false)}`);
   return out;
 }
 

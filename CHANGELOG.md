@@ -4,6 +4,23 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.18
+
+- **The card reads the same in a terminal and in the desktop app.** The app squeezes runs of spaces, sets
+  the card in a proportional font and wraps it at its box's edge, so the card is now one fact a line, each
+  opening with an emoji or a word as its marker, with nothing lined up by spaces, no rule across it, and
+  every line within 48 columns; only a reason a quest wasn't counted is kept whole and wraps. The save
+  file and the scoring are as they were.
+- **`/xp:stats` opens with the last quest's card.** In the desktop app a card at a turn's end folds into
+  a notice, while a blocked prompt's answer shows at once: `/xp:stats` is the one obvious step to see it.
+  Each card ends by saying so.
+- **The status line is a terminal feature:** the desktop app shows none, and the docs say `/xp:stats` is
+  the way to see where you stand there.
+- **The knight's and the custom class's icons keep the space after them in a terminal.** The shield and
+  the wrench default to text, which Windows Terminal draws two cells wide but advances one, so the
+  knight's name ran into its icon. Each now carries U+FE0F, which asks for the emoji, as the gate badge's
+  shield already did.
+
 ## 0.1.17
 
 - **A pull request opened through PowerShell is scored too.** The game's hook listened for `gh pr create`

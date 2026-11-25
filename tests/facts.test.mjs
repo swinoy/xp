@@ -658,8 +658,8 @@ describe('facts.mjs: flavour changes the words, and nothing else (D42)', () => {
   });
 
   it("says the class's icon and name with flavour on, and its plain line instead with flavour off", () => {
-    assert.equal(read(root, configWith('---\nclass: knight\n---\n')).say.class, '🛡 knight');
-    assert.equal(read(root, configWith('---\nclass: custom\n---\n')).say.class, '🛠 custom');
+    assert.equal(read(root, configWith('---\nclass: knight\n---\n')).say.class, '🛡️ knight');
+    assert.equal(read(root, configWith('---\nclass: custom\n---\n')).say.class, '🛠️ custom');
     assert.deepEqual(read(root, configWith('---\nclass: scout\nflavour: off\n---\n')).say, {
       flavour: 'off',
       class: 'waits only at the push · no review loop',

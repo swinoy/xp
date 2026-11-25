@@ -241,7 +241,10 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 4. **The agent plays blind** (D40). No text the model reads and no script it runs names XP, levels,
    achievements, `game/` or the scorer, and `tests/blind.test.mjs` proves it. The card reaches you as a
    Stop hook's message, or as the reason of the `agree` the hook blocks, which the model never sees, so it
-   can't chase points, for example by refusing work to earn a Wise Refusal.
+   can't chase points, for example by refusing work to earn a Wise Refusal. `/xp:stats` opens with the last
+   card, since the desktop app folds a Stop hook's message out of sight and shows a blocked prompt's reason
+   at once; the card is laid out one fact a line, with no columns lined up by spaces, so it reads the same in
+   a terminal and in the app.
 
 ## The guards (Level 1)
 

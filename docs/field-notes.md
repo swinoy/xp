@@ -422,6 +422,27 @@ scratch folder, never committed, whose hooks sent the cards the scorer had drawn
   under the input box of a terminal session, after a SessionStart hook had copied the script there from
   the plugin.
 
+The author looked again the same day, once the card was laid out one fact a line: in the desktop app
+(2.1.330), in the same scratch folder, and in Windows Terminal (2.1.332), on the sandbox's knight quest
+resumed in the clean profile with xp loaded by `--plugin-dir`.
+
+- **A card laid out one fact a line reads the same in both.** In the app, the turned-in card's notice,
+  opened, showed each line after `Stop says:` with its marker, emoji, ✓ and ▰▱, and nothing wrapped.
+  `/xp:stats` showed at once, unfolded, in *A hook blocked your prompt*, the card on top and where you stand
+  below it, and folded to *Prompt blocked by a hook* only after the next prompt; the hook answered it even
+  though the app, with xp not loaded there, said the command didn't exist. `agree` showed the refusal card
+  at once. In the terminal, `/xp:stats` printed `UserPromptSubmit operation blocked by hook:`, then the
+  card and where you stand, in the hook's yellow, line for line.
+- **The desktop app folds a PostToolUse hook's message into the tool's step.** A `systemMessage` from a
+  PostToolUse hook on a shell command showed only in the step's closed summary, *Printed hi, received a
+  notice ›*. A pointer to the card there would be as hidden as the card, so xp's hook answers nothing on
+  PostToolUse.
+- **In Windows Terminal, a pictograph that defaults to text covers the space after it.** The knight's
+  shield (U+1F6E1) printed as `🛡knight` in the quest's header and in the status line: drawn two cells
+  wide, advanced one. 🏹, 💾 and the card's markers, emoji by default, kept their space. U+FE0F after the
+  shield asks for the emoji, two cells wide, as the gate badge's shield already had, so the knight's and
+  the custom class's icons now carry it; the terminal hasn't shown them since.
+
 ## A whole quest, on the sandbox repo
 
 Level 1's clear run, in the clean profile: `/xp:quest 1` on `swinoy/xp-demo`, in auto mode, on Claude

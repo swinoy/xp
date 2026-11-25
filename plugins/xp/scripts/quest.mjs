@@ -30,7 +30,7 @@
 //   waits after the plan, after the gate and at the push · 2 review rounds · this quest only
 //
 //   WAITS: plan, gate, push
-//   QUEST #12 · add a dark-mode toggle · 🛡 knight · this quest only
+//   QUEST #12 · add a dark-mode toggle · 🛡️ knight · this quest only
 //
 // The class (D42) is the one `--class` names, played for this quest only; for a quest it resumes, the one
 // named when it began, where one was; otherwise your preferences'. A class named for the quest goes in its
@@ -183,7 +183,7 @@ export function readTitle(text) {
 
 /**
  * The lines START ends with: the checkpoints this class waits at, then the run's header, in the flavour's
- * words: `QUEST #12 · <title> · 🛡 knight` with flavour on, and off, the title over the class's plain line.
+ * words: `QUEST #12 · <title> · 🛡️ knight` with flavour on, and off, the title over the class's plain line.
  */
 export function headerLines({ issue, title, settings, say }) {
   const waits = Object.entries(settings.waits).filter(([, on]) => on).map(([at]) => at);

@@ -176,10 +176,10 @@ played as another (D8).
 
 | Class | Save point 1, after the plan | Save point 2, after the gate | Final boss, the push | Review loop |
 |---|---|---|---|---|
-| 🛡 **Knight**: cautious, slow on purpose | waits | waits | waits | 2 fix rounds, strictest level |
+| 🛡️ **Knight**: cautious, slow on purpose | waits | waits | waits | 2 fix rounds, strictest level |
 | 🏹 **Ranger**: shows its work, waits once | shows, carries on | shows, carries on | waits | 1 fix round, thorough level |
 | 🔭 **Scout**: for work you'll read yourself | shows, carries on | shows, carries on | waits | off |
-| 🛠 **Custom**: your own mix | your pick | your pick | waits | your pick |
+| 🛠️ **Custom**: your own mix | your pick | your pick | waits | your pick |
 
 **Classes, not difficulty levels.** A difficulty is a ladder, so the careful class would read as easy
 mode and the one with no review loop as the one to brag about. A class is a style, not a rung: every
@@ -257,22 +257,27 @@ save file can't disagree with itself.
 ### The level-complete card (example values)
 
 ```text
-LEVEL COMPLETE                          ranger · 47 min
-#12 add a dark-mode toggle → draft PR #31
-──────────────────────────────────────────────
+🏁 LEVEL COMPLETE · ranger · 47 min
+#12 add a dark-mode toggle
+→ draft PR #31
 ✓ pick ✓ challenge ✓ plan ✓ build ✓ gate
 ✓ docs ✓ sync ✓ review ✓ turn-in
-tests     4 added, all seen failing first
-review    converged after 1 fix round
-          3 fixed · 1 written down
-diff      +142 −38 in 7 files
-──────────────────────────────────────────────
-XP        quest 100 · red first 40 · converged 30
-          small diff 20 · docs 10              +200
-Lv 4 Journeyman  ▰▰▰▱▱▱▱▱▱▱  520 / 700
-unlocked  Red to Green
-side quest 1 ready: the finding written down today
+🧪 tests: 4 seen failing first
+🔁 review: converged · 3 fixed · 1 written down
+📐 diff: +142 −38 in 7 files
+⭐ +200 XP · quest 100 · red first 40
+⭐ converged 30 · small diff 20 · docs 10
+📈 Lv 4 Journeyman · 520 / 700
+📈 ▰▰▰▱▱▱▱▱▱▱ 180 to go
+🏆 unlocked: 🟢 Red to Green
+👉 /xp:stats shows this card again
 ```
+
+One fact a line, each with its marker, nothing lined up with spaces and no rule across it, every line
+within 48 columns: the desktop app squeezes runs of spaces, sets the card in a proportional font and wraps
+it at its box's edge, so a card laid out in columns breaks there
+([field-notes.md](field-notes.md#hooks-and-skills-as-the-game-will-use-them)). In a terminal it prints
+under the reply. In the desktop app it folds into a notice you open, so `/xp:stats` opens with it, unfolded.
 
 ### Achievements: the first eight
 
@@ -351,7 +356,8 @@ per stage, and your XP. The second with flavour off: where the class waits, the 
 small script that setup offers to install where you have no status line yet; it reads a few small files
 and never runs git. A hook keeps it in xp's data folder, which survives an update (D43). Claude Code's
 status line is a stable feature, so this comes before the early-access progress band. It shows in a
-terminal, under the input box; the desktop app shows no status line.
+terminal, under the input box; the desktop app shows no status line, so there `/xp:stats` is the way to see
+where you stand.
 
 ### The save file
 

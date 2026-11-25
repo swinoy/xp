@@ -100,7 +100,7 @@ describe('quest.mjs start', () => {
     writeFileSync(join(r.config, 'xp', 'preferences.md'), '---\nclass: scout\n---\n');
     const s = run(r, ['start', '--root', r.dir, '--issue', '7', '--class', 'Knight', '--session', SESSION], 'Migrate the store\n');
     assert.equal(s.status, 0, s.stderr);
-    assert.deepEqual(s.stdout.split('\n').slice(1), ['WAITS: plan, gate, push', 'QUEST #7 · Migrate the store · 🛡 knight · this quest only', '']);
+    assert.deepEqual(s.stdout.split('\n').slice(1), ['WAITS: plan, gate, push', 'QUEST #7 · Migrate the store · 🛡️ knight · this quest only', '']);
     assert.equal(ledger(r)[0].class, 'knight');
     const again = run(r, ['start', '--root', r.dir, '--issue', '7', '--session', OTHER], 'Migrate the store\n');
     assert.match(again.stdout, /· resumed ·[\s\S]*\nWAITS: plan, gate, push\n/, 'a resumed quest keeps the class named for it');

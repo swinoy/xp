@@ -1,6 +1,6 @@
 ---
 name: knight
-icon: 🛡
+icon: 🛡️
 wait_after_plan: on
 wait_after_gate: on
 review_loop: on

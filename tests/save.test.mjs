@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -14,6 +14,7 @@ import { after, describe, it } from 'node:test';
 import { read } from '../plugins/xp/scripts/ledger.mjs';
 import {
   ACHIEVEMENTS,
+  CARD_WIDTH,
   PREDICATES,
   Retry,
   SaveRefused,
@@ -21,6 +22,7 @@ import {
   addQuest,
   bar,
   cardFor,
+  columns,
   costOf,
   diffOf,
   levelOf,
@@ -172,12 +174,25 @@ describe('save.mjs scores a quest turned in, line by line', () => {
     );
     assert.deepEqual(entry.evidence.stages, ['pick', 'challenge', 'plan', 'build', 'gate', 'docs', 'sync', 'review', 'turn-in']);
     assert.deepEqual(s.calls, ['pr view 31 --repo demo/todo --json number,url,title,isDraft,state,headRefName,headRefOid,baseRefName,closingIssuesReferences,body'], 'one gh call');
-    assert.match(card, /^LEVEL COMPLETE {2,}ranger · 20 min$/m);
-    assert.match(card, /^#7 Clear every ticked to-do at once → draft PR #31$/m);
-    assert.match(card, /^XP {8}quest 100 · red first 20 · converged 30$/m);
-    assert.match(card, /^ {10}small diff 20 · gate saved 15 · docs 10 +\+195$/m);
-    assert.match(card, /^Lv 2 Apprentice {2}▰▰▰▰▰▰▱▱▱▱ {2}195 \/ 250$/m);
-    assert.match(card, /^unlocked {2}🎮 Press Start · 🧹 Clean Sweep · 🛡️ Saved by the Gate$/m);
+    assert.equal(card, [
+      '🏁 LEVEL COMPLETE · ranger · 20 min',
+      '#7 Clear every ticked to-do at once',
+      '→ draft PR #31',
+      '✓ pick ✓ challenge ✓ plan ✓ build ✓ gate',
+      '✓ docs ✓ sync ✓ review ✓ turn-in',
+      '🧪 tests: 2 seen failing first',
+      '🔁 review: converged · 1 fixed · 1 written down',
+      '📐 diff: +12 −1 in 3 files',
+      '⭐ +195 XP · quest 100 · red first 20',
+      '⭐ converged 30 · small diff 20 · gate saved 15',
+      '⭐ docs 10',
+      '📈 Lv 2 Apprentice · 195 / 250',
+      '📈 ▰▰▰▰▰▰▱▱▱▱ 55 to go',
+      '🏆 unlocked: 🎮 Press Start',
+      '🏆 unlocked: 🧹 Clean Sweep',
+      '🏆 unlocked: 🛡️ Saved by the Gate',
+      '👉 /xp:stats shows this card again',
+    ].join('\n'));
     const save = readSave(saveFile(s.config));
     assert.equal(save.xp, 195);
     assert.deepEqual(Object.keys(save.achievements), ['press-start', 'clean-sweep', 'saved-by-the-gate']);
@@ -193,7 +208,7 @@ describe('save.mjs scores a quest turned in, line by line', () => {
       const { entry, card } = score(quest({ view }));
       assert.equal(entry.ended, 'not-counted');
       assert.equal(entry.xp, 0);
-      assert.match(card, /^QUEST NOT COUNTED/);
+      assert.match(card, /^🏁 QUEST NOT COUNTED/);
       assert.match(card, why);
     }
     assert.equal(score(quest({ view: { closingIssuesReferences: [], body: 'Fixes #7' } })).entry.ended, 'turned-in', 'a closing keyword in the body counts');
@@ -319,8 +334,8 @@ describe('save.mjs scores a refusal you agreed with', () => {
     const r = refused();
     const { entry, card } = scoreRefusal(r.pending, { config: r.config, now: NOW });
     assert.deepEqual([entry.ended, entry.xp, entry.earned], ['refused', 50, { wise_refusal: 50 }]);
-    assert.match(card, /^#7 · turned down at the challenge: already done$/m);
-    assert.match(card, /^unlocked {2}🙅 Wise Refusal$/m);
+    assert.match(card, /^#7 turned down at the challenge\n❎ already done · you agreed$/m);
+    assert.match(card, /^🏆 unlocked: 🙅 Wise Refusal$/m);
     assert.deepEqual(read(r.ledger).slice(-2).map((x) => [x.kind, x.ended ?? null]), [['agreed', null], ['end', 'refused']]);
   });
 
@@ -344,6 +359,86 @@ describe('save.mjs scores a refusal you agreed with', () => {
     assert.equal(entry.xp, 0);
     assert.match(card, /this issue's refusal already counted once/);
     assert.equal(readSave(saveFile(first.config)).xp, 50);
+  });
+});
+
+describe('save.mjs: the card reads the same in a terminal and in the desktop app', () => {
+  // The app squeezes every run of spaces to one, sets the text in a proportional font and wraps at its
+  // box's edge (field notes): so no column lined up with spaces, no rule across the card, one fact a line
+  // with a marker, and every line within the card's width, but for a reason kept whole.
+  const MARKER = /^(?:\p{Extended_Pictographic}|[✓·→✗#])/u;
+  const problems = (card) => card.split('\n').flatMap((line, i) => {
+    const out = [];
+    if (/ {2,}/.test(line) || /^\s/.test(line)) out.push(`line ${i + 1} lines something up with spaces`);
+    if (/─{5,}/.test(line)) out.push(`line ${i + 1} is a rule`);
+    if (line && !MARKER.test(line)) out.push(`line ${i + 1} opens with no marker`);
+    if (!line.startsWith('✗') && columns(line) > CARD_WIDTH) out.push(`line ${i + 1} is ${columns(line)} columns wide`);
+    return out;
+  });
+  let controlPassed = false;
+
+  it('CONTROL: the old layout fires every check: aligned columns, a rule, no markers, too wide', () => {
+    const old = [
+      'LEVEL COMPLETE                          ranger · 47 min',
+      '#12 add a dark-mode toggle → draft PR #31',
+      '──────────────────────────────────────────────',
+      'tests     4 added, all seen failing first',
+      'Lv 4 Journeyman  ▰▰▰▱▱▱▱▱▱▱  520 / 700',
+    ].join('\n');
+    const found = problems(old).join('\n');
+    for (const want of [/line 1 lines something up/, /line 1 opens with no marker/, /line 1 is \d+ columns wide/, /line 3 is a rule/, /line 4 lines something up/, /line 5 lines something up/]) {
+      assert.match(found, want);
+    }
+    assert.equal(columns('🏁 ab'), 5, 'a pictograph takes two columns');
+    assert.equal(columns('🛡️ x'), 4, 'a variation selector takes none');
+    controlPassed = true;
+  });
+
+  it('every card passes: turned in with a long title, a refusal, one not counted, and what /xp:stats shows', () => {
+    assert.ok(controlPassed, 'its planted control did not pass first, so a clean result here would prove nothing');
+    const s = quest({ view: { title: 'A title long enough to run well past the edge of the card in the app' } });
+    const turnedIn = score(s).card;
+    assert.match(turnedIn, /^#7 A title long enough to run well past the edg…$/m, 'a long title is cut to the card');
+    const refusedConfig = scratch('xp-save-card-');
+    const refusalLedger = join(scratch('xp-save-card-ledger-'), 'receipts.jsonl');
+    writeFileSync(refusalLedger, [
+      { v: 1, at: t(0), kind: 'start', quest: 'q-20261124-120000-cccc', session: SESSION, branch: 'main', head: null, issue: 9, repo: 'github:demo/todo' },
+      { v: 1, at: t(2), kind: 'verdict', quest: 'q-20261124-120000-cccc', session: SESSION, branch: 'main', head: null, verdict: 'bad assumption' },
+    ].map((x) => JSON.stringify(x)).join('\n') + '\n');
+    const refusal = scoreRefusal({ v: 1, kind: 'refusal', session: SESSION, quest: 'q-20261124-120000-cccc', issue: 9, ledger: refusalLedger, verdict: 'bad assumption' }, { config: refusedConfig, now: NOW }).card;
+    const notCounted = score(quest({ view: { isDraft: false, headRefName: 'feat/7-other' } })).card;
+    assert.match(notCounted, /^✗ its head isn't the quest's branch, feat\/7-clear-done$/m, 'a reason is kept whole');
+    const shown = spawnSync(process.execPath, [SCRIPT, '--stats'], { encoding: 'utf8', env: { ...process.env, CLAUDE_CONFIG_DIR: s.config } }).stdout;
+    const [opening, rest] = shown.trim().split('\n\n');
+    for (const [name, card] of [['turned in', turnedIn], ['refusal', refusal], ['not counted', notCounted], ['the card /xp:stats opens with', opening]]) {
+      assert.deepEqual(problems(card), [], `${name}:\n${card}`);
+    }
+    // Below the card, the class's plain words are prose, which may wrap: nothing is lined up, and each line has its marker.
+    assert.deepEqual(problems(rest).filter((p) => !/columns wide/.test(p)), [], rest);
+    assert.equal(opening, turnedIn.split('\n').filter((l) => !/^(?:📈|👉)/u.test(l)).join('\n'), "/xp:stats opens with the last quest's card, without the level it shows below or the line that points to itself");
+  });
+
+  // A pictograph that defaults to text, such as the knight's shield, is drawn two cells wide by Windows
+  // Terminal but advanced one, so it covers the space after it (field notes). U+FE0F after it asks for the
+  // emoji, two cells: every one the game draws, from its data or its scripts, carries it.
+  const narrow = (text) => [...text.matchAll(/\p{Extended_Pictographic}(?!️)/gu)].map((m) => m[0]).filter((c) => !/\p{Emoji_Presentation}/u.test(c));
+  let narrowControlPassed = false;
+
+  it('CONTROL: a shield or a wrench without U+FE0F is caught, and with it, or an emoji by default, is not', () => {
+    assert.deepEqual(narrow('QUEST #7 · \u{1F6E1} knight · \u{1F6E0} custom'), ['\u{1F6E1}', '\u{1F6E0}']);
+    assert.deepEqual(narrow('\u{1F6E1}️ knight · \u{1F6E0}️ custom · 🏹 ranger · 🔭 scout · 💾 Save point · ✓ pick'), []);
+    narrowControlPassed = true;
+  });
+
+  it('every pictograph the game draws takes the two cells a terminal gives it, so none covers the space after it', () => {
+    assert.ok(narrowControlPassed, 'its planted control did not pass first, so a clean result here would prove nothing');
+    const files = [
+      ...['classes', 'game'].flatMap((dir) => readdirSync(join(PLUGIN, dir)).map((f) => join(PLUGIN, dir, f))),
+      ...['save.mjs', 'statusline.mjs', 'quest.mjs'].map((f) => join(PLUGIN, 'scripts', f)),
+      join(PLUGIN, 'hooks', 'game.mjs'),
+    ];
+    const found = files.flatMap((f) => narrow(readFileSync(f, 'utf8')).map((c) => `${f}: U+${c.codePointAt(0).toString(16).toUpperCase()}`));
+    assert.deepEqual(found, []);
   });
 });
 
@@ -431,7 +526,7 @@ describe('save.mjs: its command line only reads', () => {
     assert.equal(stats.status, 0, stats.stderr);
     assert.match(stats.stdout, /^📈 Lv 2 Apprentice · 195 XP · 55 to Lv 3$/m);
     assert.match(stats.stdout, /^🏹 ranger · waits only at the push · 1 review round$/m);
-    assert.match(stats.stdout, /^\d{4}-\d{2}-\d{2} · demo\/todo#7 · turned in · \+195$/m);
+    assert.match(stats.stdout, /^· \d{4}-\d{2}-\d{2} · demo\/todo#7 · turned in · \+195$/m);
     assert.ok(!/ {2}/.test(stats.stdout), 'one fact a line, with no runs of spaces to line anything up');
     assert.equal(cli(s.config, '--check').status, 0);
     assert.equal(readFileSync(saveFile(s.config), 'utf8'), bytes);

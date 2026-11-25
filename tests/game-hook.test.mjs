@@ -188,7 +188,7 @@ describe('the game hook scores a pull request at the end of the turn that opened
     hook(created(q, CREATE.replace('{dir}', q.dir)), { config: q.config });
     assert.equal(readJson(join(q.config, 'xp', 'pending', `${SESSION}-score.json`)).class, 'knight');
     const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: [{ match: '^pr view 31 ', stdout: JSON.stringify(VIEW(q.head)) }] });
-    assert.match(output(stop).systemMessage, /^LEVEL COMPLETE {2,}knight · \d+ min$/m);
+    assert.match(output(stop).systemMessage, /^🏁 LEVEL COMPLETE · knight · \d+ min$/m);
     assert.equal(JSON.parse(readFileSync(join(q.config, 'xp', 'save.json'), 'utf8')).quests[0].class, 'knight');
   });
 
@@ -215,10 +215,10 @@ describe('the game hook scores a pull request at the end of the turn that opened
     assert.equal(stop.status, 0, stop.stderr);
     const out = output(stop);
     assert.deepEqual(Object.keys(out), ['systemMessage']);
-    assert.match(out.systemMessage, /^LEVEL COMPLETE/);
-    assert.match(out.systemMessage, /→ draft PR #31/);
-    assert.match(out.systemMessage, /^XP {8}quest 100 · converged 30$/m);
-    assert.match(out.systemMessage, /^ {10}small diff 20 +\+150$/m);
+    assert.match(out.systemMessage, /^🏁 LEVEL COMPLETE/);
+    assert.match(out.systemMessage, /^→ draft PR #31$/m);
+    assert.match(out.systemMessage, /^⭐ \+150 XP · quest 100 · converged 30$/m);
+    assert.match(out.systemMessage, /^⭐ small diff 20$/m);
     assert.deepEqual(stop.gh, [`pr view 31 --repo demo/todo --json number,url,title,isDraft,state,headRefName,headRefOid,baseRefName,closingIssuesReferences,body`], 'one gh call');
     assert.equal(existsSync(waiting), false);
     assert.equal(readJson(join(q.config, 'xp', 'save.json')).xp, 150);
@@ -266,7 +266,7 @@ describe('the game hook scores a pull request at the end of the turn that opened
     hook(viaPs(q, `Set-Location -Path '${q.dir}'; gh pr create --draft --base main --head feat/7-clear --title "Clear every ticked to-do at once" --body-file body.md`), { config: q.config });
     assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'pr').map((r) => [r.quest, r.number, r.branch, r.base]), [[q.quest, 31, 'feat/7-clear', 'main']]);
     const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: [{ match: '^pr view 31 ', stdout: JSON.stringify(VIEW(q.head)) }] });
-    assert.match(output(stop).systemMessage, /^LEVEL COMPLETE/);
+    assert.match(output(stop).systemMessage, /^🏁 LEVEL COMPLETE/);
   });
 
   it('reads PowerShell as PowerShell: cd and its aliases, the call operator, gh.exe, and a mention that opens nothing', () => {
@@ -314,7 +314,7 @@ describe('the game hook answers the very next prompt after a refusing verdict', 
     assert.deepEqual(Object.keys(out), ['decision', 'reason', 'hookSpecificOutput']);
     assert.equal(out.decision, 'block');
     assert.deepEqual(out.hookSpecificOutput, { hookEventName: 'UserPromptSubmit', suppressOriginalPrompt: true });
-    assert.match(out.reason, /^LEVEL COMPLETE[\s\S]*turned down at the challenge: already done[\s\S]*wise refusal 50/);
+    assert.match(out.reason, /^🏁 LEVEL COMPLETE[\s\S]*turned down at the challenge\n❎ already done · you agreed[\s\S]*wise refusal 50/);
     const save = readFileSync(join(q.config, 'xp', 'save.json'), 'utf8');
     assert.deepEqual(read(q.ledger).slice(-2).map((x) => x.kind), ['agreed', 'end']);
 
@@ -341,7 +341,7 @@ describe('the game hook answers the very next prompt after a refusing verdict', 
 describe('the game hook answers /xp:stats itself (D44)', () => {
   const save = (config) => {
     mkdirSync(join(config, 'xp'), { recursive: true });
-    writeFileSync(join(config, 'xp', 'save.json'), JSON.stringify({ version: 1, xp: 520, achievements: { 'press-start': '2026-11-02' }, quests: [{ quest: 'github:demo/todo#12', id: 'q-20261125-101500-a1b2', ended: 'turned-in', xp: 200, date: '2026-11-25' }] }));
+    writeFileSync(join(config, 'xp', 'save.json'), JSON.stringify({ version: 1, xp: 520, achievements: { 'press-start': '2026-11-02' }, quests: [{ quest: 'github:demo/todo#12', id: 'q-20261125-101500-a1b2', ended: 'turned-in', class: 'ranger', pr: 31, title: 'Add a dark-mode toggle', xp: 200, earned: { turned_in: 100, red_first: 40, converged: 30, small_diff: 20, docs: 10 }, date: '2026-11-25', evidence: { stages: ['pick', 'challenge'], red_first: 4, stop: 'converged', fixed: 3, written: 1, diff: { additions: 142, deletions: 38, files: 7 } } }] }));
   };
 
   it('blocks the prompt with where you stand as its reason, so no model turn runs, and starts no process', () => {
@@ -355,7 +355,8 @@ describe('the game hook answers /xp:stats itself (D44)', () => {
     assert.equal(out.hookSpecificOutput.suppressOriginalPrompt, true);
     assert.match(out.reason, /^📈 Lv 4 Journeyman · 520 XP · 180 to Lv 5$/m);
     assert.match(out.reason, /^🏆 🎮 Press Start, 2026-11-02$/m);
-    assert.match(out.reason, /^2026-11-25 · demo\/todo#12 · turned in · \+200$/m);
+    assert.match(out.reason, /^· 2026-11-25 · demo\/todo#12 · turned in · \+200$/m);
+    assert.match(out.reason, /^🏁 LEVEL COMPLETE · ranger/, 'it opens with the last quest\'s card, which the app shows unfolded');
     assert.deepEqual(r.spawned, []);
   });
 
@@ -365,7 +366,7 @@ describe('the game hook answers /xp:stats itself (D44)', () => {
     save(config);
     writeFileSync(join(config, 'xp', 'preferences.md'), '---\nflavour: off\n---\n');
     const plain = output(hook(ev('UserPromptSubmit', { prompt: '  /xp:stats please' }), { config })).reason;
-    assert.equal(plain, 'waits only at the push · 1 review round\nQuests recorded: 1 turned in, 0 turned down\n2026-11-25 · demo/todo#12 · turned in');
+    assert.equal(plain, 'Recorded · #12 → draft PR #31 · 4 tests seen failing first · review converged · +142 −38\n\nwaits only at the push · 1 review round\nQuests recorded: 1 turned in, 0 turned down\n2026-11-25 · demo/todo#12 · turned in');
   });
 
   it('leaves a prompt that only mentions it to the model, and a refusal waiting for its answer waits on', () => {

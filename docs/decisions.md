@@ -523,7 +523,8 @@ A hook answers `/xp:stats`, so the model never sees your XP; until now the docs 
 start it. `side-quest` can be started by you or by Claude, and holds no XP words.
 
 **Why:** stats is the one skill whose whole output is the score, and a skill the model can start puts its
-text in front of the model (D40). Measured, a prompt a hook blocks shows the hook's answer and starts no
+text in front of the model (D40). It opens with the last quest's card: in the desktop app a Stop hook's card
+folds out of sight, while a blocked prompt's reason shows at once (field notes, 2026-11-25). Measured, a prompt a hook blocks shows the hook's answer and starts no
 model turn ([field-notes.md](field-notes.md#hooks-and-skills-as-the-game-will-use-them)).
 
 ## D45 · Zero-config: facts live in the clone until a pull request
