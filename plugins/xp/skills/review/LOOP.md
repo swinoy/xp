@@ -136,14 +136,14 @@ ninth; the user's own stop.
 
 ## §6 · The register's rule: filed or written down
 
-This section is the only copy; `xp:turn-in` follows it. A finding triaged mistaken is never registered.
-Under `settings.file_findings` (`medium` until Level 2), a finding with a user-visible or data-integrity
-consequence becomes an **issue**, drafted with `xp:scribe`; everything else is **written down**, ranked by
-what it does (a lost row beats a wrong label beats an awkward name). File a few issues per run at most; the
-rest are written down, not dropped. An `Added:` criterion the agent didn't mark MET is a row too, marked
-*added*: written down, never filed, since the issue never asked for it. 🔴 **Each issue and each write waits
-for the typed OK** that `xp:turn-in` holds. Written down means `facts.backlog`, through the script, never by
-hand:
+This section is the only copy; `xp:turn-in` follows it. A finding triaged mistaken is never registered. A
+finding with a user-visible or data-integrity consequence, at least as severe as `settings.file_findings`
+(`off` files none), becomes an **issue**, drafted with `xp:scribe`; everything else is **written down**,
+ranked by what it does (a lost row beats a wrong label beats an awkward name). File a few issues per run at
+most; the rest are written down, not dropped. An `Added:` criterion the agent didn't mark MET is a row too,
+marked *added*: written down, never filed, since the issue never asked for it. 🔴 **Each issue and each
+write waits for the typed OK** that `xp:turn-in` holds. Written down means `facts.backlog`, through the
+script, never by hand:
 
 ```bash
 KIT="<the KIT step 1 printed>"; ROOT="$(git rev-parse --show-toplevel)"

@@ -1,7 +1,7 @@
 ---
 name: quest
-description: Take one GitHub issue to a draft pull request through every stage, in order: xp:challenge, xp:plan, xp:build, the gate stage, xp:docs, xp:sync, xp:review and xp:turn-in. With a number it plays that issue; with none it recommends one from the repo's queue and waits for your pick; with a line of text it writes that up as a new issue first, created only on your OK. Plain words, and the ranger's settings until Level 2: both checkpoints show their result and carry on, and only the push waits for your typed OK. Only a person starts it.
-argument-hint: "[<issue number> [instructions] | <a line describing new work>]"
+description: Take one GitHub issue to a draft pull request through every stage, in order: xp:challenge, xp:plan, xp:build, the gate stage, xp:docs, xp:sync, xp:review and xp:turn-in. With a number it plays that issue; with none it recommends one from the repo's queue and waits for your pick; with a line of text it writes that up as a new issue first, created only on your OK. It plays as your class, or as the one you name after the number (`12 knight`): the class decides which checkpoints wait for your go, and the push always waits for your typed OK. Only a person starts it.
+argument-hint: "[<issue number> [class] [instructions] | <a line describing new work>]"
 disable-model-invocation: true
 ---
 
@@ -18,6 +18,9 @@ can run. Say back what you read, then type the number you resolved into each com
 - **Nothing:** pick an issue from the queue (step 2).
 - **A number,** with or without `#`: that issue. Anything after it is the user's own instruction: reprint it
   word for word before each stage it bears on, as step 3 says, never in a skill's arguments.
+- **A class right after the number** (`knight`, `ranger`, `scout`, `custom`), alone or set off by a comma, a
+  colon or a full stop (`12 knight`, `12 scout, keep it small`), plays this quest as that class. 🔴 A class
+  word that runs on into a sentence is the instruction's: `12 scout the helpers first` plays your own class.
 - **Anything else** describes new work, which becomes an issue on the user's OK first:
   `${CLAUDE_SKILL_DIR}/STOPS.md` (beside this file) says how.
 
@@ -37,14 +40,12 @@ else OUT="$(node "$KIT/scripts/facts.mjs" --root "$ROOT" 2>&1)"; FACTS=$?
 🔴 **Read the `ROOT:` line first:** it is the repo the command ran in. If that isn't the project you were
 asked about, `cd` there in the same command as the block and run it again.
 
-- **`NO PLUGIN ROOT`**: the plugin's path didn't reach the shell, which is common and doesn't mean xp is
-  missing. This file's path ends `…/skills/quest/SKILL.md`: drop those three segments, put what is left
-  into `KIT=`, and run the block again. Never a path from anywhere else.
+- **`NO PLUGIN ROOT`**: common, and xp isn't missing. This file's path ends `…/skills/quest/SKILL.md`: put
+  what is left without those three segments into `KIT=` and run the block again, never a path from elsewhere.
 - **`FACTS EXIT: 2`**, no facts yet: read `${CLAUDE_PLUGIN_ROOT}/skills/setup/FIRST-RUN.md` and follow it.
 - **`NO REPO`**, **`3`** or any other exit: quote it and stop (rule 2). The facts are never yours to write.
-- **`FACTS EXIT: 0`**: the rest is JSON. You need `facts.queue`, `facts.protected_paths` and `settings`;
-  never open the facts file yourself. `ORIGIN:` must name a GitHub repository, where every quest ends as a
-  pull request (D4); anything else, quote it and stop.
+- **`FACTS EXIT: 0`**: JSON; you need `facts.queue` and `facts.protected_paths`, and never open the facts
+  file yourself. `ORIGIN:` must name a GitHub repository (D4); anything else, quote it and stop.
 
 ## 2 · The issue
 
@@ -55,17 +56,19 @@ asked about, `cd` there in the same command as the block and run it again.
   in this conversation, use that and say so. 🔴 **Confirm it by its own number:** a read that fails, a
   different number or a closed issue, say so and stop. Never play an issue found anywhere else.
 
-Then start it, with the number you confirmed and the `KIT` and `ROOT` step 1 printed, as one command:
-`KIT="<KIT>"; ROOT="<ROOT>"; node "$KIT/scripts/quest.mjs" start --root "$ROOT" --issue <n> --session "${CLAUDE_SESSION_ID}"; echo "QUEST EXIT: $?"`
-Exit 0 prints `· started`, or `· resumed` and a `NEXT:` stage for an earlier run that never ended: read
-`STOPS.md` before anything else, and go on from NEXT. Exit 4 goes on unrecorded; 2 or 3, quote it and stop.
+Then start it as one command, with the number you confirmed, `--class <class>` after it only where one was
+typed, the `KIT` and `ROOT` step 1 printed, and the issue's title between the markers:
 
-Then print the run's header, with the ranger's settings, built in until Level 2, and the map under it:
-
-```text
-#<n> · <title>
-waits only at the push · <settings.fix_rounds> review round
+```bash
+KIT="<KIT>"; ROOT="<ROOT>"; node "$KIT/scripts/quest.mjs" start --root "$ROOT" --issue <n> --session "${CLAUDE_SESSION_ID}" <<'TITLE'
+<the issue's title, on one line>
+TITLE
+echo "QUEST EXIT: $?"
 ```
+
+Exit 0 prints `· started`, or `· resumed` and a `NEXT:` stage for a run that never ended: read `STOPS.md`
+first, and go on from NEXT. Exit 4 goes on unrecorded; 2 or 3, quote it and stop. `WAITS:` names the
+checkpoints that wait for the user's go; the lines after it are the run's header: print them, then the map.
 
 ## 3 · The stages, in order
 
@@ -90,29 +93,29 @@ travels as text:** right before each call after `xp:plan`, reprint its `CONTRACT
 with the `WORKTREE:` line once `xp:build` printed one, and the user's instruction where it bears.
 
 🔴 **Every stage prints in full, as text in your reply, before the next call:** its report as its own text
-says (the verdict line, the contract, the gate's real output), then its line of the map, the stage and what
-it ended with (`challenge   worth doing: <why>`). A report left in your thinking is one the user never sees.
+says (the verdict line, the contract, the gate's real output), then its map line (`challenge   worth doing:
+<why>`). A report left in your thinking is one the user never sees.
 🔴 **Every stop ends with the whole map so far:** the header, each stage's line, both checkpoint lines, then
 the stop itself, last: `Push · <turn-in's OK line>` at its wait, `Ended · <stage> · <why>` anywhere else.
 
-### A stage that stops: it ends the run, or it declines
+### A stage that stops: it ends the run, it waits, or it declines
 
 Read which, from the stage's own words: treating an ended run as a decline is how an issue the challenge
 turned down gets branched, built and pushed.
 
 - **It ends the run,** and nothing after it runs: a challenge verdict other than *worth doing* (after one
   that turns the work down, the last line is *Type `agree` if the verdict is right, or say what it missed.*;
-  `STOPS.md` says the rest, and what follows *too big*); a hand-back from any stage (a protected path, a
-  claim, more scope than the issue implies); a stage stopped by its facts; a gate still red after one
-  return to the build; sync's red gate, or its *the base already did this*; a review stop that isn't
-  done. Say which stage ended it, in its own words, and stop.
+  `STOPS.md` says the rest, and what follows *too big*); a hand-back (a protected path, a claim, more scope
+  than the issue implies); a stage stopped by its facts; a gate still red after one return to the build;
+  sync's red gate, or its *the base already did this*; a review stop that isn't done. Say which, and stop.
+- **It waits,** at a checkpoint `WAITS:` names: the turn ends, its line last; the user's go carries on.
 - **It declines,** in one line, and the run goes on: no gate configured (`gate: none`, reported as
-  unverified from then on, never as passed), no review loop, a base already up to date, docs with nothing
-  made false. Print its map line and carry on.
+  unverified from then on, never as passed), no review loop (so no `/simplify` either), a base already up
+  to date, docs with nothing made false. Print its map line and carry on.
 
-🔴 **An instruction typed before a stop isn't an answer to it.** "Carry on whatever the challenge says" is
-the case this rule is for: stop all the same, show the verdict, and let the user answer it once they have
-read it. Their answer typed after the stop decides; a go-ahead then carries on from the next stage.
+🔴 **An instruction typed before a stop isn't an answer to it.** "Carry on whatever the challenge says" and
+"don't wait after the plan" are the cases this rule is for: stop all the same, show what stopped, and let
+the user answer once they have read it. Their answer typed after the stop decides.
 
 ### The gate stage
 
@@ -121,30 +124,27 @@ Run it where `xp:build` worked: every command opens with `cd "<the WORKTREE path
 1. **`xp:gate`,** its real output shown as it says. 🔴 **A red gate goes back to the build once:** find the
    cause with `xp:diagnose`, every test run through the proof script as before, then `xp:gate` again.
    Still red: the run ends, nothing is committed, and the output is quoted.
-2. **The built-in `run`, where the project has an app** a person opens or runs (a page, a server, a
-   command), given the worktree's path: it launches the app to confirm the change does what the issue
-   asked, beyond the tests. Where it can't launch it here, say so in one line: the app is unverified.
+2. **The built-in `run`, where the project has an app** (a page, a server, a command), given the
+   worktree's path: it confirms the change does what the issue asked, beyond the tests. Where it can't
+   launch it here, say so in one line: the app is unverified.
 3. **The commit.** First `cd "<path>" && node "$KIT/scripts/facts.mjs" --root "$(git rev-parse
-   --show-toplevel)" --work-branch > /dev/null; echo "WORK BRANCH EXIT: $?"`, with `KIT` as step 1 printed
-   it: anything but 0, quote it and stop (rule 3). Stage by path what the build changed, never a blanket
-   add, and match the staged paths against `facts.protected_paths`: a match is a hand-back, so name the
-   path and the pattern, and commit nothing. Each commit's message says why rather than restating the
-   diff, with a `Co-Authored-By` trailer naming your model as your own context names it (where it holds
-   only an API id, say so and let the user fill it in). 🔴 Never bypass git's hooks.
+   --show-toplevel)" --work-branch > /dev/null; echo "WORK BRANCH EXIT: $?"`: anything but 0, quote it and
+   stop (rule 3). Stage by path what the build changed, never a blanket add; a staged path that matches
+   `facts.protected_paths` is a hand-back: name it and the pattern, and commit nothing. Each message says
+   why, not what, with a `Co-Authored-By` trailer naming your model as your context names it (an API id
+   only: say so, for the user to fill in). 🔴 Never bypass git's hooks.
 4. **Checkpoint 2:** show `git diff --stat` for the commit beside the gate's real output, then
-   `Checkpoint 2/2 · gate <passed | unverified>, committed · continuing`, and say in one line that it
-   doesn't wait: `settings.involvement` is `low`, the ranger's. The review reads commits, hence the order.
+   `Checkpoint 2/2 · gate <passed | unverified>, committed · <continuing | waiting for your go>`, and say
+   in one line why: it waits only where `WAITS:` names `gate`. The review reads commits, hence the order.
 
 ### After the review, by its `STOP:` line
 
-- **converged, good enough or nothing left** are done. Run the built-in `/simplify` with its target written
-  out, the worktree's path and the review's range (`/simplify <path> <target.range>`), so it reads the
-  branch's change and edits there: cleanups that keep behaviour, once the findings are fixed. Then
-  `xp:gate`. Green: commit them on their own, by the rules above. Red: undo them file by file with
-  `git restore -- <file>`, never a whole-tree restore, and say so: a cleanup that breaks the gate isn't one.
-- **cap reached or needs you** leave the branch unconverged, so the run ends: say which, and name the
-  user's next step, another round (`/xp:review 1 from=<n>`) or turning it in as it stands
-  (`/xp:turn-in <n>`).
+- **converged, good enough or nothing left** are done. Run the built-in `/simplify <path> <target.range>`,
+  the worktree's path and the review's range written out, so it edits the branch's change there: cleanups
+  that keep behaviour. Then `xp:gate`. Green: commit them on their own, by the rules above. Red: undo them
+  file by file with `git restore -- <file>`, never a whole-tree restore, and say so.
+- **cap reached or needs you** leave the branch unconverged, so the run ends: say which, and name the user's
+  next step, another round (`/xp:review 1 from=<n>`) or turning it in as it stands (`/xp:turn-in <n>`).
 
 Then `xp:turn-in <n>`: its stop always waits for a typed OK (rule 1), and nothing here answers it. Once the
 draft is open, close the map: `Summary · <n> tests seen failing first · review <its stop> · +<a> −<r>`.

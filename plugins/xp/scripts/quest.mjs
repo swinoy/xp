@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // quest.mjs: starts a quest, and records the challenge's verdict and the review's stop as it prints them.
 //
-//   node quest.mjs start   --root <repo> --issue <n> --session <id>
+//   node quest.mjs start   --root <repo> --issue <n> [--class <class>] --session <id> <<'TITLE'
+//   <the issue's title>
+//   TITLE
 //   node quest.mjs verdict --root <repo> --issue <n> --session <id> --verdict "<verdict>" <<'WHY'
 //   <why, on one line>
 //   WHY
@@ -19,6 +21,18 @@
 //   NEXT: docs · feat/12-dark-mode holds 1 commit from the gate stage
 //   BRANCH: feat/12-dark-mode · 1 commit ahead of origin/main
 //   WORKTREE: <the worktree that holds the branch, where there is one>
+//
+// Then START prints the class's stops and the run's header, the first lines of the quest's map:
+//
+//   WAITS: plan, gate, push
+//   #12 · add a dark-mode toggle
+//   waits after the plan, after the gate and at the push · 2 review rounds · this quest only
+//
+// The class (D42) is the one `--class` names, played for this quest only; for a quest it resumes, the one
+// named when it began, where one was; otherwise your preferences'. A class named for the quest goes in its
+// start receipt, so every stage's facts read with `--session` plays it too, and the session's note keeps
+// the class played for the hooks. The title comes on stdin, as a why does below, and is printed and noted
+// but never put in a receipt.
 //
 // Quests start only here, which `/xp:quest` runs.
 //
@@ -49,7 +63,7 @@ import { readFileSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { isEntryPoint } from './entry.mjs';
-import { Absent, Refused, absentMessage, configDir, readProjectFacts } from './facts.mjs';
+import { Absent, PLAYABLE, Refused, absentMessage, configDir, preferredClass, readPreferences, readProjectFacts, settingsFor } from './facts.mjs';
 import {
   DONE_STOPS,
   REFUSING,
@@ -65,6 +79,7 @@ import {
   questByIssue,
   questBySession,
   read,
+  readJson,
   sessionFile,
   writeJson,
 } from './ledger.mjs';
@@ -75,14 +90,14 @@ export class Usage extends Error {}
 export class Unrecorded extends Error {}
 
 const SYNOPSIS = [
-  'quest.mjs start   --root <repo> --issue <n> --session <id>',
+  'quest.mjs start   --root <repo> --issue <n> [--class <class>] --session <id> <<\'TITLE\'',
   'quest.mjs verdict --root <repo> --issue <n> --session <id> --verdict "<verdict>" <<\'WHY\'',
   'quest.mjs stop    --root <repo> --session <id> --stop "<stop>" <<\'WHY\'',
   'quest.mjs status  --root <repo> --issue <n>',
 ];
 
 const FLAGS = {
-  start: ['--root', '--issue', '--session'],
+  start: ['--root', '--issue', '--class', '--session'],
   verdict: ['--root', '--issue', '--session', '--verdict'],
   stop: ['--root', '--session', '--stop'],
   status: ['--root', '--issue'],
@@ -108,6 +123,10 @@ export function parseArgs(argv) {
   if (Object.hasOwn(given, '--issue')) {
     if (!/^#?[1-9]\d{0,8}$/.test(given['--issue'])) throw new Usage('`--issue` takes an issue number, such as 12');
     out.issue = Number(given['--issue'].replace('#', ''));
+  }
+  if (Object.hasOwn(given, '--class')) {
+    out.klass = PLAYABLE.find((c) => c === given['--class'].trim().toLowerCase());
+    if (!out.klass) throw new Usage(`\`--class\` is one of: ${PLAYABLE.join(', ')}`);
   }
   if (command === 'verdict') {
     out.verdict = VERDICTS.find((v) => v === given['--verdict'].trim().toLowerCase());
@@ -151,34 +170,53 @@ function placeOrRefuse(root) {
   return place;
 }
 
+/** The title from stdin: its first line, without control characters, at most 100 characters. */
+export function readTitle(text) {
+  const first = String(text ?? '').split(/\r?\n/).map((l) => l.trim()).find(Boolean) ?? '';
+  const clean = first.replace(/[\u0000-\u001F\u007F]/g, '');
+  return [...clean].length > 100 ? `${[...clean].slice(0, 99).join('')}…` : clean;
+}
+
+/** The lines START ends with: the checkpoints this class waits at, then the run's header. */
+export function headerLines({ issue, title, settings }) {
+  const waits = Object.entries(settings.waits).filter(([, on]) => on).map(([at]) => at);
+  return [`WAITS: ${waits.join(', ')}`, title ? `#${issue} · ${title}` : `#${issue}`, `${settings.plain}${settings.from === 'quest' ? ' · this quest only' : ''}`];
+}
+
 /**
- * Starts a quest, or resumes the open one for the issue, with what comes next and where the work is.
- * Returns the lines printed; throws Unrecorded.
+ * Starts a quest, or resumes the open one for the issue, with what comes next and where the work is, then
+ * the class's stops and the run's header. Returns the lines printed; throws Unrecorded, whose message is
+ * every line to print.
  */
-export function start({ root, issue, session }, { config = configDir(), now = new Date() } = {}) {
+export function start({ root, issue, session, klass = null, title = '' }, { config = configDir(), now = new Date() } = {}) {
   const facts = requireFacts(root);
   const place = placeOrRefuse(root);
-  if (!isSessionId(session)) throw new Unrecorded(`QUEST: #${issue} · not recorded · no session id reached this command, so nothing can find this quest later`);
+  const prefs = readPreferences(config);
   const repo = repoOf(root, place.common);
   const quests = fold(read(place.ledger));
   const open = questByIssue(quests, issue, repo);
+  const named = klass ?? open?.class ?? null;
+  const played = named ? { class: named, from: 'quest' } : preferredClass(prefs);
+  const header = headerLines({ issue, title, settings: settingsFor(played.class, prefs.preferences, played.from) });
+  const unrecorded = (why) => new Unrecorded([`QUEST: #${issue} · not recorded · ${why}`, ...header].join('\n'));
+  if (!isSessionId(session)) throw unrecorded('no session id reached this command, so nothing can find this quest later');
   const id = open?.id ?? newQuestId(now);
   try {
-    append(place.ledger, { at: now.toISOString(), kind: 'start', quest: id, session, branch: place.branch, head: place.head, issue, repo, resumed: Boolean(open) });
+    append(place.ledger, { at: now.toISOString(), kind: 'start', quest: id, session, branch: place.branch, head: place.head, issue, repo, resumed: Boolean(open), ...(klass ? { class: klass } : {}) });
   } catch (err) {
-    throw new Unrecorded(`QUEST: #${issue} · not recorded · the ledger couldn't be written (${err.code ?? err.message})`);
+    throw unrecorded(`the ledger couldn't be written (${err.code ?? err.message})`);
   }
-  let line = `QUEST: #${issue} · started · ${id}`;
+  let lines = [`QUEST: #${issue} · started · ${id}`];
   if (open) {
     const work = workOf(root, open, facts.base_branch);
-    line = [`QUEST: #${issue} · resumed · ${id} · open since ${open.started.slice(0, 16).replace('T', ' ')} UTC`, ...resumeLines(work, nextOf(open, work))].join('\n');
+    lines = [`QUEST: #${issue} · resumed · ${id} · open since ${open.started.slice(0, 16).replace('T', ' ')} UTC`, ...resumeLines(work, nextOf(open, work))];
   }
   try {
-    writeJson(sessionFile(config, session), { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, at: now.toISOString() });
+    writeJson(sessionFile(config, session), { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, class: played.class, from: played.from, title, at: now.toISOString() });
   } catch (err) {
-    throw new Unrecorded(`${line}\nQUEST: recorded in the ledger, but this session's note couldn't be written (${err.code ?? err.message}), so what follows goes unrecorded`);
+    throw new Unrecorded([...lines, `QUEST: recorded in the ledger, but this session's note couldn't be written (${err.code ?? err.message}), so what follows goes unrecorded`, ...header].join('\n'));
   }
-  return line;
+  return [...lines, ...header].join('\n');
 }
 
 /** Records the challenge's verdict for the open quest of its issue. Returns nothing; throws Unrecorded. */
@@ -199,8 +237,10 @@ export function verdict({ root, issue, session, verdict: said }, { config = conf
     return;
   }
   const pending = pendingFile(config, session, 'refusal');
+  const note = readJson(sessionFile(config, session));
+  const played = note?.quest === quest.id && PLAYABLE.includes(note.class) ? note.class : null;
   try {
-    if (REFUSING.includes(said)) writeJson(pending, { v: 1, kind: 'refusal', session, quest: quest.id, issue, repo: quest.repo, ledger: place.ledger, verdict: said, at: now.toISOString() });
+    if (REFUSING.includes(said)) writeJson(pending, { v: 1, kind: 'refusal', session, quest: quest.id, issue, repo: quest.repo, ledger: place.ledger, verdict: said, class: played, at: now.toISOString() });
     else rmSync(pending, { force: true });
   } catch (err) {
     throw new Unrecorded(`recorded, but the note that the next reply answers it couldn't be written (${err.code ?? err.message})`);
@@ -320,6 +360,7 @@ function main(argv) {
       return 0;
     }
     if (call.command === 'start') {
+      call.title = readTitle(process.stdin.isTTY ? '' : readFileSync(0, 'utf8'));
       process.stdout.write(`${start(call)}\n`);
       return 0;
     }

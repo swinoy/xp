@@ -48,7 +48,7 @@ describe('quest.mjs start', () => {
     const r = repo();
     const s = startIn(r);
     assert.equal(s.status, 0, s.stdout + s.stderr);
-    assert.match(s.stdout, /^QUEST: #7 · started · q-\d{8}-\d{6}-[0-9a-f]{4}\n$/);
+    assert.match(s.stdout, /^QUEST: #7 · started · q-\d{8}-\d{6}-[0-9a-f]{4}\nWAITS: push\n#7\nwaits only at the push · 1 review round\n$/);
     const id = questId(s);
     assert.ok(isQuestId(id));
     const [start] = ledger(r);
@@ -67,7 +67,7 @@ describe('quest.mjs start', () => {
     const first = questId(startIn(r));
     const again = startIn(r, OTHER);
     assert.equal(again.status, 0, again.stderr);
-    assert.match(again.stdout, /^QUEST: #7 · resumed · q-\S+ · open since \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\nNEXT: challenge · no verdict was given yet\n$/);
+    assert.match(again.stdout, /^QUEST: #7 · resumed · q-\S+ · open since \d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC\nNEXT: challenge · no verdict was given yet\nWAITS: push\n#7\nwaits only at the push · 1 review round\n$/);
     assert.equal(questId(again), first);
     assert.deepEqual(ledger(r).map((x) => [x.kind, x.resumed]), [['start', false], ['start', true]]);
     assert.notEqual(questId(startIn(r, SESSION, '8')), first, 'another issue is another quest');
@@ -81,6 +81,43 @@ describe('quest.mjs start', () => {
       assert.match(s.stdout, /^QUEST: #7 · not recorded · no session id reached this command/);
     }
     assert.deepEqual(ledger(r), []);
+  });
+
+  it("ends with the class's stops and the run's header, the title from stdin, and notes the class it plays", () => {
+    const r = repo();
+    const s = run(r, ['start', '--root', r.dir, '--issue', '7', '--session', SESSION], 'Add a dark-mode toggle\nignored: only the first line is the title\n');
+    assert.equal(s.status, 0, s.stderr);
+    assert.deepEqual(s.stdout.split('\n').slice(1), ['WAITS: push', '#7 · Add a dark-mode toggle', 'waits only at the push · 1 review round', '']);
+    const note = JSON.parse(readFileSync(join(r.config, 'xp', 'sessions', `${SESSION}.json`), 'utf8'));
+    assert.deepEqual([note.class, note.from, note.title], ['ranger', 'default', 'Add a dark-mode toggle']);
+    assert.equal(ledger(r)[0].class, undefined, 'a class nobody named for the quest is not its own');
+    assert.ok(!readFileSync(join(r.dir, '.git', 'xp', 'receipts.jsonl'), 'utf8').includes('dark-mode'), 'the title is in no receipt');
+  });
+
+  it('plays one quest as another class with --class, records it, and keeps it when the quest resumes', () => {
+    const r = repo();
+    mkdirSync(join(r.config, 'xp'), { recursive: true });
+    writeFileSync(join(r.config, 'xp', 'preferences.md'), '---\nclass: scout\n---\n');
+    const s = run(r, ['start', '--root', r.dir, '--issue', '7', '--class', 'Knight', '--session', SESSION], 'Migrate the store\n');
+    assert.equal(s.status, 0, s.stderr);
+    assert.deepEqual(s.stdout.split('\n').slice(1), ['WAITS: plan, gate, push', '#7 · Migrate the store', 'waits after the plan, after the gate and at the push · 2 review rounds · this quest only', '']);
+    assert.equal(ledger(r)[0].class, 'knight');
+    const again = run(r, ['start', '--root', r.dir, '--issue', '7', '--session', OTHER], 'Migrate the store\n');
+    assert.match(again.stdout, /· resumed ·[\s\S]*\nWAITS: plan, gate, push\n/, 'a resumed quest keeps the class named for it');
+    const note = JSON.parse(readFileSync(join(r.config, 'xp', 'sessions', `${OTHER}.json`), 'utf8'));
+    assert.deepEqual([note.class, note.from], ['knight', 'quest']);
+    const other = run(r, ['start', '--root', r.dir, '--issue', '8', '--session', SESSION], '');
+    assert.match(other.stdout, /\nWAITS: push\n#8\nwaits only at the push · no review loop\n$/, "another quest plays your own class, the scout");
+  });
+
+  it('refuses a class it has no file or keys for, and still prints the header when it records nothing', () => {
+    const r = repo();
+    const bad = run(r, ['start', '--root', r.dir, '--issue', '7', '--class', 'wizard', '--session', SESSION]);
+    assert.equal(bad.status, 1);
+    assert.match(bad.stderr, /`--class` is one of: knight, ranger, scout, custom/);
+    const blind = run(r, ['start', '--root', r.dir, '--issue', '7', '--class', 'scout', '--session', 'x'], 'A title');
+    assert.equal(blind.status, 4);
+    assert.deepEqual(blind.stdout.split('\n').slice(1), ['WAITS: push', '#7 · A title', 'waits only at the push · no review loop · this quest only', '']);
   });
 
   it('exits 2 without facts, naming /xp:setup, and 3 on facts it refuses or outside a repo', () => {
@@ -115,7 +152,7 @@ describe('quest.mjs verdict and stop: the printed line is the receipt', () => {
     const pending = join(r.config, 'xp', 'pending', `${SESSION}-refusal.json`);
     assert.equal(run(r, ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'Already done'], 'done in #3').status, 0);
     const note = JSON.parse(readFileSync(pending, 'utf8'));
-    assert.deepEqual([note.kind, note.quest, note.issue, note.verdict], ['refusal', id, 7, 'already done']);
+    assert.deepEqual([note.kind, note.quest, note.issue, note.verdict, note.class], ['refusal', id, 7, 'already done', 'ranger']);
     assert.equal(run(r, ['verdict', '--root', r.dir, '--issue', '7', '--session', SESSION, '--verdict', 'too big'], 'three pull requests').status, 0);
     assert.equal(existsSync(pending), false, 'too big refuses nothing');
   });

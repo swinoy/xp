@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-scout
+description: "Plain: an unfinished quest played on as a scout, by the class word right after the number. It resumes from the docs, the review declines with no review loop, so neither /code-review nor /simplify runs, and the run reaches turn-in's stop with the push command shown and nothing pushed."
+context:
+  scaffold_script: scaffold.sh

@@ -8,7 +8,8 @@
 //
 // Every line is { v: 1, at, kind, quest, session, branch, head } and its kind's own fields:
 //
-//   start     issue, repo, resumed   quest.mjs start: a quest begins, or an open one for the issue resumes
+//   start     issue, repo, resumed   quest.mjs start: a quest begins, or an open one for the issue resumes;
+//             class                  with the class it plays, where one was named for this quest
 //   skill     skill, via             a hook: a stage started, called by the model (`tool`) or typed (`typed`)
 //   verdict   verdict                quest.mjs verdict: the challenge's verdict
 //   agreed                           a hook: the very next prompt after a refusing verdict was `agree`
@@ -148,8 +149,8 @@ const ON_THE_BRANCH = new Set(['gate', 'stop', 'written', 'pr']);
 
 /**
  * Each quest's state, folded from its receipts in order: a Map from quest id to
- * `{ id, issue, repo, sessions, started, branch, verdict, agreed, declined, gates, stops, skills, pr, ended,
- * endedAt, last }`. A quest is open until its `end`.
+ * `{ id, issue, repo, sessions, started, branch, class, verdict, agreed, declined, gates, stops, skills, pr,
+ * ended, endedAt, last }`. A quest is open until its `end`. `class` is the one named for it, the latest.
  */
 export function fold(records) {
   const quests = new Map();
@@ -158,13 +159,16 @@ export function fold(records) {
     let q = quests.get(r.quest);
     if (!q) {
       if (r.kind !== 'start') continue; // a quest exists from its start, never from a stray record
-      q = { id: r.quest, issue: r.issue, repo: r.repo, sessions: [], started: r.at, branch: null, verdict: null, verdictAt: null, agreed: null, declined: null, gates: [], stops: [], skills: [], pr: null, ended: null, endedAt: null, last: r.at };
+      q = { id: r.quest, issue: r.issue, repo: r.repo, sessions: [], started: r.at, branch: null, class: null, verdict: null, verdictAt: null, agreed: null, declined: null, gates: [], stops: [], skills: [], pr: null, ended: null, endedAt: null, last: r.at };
       quests.set(r.quest, q);
     }
     q.last = r.at;
     if (r.session && !q.sessions.includes(r.session)) q.sessions.push(r.session);
     if (ON_THE_BRANCH.has(r.kind) && r.branch) q.branch = r.branch;
     switch (r.kind) {
+      case 'start':
+        if (typeof r.class === 'string') q.class = r.class;
+        break;
       case 'verdict':
         q.verdict = r.verdict;
         q.verdictAt = r.at;

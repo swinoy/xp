@@ -46,7 +46,7 @@ KIT="${CLAUDE_PLUGIN_ROOT}"; ROOT="$(git rev-parse --show-toplevel 2>&1)"; GIT=$
 if [ -z "$KIT" ]; then echo "NO PLUGIN ROOT"
 elif [ $GIT -ne 0 ]; then echo "NO REPO"; echo "$ROOT"
 else git -C "$ROOT" fetch -q origin 2>/dev/null || echo "FETCH: failed, so origin/<base> may be stale"
-  OUT="$(node "$KIT/scripts/target.mjs" --root "$ROOT" 2>&1)"; TARGET=$?
+  OUT="$(node "$KIT/scripts/target.mjs" --root "$ROOT" --session "${CLAUDE_SESSION_ID}" 2>&1)"; TARGET=$?
   echo "TARGET EXIT: $TARGET"; echo "KIT: $KIT"; echo "ROOT: $ROOT"; echo "$OUT"; fi
 ```
 
@@ -67,8 +67,8 @@ The block prints its own status, because `$?` read on a later line belongs to so
   - **`target.behind` above 0:** the base moved since the branch took it. Run `xp:sync` first, so the
     review reads the diff that will be merged; 🔴 never rebase.
   - **Otherwise go on,** with `settings.fix_rounds` and `settings.review_level` unless the arguments say
-    otherwise. Say in the banner where each came from: until classes arrive at Level 2 they are the
-    ranger's, built in (1 fix round, level high), not this repo's choice.
+    otherwise. Say in the banner where each came from: the class `settings.class`, and `settings.from`
+    (this quest, your preferences or the default), or the typed argument; never this repo's choice.
 
 ## 2 · Before the first round
 

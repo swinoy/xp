@@ -56,6 +56,7 @@ itself is read from the GitHub remote, never stored.
 | `worktrees` | `on` or `off` | `on` | 1 |
 | `background` | free text, such as "Rails developer" | asked by `learn` | 1 |
 | `class` | `knight`, `ranger`, `scout`, `custom` | `ranger` | 2 |
+| `wait_after_plan`, `wait_after_gate`, `review_loop`, `fix_rounds`, `review_level`, `file_findings` | a custom class's mix, refused under any other class | the ranger's | 2 |
 | `flavour` | `on` or `off` | `on` | 2 |
 | `quiz` | `on` or `off` | `off` | 3 |
 
@@ -66,9 +67,16 @@ everything ships in English, and Claude's own replies follow the language you wr
 
 `plugins/xp/scripts/facts.mjs` is the only way a skill reads the facts or the preferences. With
 `--root <repo>` it prints one JSON answer: the five facts and where it read them, your preferences with
-every default filled in, and the settings every run plays by. Until classes arrive at Level 2, those are the ranger's: wait only at the
-push, one review fix round at the high level, and a finding filed as an issue when it would reach a user
-or lose data, written down otherwise.
+every default filled in, and the settings the run plays by (D42): where it waits for your go besides the
+push, whether the review loop runs, its fix rounds and level, the least severity at which a finding is
+filed as an issue, and `plain`, those settings in words (*waits only at the push · 1 review round*). They
+come from the class, read from `plugins/xp/classes/<name>.md` for a knight, a ranger or a scout, or mixed
+from your preferences for a custom class; `from` says where the class came from.
+
+- **`--session <id>`** plays the class named for the open quest this session plays in this clone:
+  `/xp:quest 12 knight` records the knight in the quest's start receipt, in the ledger every worktree
+  shares, and every stage reads it back from there, since stage arguments carry only the issue's number.
+  Without one, your `class` preference, else the ranger. `target.mjs` takes the same flag for the review.
 
 - **The read order** (D45): the checkout's `.claude/xp.md`, committed or not; then, from a linked
   worktree, the main checkout's `.claude/xp.md` where git doesn't track it there, since a committed one
@@ -199,7 +207,7 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `probe.mjs` | Setup's look at a repo, asking git and gh only questions: the must-haves with who can fix each, the gate, queue and protected-path candidates with where each was found, the backlog by its shape, and any facts file already there | 2 |
 | `write-facts.mjs` | Setup's one way to write the facts: `--draft` saves this clone's facts from your answers, `--render` writes `.claude/xp.md` for the facts pull request, and `--dry-run` shows either first. Nothing is written that the facts reader doesn't read back as given, and a write goes through a file renamed into place (D45) | 2 |
 | `ledger.mjs` | Appends to and reads the receipts ledger, `xp/receipts.jsonl` in the clone's git folder, folds each quest's receipts into its state, finds the open quest by issue, branch or session, and assigns proof records to a quest by branch, time and ancestry (D39). It also keeps the small notes a hook reads instead of running git: which quest a session plays, and what waits for the next prompt | 2 |
-| `quest.mjs` | Starts a quest and mints its id, or resumes the open quest for the same issue with the stage it goes on from, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree; a line it couldn't record is still printed, and the run goes on (D39) | 2 |
+| `quest.mjs` | Starts a quest and mints its id, or resumes the open quest for the same issue with the stage it goes on from, prints the run's header and the checkpoints its class waits at, notes the class a quest plays for its later stages, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree; a line it couldn't record is still printed, and the run goes on (D39) | 2 |
 | `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the last 40 lines of its output, its log and its exit code, and records the run as green, red, can't run or none; the gate skill runs it instead of the command (D39) | 2 |
 | `save.mjs` | Imported only by the game's hook: reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file; its own command line only reads (D40, D41) | 2 |
 | `statusline.mjs` | Prints the status line: class, level, quest, stage, XP; a hook keeps a copy in the plugin's data folder (D43) | 2 |
@@ -273,7 +281,7 @@ xp/
 │   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/ setup/; the game from Level 2
 │   ├── hooks/                       ✓ hooks.json guard.mjs game.mjs: the guards, and the game's hook
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
-│   ├── classes/                       knight.md ranger.md scout.md (Level 2)
+│   ├── classes/                     ✓ knight.md ranger.md scout.md: the classes (Level 2)
 │   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
 │   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs; statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples

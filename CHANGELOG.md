@@ -4,6 +4,21 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.12
+
+- **Classes** (D42): `classes/knight.md`, `ranger.md` and `scout.md` say where a quest waits for your go and
+  how hard its review works. The knight waits after the plan and after the gate, and reviews with two fix
+  rounds at `xhigh`; the ranger, as every run played until now, waits only at the push; the scout runs no
+  review loop and so no `/simplify`. `class: custom` mixes the six keys in your preferences, each one you
+  leave out the ranger's, and any other class refuses them. No key can make the push stop waiting.
+- **One quest as another class:** `/xp:quest 12 knight` plays that quest as a knight and leaves your default
+  alone. A class word that runs on into a sentence (`12 scout the helpers first`) is your instruction, not
+  a class. The quest script notes the class, every stage reads it back through `--session`, and the card
+  names it.
+- **The run's header comes from the quest script,** with the checkpoints its class waits at, and the plan's
+  and the gate's checkpoints wait for your go where the class says so. The review's banner names the class
+  and where it came from.
+
 ## 0.1.11
 
 - **A quest resumes where it stopped.** Played again while unfinished, `/xp:quest` goes on from the stage

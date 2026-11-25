@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // target.mjs: resolves what a review round reads, asserts it, and hands back the facts in the same answer.
 //
-//   node target.mjs --root <repo> [--branch <name>] [--base <name>]
+//   node target.mjs --root <repo> [--branch <name>] [--base <name>] [--session <id>]
 //
 // A review of the wrong thing reports as normally as a review of the right one. A branch name that
 // resolves to nothing doesn't error at a reviewer: it degrades into an instruction, the review reads the
@@ -11,7 +11,8 @@
 // alike from outside.
 //
 // The facts come back in the same answer because every tool call is a fresh shell: a second block would
-// have nothing left of the first one's variables.
+// have nothing left of the first one's variables. So do the settings, with `--session` as facts.mjs takes
+// it: the class this session's quest plays, which decides the review's fix rounds and level (D42).
 //
 // Exit codes, the ones facts.mjs uses, so a skill reads one table:
 //   0  the answer, as JSON on stdout
@@ -39,8 +40,8 @@ function git(root, args) {
 }
 
 /** The review's target and the facts, or a `Refused` naming what couldn't be proved. */
-export function resolveTarget({ root, branch, base, configDir } = {}) {
-  const answer = readFacts({ root, configDir });
+export function resolveTarget({ root, branch, base, configDir, session = null } = {}) {
+  const answer = readFacts({ root, configDir, session });
   const baseName = base ?? answer.facts.base_branch;
 
   let name = branch;
@@ -89,17 +90,18 @@ export function resolveTarget({ root, branch, base, configDir } = {}) {
   };
 }
 
-const SYNOPSIS = 'target.mjs --root <repo> [--branch <name>] [--base <name>]';
+const SYNOPSIS = 'target.mjs --root <repo> [--branch <name>] [--base <name>] [--session <id>]';
 
 function main(argv) {
   try {
     const values = new Map();
     for (let i = 0; i < argv.length; i++) {
       const tok = argv[i];
-      if (!['--root', '--branch', '--base'].includes(tok)) throw new Usage(`unknown argument \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
+      if (!['--root', '--branch', '--base', '--session'].includes(tok)) throw new Usage(`unknown argument \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
       const v = argv[i + 1];
       if (v === undefined || v.startsWith('--')) throw new Usage(`\`${tok}\` needs a value`);
-      if (v === '') throw new Usage(`\`${tok}\` was given an empty value: name one, or leave the flag out`);
+      // A session id that never reached the skill's text is no session: the review plays your own class.
+      if (v === '' && tok !== '--session') throw new Usage(`\`${tok}\` was given an empty value: name one, or leave the flag out`);
       if (values.has(tok)) throw new Usage(`\`${tok}\` was given twice: which one did you mean?`);
       values.set(tok, v);
       i++;
@@ -113,7 +115,7 @@ function main(argv) {
       // not there: said below
     }
     if (!isDir) throw new Usage(`\`--root\` names ${root}, which is not a folder`);
-    const answer = resolveTarget({ root, branch: values.get('--branch'), base: values.get('--base') });
+    const answer = resolveTarget({ root, branch: values.get('--branch'), base: values.get('--base'), session: values.get('--session') ?? null });
     process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
     return 0;
   } catch (err) {

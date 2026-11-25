@@ -138,7 +138,7 @@ describe('the game hook fails open and keeps its idle path empty', () => {
 });
 
 /** A quest in play: a repo on its work branch, its ledger, and this session's note naming it. */
-function inPlay() {
+function inPlay(extra = []) {
   const dir = fixtureRepo('xp-game-repo-');
   repos.push(dir);
   const config = folder('config');
@@ -149,7 +149,7 @@ function inPlay() {
   git(dir, 'update-ref', 'refs/remotes/origin/main', 'main');
   git(dir, 'remote', 'add', 'origin', 'https://github.com/demo/todo.git');
   const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
-  const start = spawnSync(process.execPath, [QUEST, 'start', '--root', dir, '--issue', '7', '--session', SESSION], { encoding: 'utf8', env });
+  const start = spawnSync(process.execPath, [QUEST, 'start', '--root', dir, '--issue', '7', ...extra, '--session', SESSION], { encoding: 'utf8', env });
   const quest = /(q-\S+)/.exec(start.stdout)[1];
   return { dir, config, env, quest, ledger: join(dir, '.git', 'xp', 'receipts.jsonl') };
 }
@@ -170,8 +170,8 @@ describe('the game hook scores a pull request at the end of the turn that opened
   const VIEW = (head) => ({ number: 31, url: 'https://github.com/demo/todo/pull/31', title: 'Clear every ticked to-do at once', isDraft: true, state: 'OPEN', headRefName: 'feat/7-clear', headRefOid: head, baseRefName: 'main', closingIssuesReferences: [{ number: 7 }], body: 'Closes #7' });
 
   /** The quest built and pushed: a commit on its branch, a green gate and a converged stop. */
-  function built() {
-    const q = inPlay();
+  function built(extra = []) {
+    const q = inPlay(extra);
     git(q.dir, 'switch', '-q', '-c', 'feat/7-clear');
     writeFileSync(join(q.dir, 'todo.js'), 'module.exports = { clearDone: (t) => t.filter((x) => !x.done) };\n');
     commitAll(q.dir, 'Clear every ticked to-do at once (#7)');
@@ -182,6 +182,15 @@ describe('the game hook scores a pull request at the end of the turn that opened
   }
   const created = (q, command) => ev('PostToolUse', { cwd: q.dir, tool_name: 'Bash', tool_input: { command }, tool_response: { stdout: 'https://github.com/demo/todo/pull/31\n', stderr: '', interrupted: false } });
   const CREATE = 'cd "{dir}" && gh pr create --draft --base main --head feat/7-clear --title "Clear every ticked to-do at once" --body-file "$TMPDIR/body.md"';
+
+  it('names on the card the class the quest played, from the session that started it', () => {
+    const q = built(['--class', 'knight']);
+    hook(created(q, CREATE.replace('{dir}', q.dir)), { config: q.config });
+    assert.equal(readJson(join(q.config, 'xp', 'pending', `${SESSION}-score.json`)).class, 'knight');
+    const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: [{ match: '^pr view 31 ', stdout: JSON.stringify(VIEW(q.head)) }] });
+    assert.match(output(stop).systemMessage, /^LEVEL COMPLETE {2,}knight · \d+ min$/m);
+    assert.equal(JSON.parse(readFileSync(join(q.config, 'xp', 'save.json'), 'utf8')).quests[0].class, 'knight');
+  });
 
   it('records the pull request, waits for the turn to end, then scores it once and shows the card', () => {
     const q = built();

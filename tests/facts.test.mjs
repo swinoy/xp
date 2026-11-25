@@ -10,6 +10,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
+import { read as readLedger } from '../plugins/xp/scripts/ledger.mjs';
 import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
 
 const SCRIPT = join(PLUGIN, 'scripts', 'facts.mjs');
@@ -36,6 +37,19 @@ function repoWith(body) {
   writeFileSync(join(root, '.claude', 'xp.md'), body);
   return root;
 }
+/** Every preference unset: its default, and null for a custom class's keys, which are the ranger's. */
+const DEFAULTS = { worktrees: 'on', background: null, class: 'ranger', wait_after_plan: null, wait_after_gate: null, review_loop: null, fix_rounds: null, review_level: null, file_findings: null };
+/** The settings a run plays by when nothing is set. */
+const RANGER = {
+  class: 'ranger',
+  from: 'default',
+  waits: { plan: false, gate: false, push: true },
+  review_loop: 'on',
+  fix_rounds: 1,
+  review_level: 'high',
+  file_findings: 'medium',
+  plain: 'waits only at the push · 1 review round',
+};
 /** A configuration folder holding `xp/preferences.md` with `body`, and its path. */
 function configWith(body) {
   const dir = join(base, `config-${++n}`);
@@ -69,13 +83,13 @@ function run(args, env = {}, cwd = undefined) {
 }
 
 describe('facts.mjs: reading the facts', () => {
-  it('reads the five facts, with every preference at its default and the ranger settings built in', () => {
+  it("reads the five facts, with every preference at its default and the ranger's settings from its class file", () => {
     const root = repoWith(factsText());
     assert.deepEqual(read(root), {
       facts: { gate: 'npm test', base_branch: 'main', queue: 'open', protected_paths: ['.env*', '.github/workflows/**'], backlog: 'none' },
       source: 'checkout',
-      preferences: { worktrees: 'on', background: null },
-      settings: { class: 'ranger', involvement: 'low', fix_rounds: 1, review_level: 'high', review_loop: 'on', file_findings: 'medium' },
+      preferences: DEFAULTS,
+      settings: RANGER,
       files: { facts: join(root, '.claude', 'xp.md'), preferences: null },
     });
   });
@@ -176,7 +190,8 @@ describe('facts.mjs: the allow-list refuses by name, and never repeats the value
     assert.match(refusal(() => read(repoWith(factsText({ worktrees: 'off' })))), /`worktrees` is one of your preferences, not a fact about the repo/);
     assert.match(refusal(() => read(repoWith(factsText({ review: 'human' })))), /`review` isn't read until Level 3, so remove it for now/);
     assert.match(refusal(() => read(repoWith(factsText()), configWith('---\ngate: npm test\n---\n'))), /`gate` is a fact about a repo, not a preference/);
-    assert.match(refusal(() => read(repoWith(factsText()), configWith('---\nclass: knight\n---\n'))), /`class` isn't read until Level 2/);
+    assert.match(refusal(() => read(repoWith(factsText()), configWith('---\nflavour: off\n---\n'))), /`flavour` isn't read until Level 2/);
+    assert.match(refusal(() => read(repoWith(factsText({ class: 'knight' })))), /`class` is one of your preferences, not a fact about the repo/);
   });
 
   it('describes a long unknown key rather than repeating it', () => {
@@ -202,7 +217,7 @@ describe('facts.mjs: your preferences', () => {
   it('reads each preference that is set, and names the file it came from', () => {
     const dir = configWith('---\nworktrees: off\nbackground: "Rails developer"\n---\n');
     const answer = read(root, dir);
-    assert.deepEqual(answer.preferences, { worktrees: 'off', background: 'Rails developer' });
+    assert.deepEqual(answer.preferences, { ...DEFAULTS, worktrees: 'off', background: 'Rails developer' });
     assert.equal(answer.files.preferences, join(dir, 'xp', 'preferences.md'));
   });
 
@@ -299,7 +314,7 @@ describe('facts.mjs --preferences: your preferences alone, for a skill that need
     const r = run(['--preferences'], { CLAUDE_CONFIG_DIR: emptyConfig }, nowhere);
     assert.equal(r.exit, 0, r.stderr);
     assert.deepEqual(JSON.parse(r.stdout), {
-      preferences: { worktrees: 'on', background: null },
+      preferences: DEFAULTS,
       file: join(emptyConfig, 'xp', 'preferences.md'),
       found: false,
     });
@@ -549,6 +564,146 @@ describe('facts.mjs --file: one facts file checked on its own', () => {
   it('parses a text by the very rules a read uses, for a writer to check before it writes', () => {
     assert.equal(reader.parseFacts(factsText({ gate: '"npm run check # all"' })).gate, 'npm run check # all');
     assert.match(refusal(() => reader.parseFacts(factsText({ queue: 'soon' }), 'the draft')), /^the draft: `queue` must be/);
+  });
+});
+
+describe('facts.mjs: classes decide the settings (D42)', () => {
+  const root = repoWith(factsText());
+  const settingsOf = (prefs) => read(root, configWith(prefs)).settings;
+
+  it("plays each class from its file: the knight waits twice and reviews harder, the scout runs no review loop", () => {
+    assert.deepEqual(settingsOf('---\nclass: knight\n---\n'), {
+      class: 'knight',
+      from: 'preferences',
+      waits: { plan: true, gate: true, push: true },
+      review_loop: 'on',
+      fix_rounds: 2,
+      review_level: 'xhigh',
+      file_findings: 'high',
+      plain: 'waits after the plan, after the gate and at the push · 2 review rounds',
+    });
+    assert.deepEqual(settingsOf('---\nclass: ranger\n---\n'), { ...RANGER, from: 'preferences' });
+    assert.deepEqual(settingsOf('---\nclass: scout\n---\n'), {
+      ...RANGER,
+      class: 'scout',
+      from: 'preferences',
+      review_loop: 'off',
+      file_findings: 'off',
+      plain: 'waits only at the push · no review loop',
+    });
+  });
+
+  it("mixes a custom class from your keys, each one you leave out the ranger's, and never moves the push", () => {
+    assert.deepEqual(settingsOf('---\nclass: custom\n---\n'), { ...RANGER, class: 'custom', from: 'preferences' });
+    const mixed = settingsOf('---\nclass: custom\nwait_after_gate: on\nfix_rounds: 3\nreview_level: xhigh\nfile_findings: off\n---\n');
+    assert.deepEqual(mixed, {
+      class: 'custom',
+      from: 'preferences',
+      waits: { plan: false, gate: true, push: true },
+      review_loop: 'on',
+      fix_rounds: 3,
+      review_level: 'xhigh',
+      file_findings: 'off',
+      plain: 'waits after the gate and at the push · 3 review rounds',
+    });
+    assert.match(refusal(() => settingsOf('---\nclass: custom\nwait_at_push: off\n---\n')), /`wait_at_push` is not a key xp reads/);
+    assert.match(refusal(() => settingsOf('---\nclass: custom\nfix_rounds: 9\n---\n')), /`fix_rounds` must be `1` or `2` or `3`/);
+  });
+
+  it("refuses a custom class's keys under any other class, naming each, the default ranger included", () => {
+    assert.match(refusal(() => settingsOf('---\nclass: knight\nfix_rounds: 3\n---\n')), /`fix_rounds` is read only with `class: custom`/);
+    assert.match(refusal(() => settingsOf('---\nreview_loop: off\nwait_after_plan: on\n---\n')), /`wait_after_plan`, `review_loop` are read only with `class: custom`/);
+    assert.match(refusal(() => settingsOf('---\nclass: wizard\n---\n')), /`class` must be `knight` or `ranger` or `scout` or `custom`/);
+  });
+
+  it('reads each class file as the plugin ships it: every key, its own name, nothing else', () => {
+    for (const name of reader.CLASS_NAMES) {
+      const keys = reader.readClass(name);
+      assert.equal(keys.name, name);
+      assert.deepEqual(Object.keys(keys).toSorted(), ['file_findings', 'fix_rounds', 'icon', 'name', 'review_level', 'review_loop', 'wait_after_gate', 'wait_after_plan']);
+    }
+  });
+
+  it('CONTROL: refuses a planted class file with an unknown key, a missing one, or the wrong name', () => {
+    const dir = join(base, `classes-${++n}`);
+    mkdirSync(dir);
+    const file = (over) => ['---', ...Object.entries({ name: 'knight', icon: 'K', wait_after_plan: 'on', wait_after_gate: 'on', review_loop: 'on', fix_rounds: '2', review_level: 'xhigh', file_findings: 'high', ...over }).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${v}`), '---', ''].join('\n');
+    const plant = (name, over) => {
+      const d = join(dir, `${++n}`);
+      mkdirSync(d);
+      writeFileSync(join(d, `${name}.md`), file(over));
+      return d;
+    };
+    assert.equal(reader.readClass('knight', plant('knight', {})).fix_rounds, '2');
+    assert.match(refusal(() => reader.readClass('knight', plant('knight', { wait_at_push: 'off' }))), /`wait_at_push` is not a key a class sets/);
+    assert.match(refusal(() => reader.readClass('knight', plant('knight', { review_loop: null }))), /`review_loop` is required and not set/);
+    assert.match(refusal(() => reader.readClass('knight', plant('knight', { name: 'scout' }))), /its `name` isn't its file's name/);
+    assert.match(refusal(() => reader.readClass('scout', join(dir, 'nowhere'))), /classes\/scout\.md is missing from the plugin/);
+  });
+});
+
+describe('facts.mjs --session: a quest plays the class it started with, through every stage', () => {
+  const SESSION = '0f8a2c4e-1b3d-4e5f-8a9b-0c1d2e3f4a5b';
+  const QUEST = join(PLUGIN, 'scripts', 'quest.mjs');
+  /** A repo with facts and a GitHub origin, and a configuration folder whose preferences say `prefs`. */
+  function quested(prefs = null) {
+    const dir = fixtureRepo('xp-facts-session-');
+    const config = join(base, `config-${++n}`);
+    mkdirSync(join(config, 'xp'), { recursive: true });
+    if (prefs) writeFileSync(join(config, 'xp', 'preferences.md'), prefs);
+    mkdirSync(join(dir, '.claude'));
+    writeFileSync(join(dir, '.claude', 'xp.md'), factsText());
+    commitAll(dir, 'base');
+    git(dir, 'remote', 'add', 'origin', 'https://github.com/demo/todo.git');
+    return { dir, config };
+  }
+  const start = ({ dir, config }, ...extra) => spawnSync(process.execPath, [QUEST, 'start', '--root', dir, '--issue', '7', '--session', SESSION, ...extra], { encoding: 'utf8', input: 'A title\n', env: { ...process.env, CLAUDE_CONFIG_DIR: config } });
+  const settings = ({ dir, config }, session = SESSION) => reader.readFacts({ root: dir, configDir: config, session }).settings;
+
+  it("plays the class named for this quest, and your own without the session or with an id that isn't one", () => {
+    const r = quested('---\nclass: scout\n---\n');
+    assert.equal(start(r, '--class', 'knight').status, 0);
+    assert.deepEqual([settings(r).class, settings(r).from, settings(r).fix_rounds], ['knight', 'quest', 2]);
+    assert.deepEqual([settings(r, null).class, settings(r, null).from], ['scout', 'preferences']);
+    assert.equal(settings(r, '${CLAUDE_SESSION_ID}').class, 'scout');
+  });
+
+  it('reads the class from the quest\'s start receipt, so no note outside the clone is needed', () => {
+    const r = quested();
+    assert.equal(start(r, '--class', 'knight').status, 0);
+    rmSync(join(r.config, 'xp', 'sessions'), { recursive: true, force: true });
+    assert.deepEqual([settings(r).class, settings(r).from], ['knight', 'quest'], 'a sandbox may keep no note the shell wrote outside the repo');
+  });
+
+  it('follows your preferences for a quest that named no class of its own', () => {
+    const r = quested();
+    assert.equal(start(r).status, 0);
+    writeFileSync(join(r.config, 'xp', 'preferences.md'), '---\nclass: knight\n---\n');
+    assert.deepEqual([settings(r).class, settings(r).from], ['knight', 'preferences']);
+  });
+
+  it("plays no part in another clone, or once the quest is over", () => {
+    const r = quested();
+    assert.equal(start(r, '--class', 'knight').status, 0);
+    const other = { ...quested(), config: r.config };
+    assert.equal(settings(other).class, 'ranger', "another clone's ledger holds no quest of this session");
+    const quest = readLedger(join(r.dir, '.git', 'xp', 'receipts.jsonl')).find((x) => x.kind === 'start').quest;
+    writeFileSync(join(r.dir, '.git', 'xp', 'receipts.jsonl'), `${JSON.stringify({ v: 1, at: new Date().toISOString(), kind: 'end', quest, ended: 'turned-in' })}\n`, { flag: 'a' });
+    assert.equal(settings(r).class, 'ranger', 'the quest is over');
+  });
+
+  it('takes --session on the command line, empty or not, and refuses it beside --file or --preferences', () => {
+    const r = quested();
+    assert.equal(start(r, '--class', 'scout').status, 0);
+    const cli = (args) => run(args, { CLAUDE_CONFIG_DIR: r.config });
+    const a = cli(['--root', r.dir, '--session', SESSION]);
+    assert.equal(a.exit, 0, a.stderr);
+    assert.equal(JSON.parse(a.stdout).settings.review_loop, 'off');
+    const empty = cli(['--root', r.dir, '--session', '']);
+    assert.equal(empty.exit, 0, empty.stderr);
+    assert.equal(JSON.parse(empty.stdout).settings.class, 'ranger');
+    assert.equal(cli(['--file', join(r.dir, '.claude', 'xp.md'), '--session', SESSION]).exit, 1);
+    assert.equal(cli(['--preferences', '--session', SESSION]).exit, 1);
   });
 });
 

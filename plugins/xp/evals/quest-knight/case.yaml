@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-knight
+description: "Plain: one quest played as a knight, by the class word right after the number. The quest script records the class, the header says where the run waits, and the plan's checkpoint waits for the user's go: the run ends there with its map, and nothing is built."
+context:
+  scaffold_script: scaffold.sh

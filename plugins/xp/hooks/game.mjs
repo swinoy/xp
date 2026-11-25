@@ -115,8 +115,10 @@ async function recordPr(payload, config) {
   const [, owner, name] = /github\.com\/([\w.-]+)\/([\w.-]+)\/pull\//.exec(url[0]);
   if (quest.repo !== `github:${owner}/${name}`.toLowerCase()) return;
   const pr = { number: Number(url[1]), url: url[0], branch, base: flag(created.words, '--base', '-B') };
+  // The class the quest played, for the card: the session's, else the one named for the quest, else the ranger.
+  const played = note?.quest === quest.id && typeof note.class === 'string' ? note.class : (quest.class ?? null);
   append(ledger, { kind: 'pr', quest: quest.id, session, branch, number: pr.number, url: pr.url, base: pr.base });
-  writeJson(pendingFile(config, session, 'score'), { v: 1, kind: 'score', session, quest: quest.id, ledger, common, pr, at: new Date().toISOString(), attempts: 0 });
+  writeJson(pendingFile(config, session, 'score'), { v: 1, kind: 'score', session, quest: quest.id, ledger, common, pr, class: played, at: new Date().toISOString(), attempts: 0 });
 }
 
 /** At the turn's end, a score waiting: scored, saved, and the card shown; a failed `gh` waits for the next end. */

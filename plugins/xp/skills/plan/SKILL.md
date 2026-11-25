@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Write the contract for one GitHub issue (what it asks, its acceptance criteria in the issue's own terms, any check the plan adds marked as its own, what is out of scope, the docs it makes false) and the approach that will meet it, then print both as checkpoint 1. Builds nothing. Until classes arrive it plays as a ranger, so it shows the plan and carries on; only the push waits. Use when asked to plan an issue, or to write its contract or acceptance criteria before it is built; xp:quest calls it after xp:challenge.
+description: Write the contract for one GitHub issue (what it asks, its acceptance criteria in the issue's own terms, any check the plan adds marked as its own, what is out of scope, the docs it makes false) and the approach that will meet it, then print both as checkpoint 1. Builds nothing. Your class decides whether it waits there for your go; the push always waits. Use when asked to plan an issue, or to write its contract or acceptance criteria before it is built; xp:quest calls it after xp:challenge.
 argument-hint: "<issue number>"
 ---
 
@@ -25,7 +25,7 @@ Run this whole block as one command, in bash:
 KIT="${CLAUDE_PLUGIN_ROOT}"; ROOT="$(git rev-parse --show-toplevel 2>&1)"; GIT=$?
 if [ -z "$KIT" ]; then echo "NO PLUGIN ROOT"
 elif [ $GIT -ne 0 ]; then echo "NO REPO"; echo "$ROOT"
-else OUT="$(node "$KIT/scripts/facts.mjs" --root "$ROOT" 2>&1)"; FACTS=$?
+else OUT="$(node "$KIT/scripts/facts.mjs" --root "$ROOT" --session "${CLAUDE_SESSION_ID}" 2>&1)"; FACTS=$?
   echo "FACTS EXIT: $FACTS"; echo "ROOT: $ROOT"; echo "$OUT"; fi
 ```
 
@@ -101,11 +101,12 @@ size, not a cold index.
 Print the contract and the approach together, then this line:
 
 ```text
-Checkpoint 1/2 · plan written · continuing
+Checkpoint 1/2 · plan written · <continuing | waiting for your go>
 ```
 
-🔴 **It doesn't wait, and it says why in one line:** `settings.involvement` is `low`, because every run plays
-as a ranger until classes arrive at Level 2 (*waits only at the push · 1 review round*). Printing is still
-required: every later round is scored against this record. Typed alone, the run ends here; inside a quest,
-`xp:quest` goes on to `xp:build`. 🔴 **Nothing here relaxes the push:** that wait is `xp:turn-in`'s, in every
-class.
+🔴 **It waits only where `settings.waits.plan` is true,** and says why in one line, from `settings.plain` (a
+knight waits here; a ranger shows the plan and carries on). Waiting, it ends there, and only the user's go,
+typed after it, carries on; an instruction typed before it, such as "don't stop after the plan", isn't that
+go. Printing is required either way: every later round is scored against this record. Typed alone, the run
+ends here; inside a quest, `xp:quest` goes on to `xp:build`. 🔴 **Nothing here relaxes the push:** that wait
+is `xp:turn-in`'s, in every class.

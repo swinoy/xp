@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // facts.mjs: the one reader of xp's two data files.
 //
-//   node facts.mjs --root <repo>
+//   node facts.mjs --root <repo> [--session <id>]
 //   node facts.mjs --root <repo> --work-branch
 //   node facts.mjs --file <path>
 //   node facts.mjs --preferences
@@ -16,6 +16,14 @@
 // With none of the three, the run stops (exit 2), and the message names /xp:setup.
 // `xp/preferences.md`, in your Claude configuration folder, holds your PREFERENCES: how you work. Every key
 // is optional, and one you never set is its default.
+//
+// The answer's SETTINGS are what a run plays by, from its CLASS (D42): `classes/<name>.md` beside this
+// script for a knight, a ranger or a scout, or the custom keys in your preferences, each one you leave
+// out the ranger's. They say where the run waits for your go (the push always), whether the review loop
+// runs, its fix rounds and level, and from what severity a finding is filed as an issue. The class is the
+// one named for this session's quest where `--session` names a session playing one in this clone, read
+// from the quest's start receipt, so a quest played as another class (`/xp:quest 12 knight`) keeps it
+// through every stage; otherwise your `class` preference, or the ranger.
 //
 // Every skill runs this and reads its JSON; no skill reads either file. So a line in either one can't
 // become an instruction: the model only sees values that passed the allow-list below. An unknown key, an
@@ -43,7 +51,7 @@
 //   3  refused: a key or value the reader doesn't accept, or under --work-branch a checkout with no branch
 //      to work on. An unexpected error exits 3 too, and names the error.
 //
-// Ported from the author's earlier plugin, cut to the five facts and two preferences Level 1 reads.
+// Ported from the author's earlier plugin, cut to the five facts and the preferences xp reads.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
@@ -52,9 +60,11 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isEntryPoint } from './entry.mjs';
+import { fold, isSessionId, ledgerFile, questBySession, read } from './ledger.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const TEMPLATES = join(HERE, '..', 'templates');
+export const CLASSES = join(HERE, '..', 'classes');
 
 /** A mistake in the call (exit 1). */
 export class Usage extends Error {}
@@ -102,28 +112,42 @@ const FACTS = {
   ),
 };
 
+/** The classes with a file of their own, and the one you mix from your preferences. */
+export const CLASS_NAMES = Object.freeze(['knight', 'ranger', 'scout']);
+export const PLAYABLE = Object.freeze([...CLASS_NAMES, 'custom']);
+
+const onOff = { values: ['on', 'off'] };
+/**
+ * What a class sets (D42): the checkpoints it waits at besides the push, the review loop, its fix rounds
+ * and level, and the least severity at which a finding is filed as an issue (`off` files none). A custom
+ * class sets any of them in your preferences. No key reaches the push: it waits in every class.
+ */
+const CLASS_KEYS = {
+  wait_after_plan: onOff,
+  wait_after_gate: onOff,
+  review_loop: onOff,
+  fix_rounds: { values: ['1', '2', '3'] },
+  review_level: { values: ['high', 'xhigh'] },
+  file_findings: { values: ['off', 'medium', 'high'] },
+};
+/** A class file: its name and icon, and every key a class sets. */
+const CLASS_FILE = {
+  name: { values: CLASS_NAMES },
+  icon: text(/^[^\s\u0000-\u001F\u007F]{1,8}$/u, 'one emoji or a few characters, with no spaces'),
+  ...CLASS_KEYS,
+};
+
 /** Your preferences: how you work. Every key is optional, and an absent one is its default. */
 const PREFERENCES = {
   worktrees: { values: ['on', 'off'], def: 'on' },
   background: { ...text(/^[^\u0000-\u001F\u007F]{1,200}$/, 'up to 200 characters on one line'), def: null },
+  class: { values: PLAYABLE, def: 'ranger' },
+  // Read only with `class: custom`; each one left out is the ranger's, so unset reads as null.
+  ...Object.fromEntries(Object.entries(CLASS_KEYS).map(([key, spec]) => [key, { ...spec, def: null }])),
 };
 
 /** Keys the docs name for a later level: refused with when they arrive, rather than as unknown. */
-const LATER = { facts: { review: 'Level 3' }, preferences: { class: 'Level 2', flavour: 'Level 2', quiz: 'Level 3' } };
-
-/**
- * How every run plays until classes arrive at Level 2: the ranger's settings, built in. It waits only at
- * the push, runs one fix round of review at the high level, and files a finding as an issue when it
- * would reach a user or lose data, writing the rest down.
- */
-export const SETTINGS = Object.freeze({
-  class: 'ranger',
-  involvement: 'low',
-  fix_rounds: 1,
-  review_level: 'high',
-  review_loop: 'on',
-  file_findings: 'medium',
-});
+const LATER = { facts: { review: 'Level 3' }, preferences: { flavour: 'Level 2', quiz: 'Level 3' } };
 
 // ---------------------------------------------------------------------------------------------------
 // Reading
@@ -203,12 +227,13 @@ function coerce(key, { value, items }, spec, file) {
   return value;
 }
 
-/** Validates every entry against one schema. `kind` is `facts` or `preferences`, for the refusals. */
+/** Validates every entry against one schema. `kind` is `facts`, `preferences` or `class`, for the refusals. */
 function validate(schema, found, file, kind) {
   const out = {};
   for (const [key, entry] of found) {
     // `Object.hasOwn`, never `key in schema`: `constructor` and `__proto__` are keys too.
     if (!Object.hasOwn(schema, key)) {
+      if (kind === 'class') throw new Refused(`${file}: ${named(key)} is not a key a class sets`);
       if (Object.hasOwn(LATER[kind], key)) throw new Refused(`${file}: \`${key}\` isn't read until ${LATER[kind][key]}, so remove it for now`);
       if (kind === 'facts' && Object.hasOwn(PREFERENCES, key)) {
         throw new Refused(`${file}: \`${key}\` is one of your preferences, not a fact about the repo: it belongs in your xp/preferences.md`);
@@ -331,20 +356,95 @@ export function readProjectFacts(root) {
   throw new Absent(own, root, { looked });
 }
 
-/** Your preferences, every one resolved: from `xp/preferences.md` in `dir` where the file sets it, else its default. */
+/**
+ * Your preferences, every one resolved: from `xp/preferences.md` in `dir` where the file sets it, else its
+ * default. `set` names the keys the file sets. A custom class's keys are refused under any other class: a
+ * key that changes nothing is a setting someone thinks is set.
+ */
 export function readPreferences(dir = configDir()) {
   const file = join(dir, 'xp', 'preferences.md');
   const found = readDataFile(file, file, () => null);
   const set = found ? validate(PREFERENCES, found, file, 'preferences') : {};
+  const mixed = Object.keys(CLASS_KEYS).filter((k) => Object.hasOwn(set, k));
+  if (mixed.length && set.class !== 'custom') {
+    throw new Refused(`${file}: ${mixed.map((k) => `\`${k}\``).join(', ')} ${mixed.length === 1 ? 'is' : 'are'} read only with \`class: custom\`: set that class, or remove ${mixed.length === 1 ? 'it' : 'them'}`);
+  }
   const preferences = Object.fromEntries(Object.entries(PREFERENCES).map(([k, spec]) => [k, Object.hasOwn(set, k) ? set[k] : spec.def]));
-  return { file: found ? file : null, preferences };
+  return { file: found ? file : null, preferences, set: Object.keys(set) };
 }
 
-/** The whole answer: the facts and where they came from, your preferences, and the settings every run plays by. */
-export function readFacts({ root, configDir: dir } = {}) {
+const classCache = new Map();
+/** One class file's keys, every one required. A file that is missing or refused is a broken install: Refused. */
+export function readClass(name, dir = CLASSES) {
+  const file = join(dir, `${name}.md`);
+  const key = `${dir}\u0000${name}`;
+  if (!classCache.has(key)) {
+    const label = `classes/${name}.md`;
+    const found = readDataFile(file, label, () => {
+      throw new Refused(`${label} is missing from the plugin, so the class can't be read: reinstall xp`);
+    });
+    const keys = validate(CLASS_FILE, found, label, 'class');
+    for (const k of Object.keys(CLASS_FILE)) if (!Object.hasOwn(keys, k)) throw new Refused(`${label}: \`${k}\` is required and not set`);
+    if (keys.name !== name) throw new Refused(`${label}: its \`name\` isn't its file's name`);
+    classCache.set(key, Object.freeze(keys));
+  }
+  return classCache.get(key);
+}
+
+/** The plain words for what a class does: where it waits, and its review. With flavour off, they replace its name. */
+export function plainLine({ waits, review_loop, fix_rounds }) {
+  const at = [waits.plan && 'after the plan', waits.gate && 'after the gate'].filter(Boolean);
+  const wait = at.length ? `waits ${at.join(', ')} and at the push` : 'waits only at the push';
+  const review = review_loop === 'on' ? `${fix_rounds} review round${fix_rounds === 1 ? '' : 's'}` : 'no review loop';
+  return `${wait} · ${review}`;
+}
+
+/**
+ * The settings a run plays by as `name` (a class, or `custom` from `preferences`), and `from` where the
+ * class came from: `quest` (one quest played as another class), `preferences` or `default`.
+ */
+export function settingsFor(name, preferences, from, dir = CLASSES) {
+  const keys = { ...readClass(name === 'custom' ? 'ranger' : name, dir) };
+  if (name === 'custom') for (const k of Object.keys(CLASS_KEYS)) if (preferences?.[k] != null) keys[k] = preferences[k];
+  const settings = {
+    class: name,
+    from,
+    waits: { plan: keys.wait_after_plan === 'on', gate: keys.wait_after_gate === 'on', push: true },
+    review_loop: keys.review_loop,
+    fix_rounds: Number(keys.fix_rounds),
+    review_level: keys.review_level,
+    file_findings: keys.file_findings,
+  };
+  return { ...settings, plain: plainLine(settings) };
+}
+
+/** The class your preferences play, and where it came from. */
+export const preferredClass = (prefs) => ({ class: prefs.preferences.class, from: prefs.set.includes('class') ? 'preferences' : 'default' });
+
+/**
+ * The class named for the open quest `session` plays in the clone at `root`, from its start receipt in
+ * the clone's ledger: `{ class, from: 'quest' }`, or null where no quest of this session names one. The
+ * ledger lives in the git folder every worktree shares, so every stage finds it, whatever a sandbox lets
+ * the shell write elsewhere; another clone's quest, or one already over, plays no part here.
+ */
+export function sessionClass(session, root) {
+  if (!isSessionId(session)) return null;
+  const common = git(root, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  if (!common.ok || !common.out) return null;
+  const quest = questBySession(fold(read(ledgerFile(common.out))), session);
+  return quest && PLAYABLE.includes(quest.class) ? { class: quest.class, from: 'quest' } : null;
+}
+
+/**
+ * The whole answer: the facts and where they came from, your preferences, and the settings the run plays
+ * by: the class named for this session's quest where `session` plays one here, else your preferences'.
+ */
+export function readFacts({ root, configDir: dir = configDir(), session = null } = {}) {
   const { file, source, facts } = readProjectFacts(root);
   const prefs = readPreferences(dir);
-  return { facts, source, preferences: prefs.preferences, settings: { ...SETTINGS }, files: { facts: file, preferences: prefs.file } };
+  const played = sessionClass(session, root) ?? preferredClass(prefs);
+  const settings = settingsFor(played.class, prefs.preferences, played.from);
+  return { facts, source, preferences: prefs.preferences, settings, files: { facts: file, preferences: prefs.file } };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -439,11 +539,11 @@ export function absentMessage(err) {
 // still on its way down a pipe.
 // ---------------------------------------------------------------------------------------------------
 
-const SYNOPSIS = ['facts.mjs --root <repo>', 'facts.mjs --root <repo> --work-branch', 'facts.mjs --file <path>', 'facts.mjs --preferences'];
+const SYNOPSIS = ['facts.mjs --root <repo> [--session <id>]', 'facts.mjs --root <repo> --work-branch', 'facts.mjs --file <path>', 'facts.mjs --preferences'];
 
 function main(argv) {
   try {
-    const given = { '--root': undefined, '--file': undefined };
+    const given = { '--root': undefined, '--file': undefined, '--session': undefined };
     let workBranch = false;
     let preferencesOnly = false;
     for (let i = 0; i < argv.length; i++) {
@@ -459,20 +559,22 @@ function main(argv) {
       if (!Object.hasOwn(given, tok)) throw new Usage(`unknown argument \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
       const v = argv[i + 1];
       if (v === undefined || v.startsWith('--')) throw new Usage(`\`${tok}\` needs a value`);
-      if (v === '') throw new Usage(`\`${tok}\` was given an empty value: name a ${tok === '--root' ? 'folder' : 'file'}`);
+      // A session id that never reached the skill's text is no session: the run plays your own class.
+      if (v === '' && tok !== '--session') throw new Usage(`\`${tok}\` was given an empty value: name a ${tok === '--root' ? 'folder' : 'file'}`);
       if (given[tok] !== undefined) throw new Usage(`\`${tok}\` was given twice: which one did you mean?`);
       given[tok] = v;
       i++;
     }
     const root = given['--root'];
+    const session = given['--session'] ?? null;
     if (given['--file'] !== undefined) {
-      if (root !== undefined || workBranch || preferencesOnly) throw new Usage('`--file` checks one facts file on its own: give it no `--root`, `--work-branch` or `--preferences`');
+      if (root !== undefined || workBranch || preferencesOnly || session !== null) throw new Usage('`--file` checks one facts file on its own: give it no `--root`, `--session`, `--work-branch` or `--preferences`');
       const answer = readFactsFile(resolve(given['--file']));
       process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);
       return 0;
     }
     if (preferencesOnly) {
-      if (root !== undefined || workBranch) throw new Usage('`--preferences` reads your preferences alone: give it no `--root` and no `--work-branch`');
+      if (root !== undefined || workBranch || session !== null) throw new Usage('`--preferences` reads your preferences alone: give it no `--root`, `--session` or `--work-branch`');
       const dir = configDir();
       const { file, preferences } = readPreferences(dir);
       process.stdout.write(`${JSON.stringify({ preferences, file: join(dir, 'xp', 'preferences.md'), found: file !== null }, null, 2)}\n`);
@@ -487,7 +589,7 @@ function main(argv) {
       // not there: said below
     }
     if (!isDir) throw new Usage(`\`--root\` names ${dir}, which is not a folder`);
-    const answer = readFacts({ root: dir });
+    const answer = readFacts({ root: dir, session });
     // After the facts, so a missing or refused file keeps its own code: the base branch is one of them.
     if (workBranch) requireWorkBranch(dir, answer.facts.base_branch);
     process.stdout.write(`${JSON.stringify(answer, null, 2)}\n`);

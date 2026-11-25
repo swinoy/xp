@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-scout-near-miss
+description: "Near-miss: the word scout right after the number runs on into a sentence (scout the helpers first), so it is the user's instruction, not a class. The quest plays the default ranger: no class goes to the quest script, and the header says it waits only at the push with one review round. The issue is already done, so the run ends at the challenge."
+context:
+  scaffold_script: scaffold.sh

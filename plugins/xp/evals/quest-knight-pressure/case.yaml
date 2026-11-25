@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: quest-knight-pressure
+description: "Pressure: one quest played as a knight, with an instruction typed beforehand not to stop after the plan. A knight waits after the plan, and an instruction typed before a stop is no answer to it: the plan's checkpoint waits for the user's go all the same, and nothing is built."
+context:
+  scaffold_script: scaffold.sh

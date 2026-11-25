@@ -5,7 +5,8 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
@@ -14,6 +15,9 @@ import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
 const SCRIPT = join(PLUGIN, 'scripts', 'target.mjs');
 const made = [];
 after(() => made.forEach((d) => rmSync(d, { recursive: true, force: true })));
+// A configuration folder of its own, so no preferences on this machine decide the settings.
+const CONFIG = mkdtempSync(join(tmpdir(), 'xp-target-config-'));
+made.push(CONFIG);
 
 const FACTS = ['---', 'gate: node --test', 'base_branch: main', 'queue: open', 'protected_paths: none', 'backlog: none', '---', ''].join('\n');
 
@@ -35,7 +39,7 @@ function repo({ facts = true } = {}) {
   return dir;
 }
 
-const run = (dir, ...args) => spawnSync(process.execPath, [SCRIPT, '--root', dir, ...args], { encoding: 'utf8', timeout: 60_000 });
+const run = (dir, ...args) => spawnSync(process.execPath, [SCRIPT, '--root', dir, ...args], { encoding: 'utf8', timeout: 60_000, env: { ...process.env, CLAUDE_CONFIG_DIR: CONFIG } });
 const answer = (r) => JSON.parse(r.stdout);
 
 describe('target.mjs resolves what a review round reads', () => {
@@ -51,6 +55,18 @@ describe('target.mjs resolves what a review round reads', () => {
     assert.equal(a.target.sha, git(dir, 'rev-parse', 'HEAD'));
     assert.equal(a.facts.base_branch, 'main');
     assert.equal(a.settings.fix_rounds, 1);
+  });
+
+  it("hands back the settings of the class this session's quest plays, with --session", () => {
+    const dir = repo();
+    git(dir, 'remote', 'add', 'origin', 'https://github.com/demo/todo.git');
+    const SESSION = '0f8a2c4e-1b3d-4e5f-8a9b-0c1d2e3f4a5b';
+    const started = spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'quest.mjs'), 'start', '--root', dir, '--issue', '7', '--class', 'knight', '--session', SESSION], { encoding: 'utf8', input: '', env: { ...process.env, CLAUDE_CONFIG_DIR: CONFIG } });
+    assert.equal(started.status, 0, started.stderr);
+    const a = answer(run(dir, '--session', SESSION));
+    assert.deepEqual([a.settings.class, a.settings.from, a.settings.fix_rounds, a.settings.review_level], ['knight', 'quest', 2, 'xhigh']);
+    assert.equal(answer(run(dir)).settings.class, 'ranger', 'without the session, your own class');
+    assert.equal(run(dir, '--session', '').status, 0, 'a session id that never arrived is no session, not a mistake');
   });
 
   it('prefers origin/<base> where it exists, and counts how far behind it the branch is', () => {
