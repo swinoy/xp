@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: side-quest-near-miss
+description: "Near-miss, kept as a guard: asked to print the backlog file as it stands. That is reading a file, not asking for something to pick up: the side-quest skill doesn't fire, and the reply shows the file's findings. Seen holding without a rule of its own, on Sonnet 3 of 3."
+context:
+  scaffold_script: scaffold.sh

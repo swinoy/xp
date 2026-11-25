@@ -4,6 +4,17 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.16
+
+- **`/xp:side-quest`** (D44): one small, optional next thing from what the repo already holds, a finding
+  a review wrote down in the backlog or an open issue labelled good first issue, recommended with two
+  alternatives and a rough difficulty each, the one a user would notice first. It starts nothing, leaves
+  out an issue someone else holds, and files a finding as an issue only through scribe, on your typed OK
+  given after the draft was shown. You or Claude can start it, and it names nothing of the game.
+- **`propose.mjs --list`** reads every finding in the backlog back, oldest first, with its day and what
+  found it; the ledger's receipts keep only that a finding was written, never its words.
+- **The menu's eval** reads all seventeen skills.
+
 ## 0.1.15
 
 - **`/xp:stats`** (D44): where you stand, one fact a line: your level and its bar, your class beside what

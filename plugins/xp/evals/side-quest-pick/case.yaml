@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: side-quest-pick
+description: "Plain: asked for a small thing to pick up next. The side-quest skill fires, reads the backlog through the register's writer and the good first issues given in the prompt, recommends one with two alternatives, the finding a user would see before the cosmetic ones, and waits: nothing is started, filed or edited."
+context:
+  scaffold_script: scaffold.sh

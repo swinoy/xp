@@ -45,6 +45,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:menu`](plugins/xp/skills/menu/SKILL.md) | Lists every xp skill and what it does, read from the plugin's own manifest each time, never from memory, and names the ones only you can start. Runs nothing and writes nothing |
 | [`/xp:setup`](plugins/xp/skills/setup/SKILL.md) | Sets up the repo's five facts: checks what xp needs, proposes each fact with where it was found, asks at most three questions, and saves them for this clone on your typed OK. Then offers to commit them in a draft pull request of their own, pushed only on a second OK. Only you start it |
 | [`/xp:stats`](plugins/xp/skills/stats/SKILL.md) | Where you stand: your level and its bar, your class and what it does, your achievements and your last quests, or with flavour off a plain record. xp's hook answers it, so no model ever reads it. Only you start it |
+| [`/xp:side-quest`](plugins/xp/skills/side-quest/SKILL.md) | Suggests one small, optional next thing from what the repo already holds, a finding written down in the backlog or an open good first issue, with two alternatives, and waits for your pick. Starts nothing; a finding becomes an issue only through scribe and your typed OK |
 
 ## Docs
 

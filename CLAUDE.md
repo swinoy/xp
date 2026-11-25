@@ -217,7 +217,7 @@ it.
 | The drift check, against a GitHub stand-in both ways, and this repo's footers read offline | `tests/drift.test.mjs` | laptop, then every PR |
 | The review's target: a three-dot range of full refs, and a refusal by name for each thing it can't prove | `tests/target.test.mjs` | laptop, then every PR |
 | The review's scope gate: INTRODUCED, EXPOSED or UNKNOWN by blame and ancestry, and nothing blamed against a base that doesn't resolve | `tests/scope.test.mjs` | laptop, then every PR |
-| The register's writer: a file gets a dated line, a folder a new file, `backlog: none` nothing, and each finding written a receipt without its text | `tests/propose.test.mjs` | laptop, then every PR |
+| The register's writer: a file gets a dated line, a folder a new file, `backlog: none` nothing, each finding written a receipt without its text, and `--list` reading them back | `tests/propose.test.mjs` | laptop, then every PR |
 | The receipts ledger: appends and reads, each quest folded from its start, the open quest by issue, branch or session, records assigned by branch, window and ancestry, the fingerprint | `tests/ledger.test.mjs` | laptop, then every PR |
 | The quest script: start and resume, the stage a resumed quest goes on from, the verdict and the stop printed exactly and recorded without their why, exit 4 when nothing is open | `tests/quest.test.mjs` | laptop, then every PR |
 | The gate script: green, red, can't run and none recorded, the last 40 lines shown, and a gate the guard would stop running nothing | `tests/gate.test.mjs` | laptop, then every PR |

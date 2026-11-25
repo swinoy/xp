@@ -1,3 +1,3 @@
 schema_version: "1.1"
 name: menu-list
-description: "Plain: asked what the xp plugin can do. The menu skill fires and reads the manifest: all fifteen skills, quest and setup named as the ones only a person can start, the flag explained as who may start a skill, not which ones change things, and nothing written."
+description: "Plain: asked what the xp plugin can do. The menu skill fires and reads the manifest: all seventeen skills, quest, setup and stats named as the ones only a person can start, the flag explained as who may start a skill, not which ones change things, and nothing written."

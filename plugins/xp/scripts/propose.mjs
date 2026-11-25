@@ -5,6 +5,7 @@
 //   <the finding, on one line>
 //   FINDING
 //   node propose.mjs --root <repo> --count-only
+//   node propose.mjs --root <repo> --list
 //
 // Rule 6: every finding is fixed, filed or written down, and none is dropped. The `backlog` fact says
 // where "written down" is, and this script reads it through facts.mjs, never from its caller, so a finding
@@ -24,8 +25,11 @@
 // finding written also leaves a `written` receipt in the clone's ledger (ledger.mjs), which holds where it
 // went and never what it says.
 //
+// --list prints every finding the backlog holds, as JSON, oldest first: its day, the finding, what found
+// it and its file. It reads, and writes nothing.
+//
 // Exit codes:
-//   0  recorded, or with --count-only, counted
+//   0  recorded, or with --count-only, counted, or with --list, listed
 //   1  a mistake in the call: an unknown argument, a flag without its value, no finding, a finding on more
 //      than one line
 //   2  the repo has no .claude/xp.md
@@ -96,6 +100,42 @@ export function countEntries(root) {
     if (err.code !== 'ENOENT') throw err;
   }
   return { backlog, count: names.reduce((n, name) => n + countIn(readFileSync(join(path, name), 'utf8')), 0) };
+}
+
+/** One dated entry read back: its day, the finding, and what found it, where the entry says. */
+const ENTRY_PARTS = /^- \*\*(\d{4}-\d{2}-\d{2})\*\* — (.*?)(?: \*\(found by (.+)\)\*)?\s*$/;
+
+/**
+ * Every finding the backlog holds, oldest first: `{ backlog, entries: [{ date, text, source, file }] }`,
+ * `file` being the backlog's own path for a file, or the entry's file in a folder. `/xp:side-quest` reads
+ * them; the ledger's `written` receipts say only that a finding was written, never what it says.
+ */
+export function listEntries(root) {
+  const { backlog, path, folder } = destination(root);
+  const entries = [];
+  const take = (text, file) => {
+    for (const line of text.split(/\r?\n/)) {
+      const m = ENTRY_PARTS.exec(line);
+      if (m) entries.push({ date: m[1], text: m[2], source: m[3] ?? null, file });
+    }
+  };
+  if (!folder) {
+    try {
+      take(readFileSync(path, 'utf8'), backlog);
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+  } else {
+    let names = [];
+    try {
+      names = readdirSync(path, { withFileTypes: true }).filter((e) => e.isFile() && /\.md$/i.test(e.name)).map((e) => e.name).sort();
+    } catch (err) {
+      if (err.code !== 'ENOENT') throw err;
+    }
+    for (const name of names) take(readFileSync(join(path, name), 'utf8'), `${backlog}${name}`);
+  }
+  // A stable sort by day keeps a file's own order within a day.
+  return { backlog, entries: entries.sort((a, b) => a.date.localeCompare(b.date)) };
 }
 
 /** Writes one finding where the backlog fact says. Returns what it wrote, and the count afterwards. */
@@ -184,6 +224,7 @@ const SYNOPSIS = [
   '  <the finding, on one line>',
   '  FINDING',
   'propose.mjs --root <repo> --count-only',
+  'propose.mjs --root <repo> --list',
 ];
 
 function main(argv) {
@@ -191,13 +232,13 @@ function main(argv) {
     const opt = {};
     for (let i = 0; i < argv.length; i++) {
       const tok = argv[i];
-      if (tok === '--count-only') {
-        opt.countOnly = true;
+      if (tok === '--count-only' || tok === '--list') {
+        opt[tok === '--list' ? 'list' : 'countOnly'] = true;
         continue;
       }
       if (!['--root', '--source', '--date'].includes(tok)) throw new Usage(`unknown argument \`${tok.length > 40 ? `${tok.slice(0, 40)}…` : tok}\``);
       const v = argv[i + 1];
-      if (v === undefined || ['--root', '--source', '--date', '--count-only'].includes(v)) throw new Usage(`\`${tok}\` needs a value`);
+      if (v === undefined || ['--root', '--source', '--date', '--count-only', '--list'].includes(v)) throw new Usage(`\`${tok}\` needs a value`);
       const key = tok.slice(2);
       if (Object.hasOwn(opt, key)) throw new Usage(`\`${tok}\` was given twice: which one did you mean?`);
       opt[key] = v;
@@ -212,6 +253,12 @@ function main(argv) {
       // not there: said below
     }
     if (!isDir) throw new Usage(`\`--root\` names ${root}, which is not a folder`);
+
+    if (opt.list) {
+      if (opt.countOnly || opt.source !== undefined || opt.date !== undefined) throw new Usage('`--list` reads the backlog and records nothing: give it only `--root`');
+      process.stdout.write(`${JSON.stringify(listEntries(root), null, 2)}\n`);
+      return 0;
+    }
 
     if (opt.countOnly) {
       // A question must not swallow a finding: a count with a finding beside it is a mistake in the call.

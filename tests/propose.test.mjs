@@ -73,6 +73,45 @@ describe('propose.mjs writes a finding down where the backlog fact says', () => 
   });
 });
 
+describe('propose.mjs --list reads every finding back, and writes nothing', () => {
+  it('a file: each dated entry with its day, its words and what found it, oldest first; other lines skipped', () => {
+    const dir = repo('docs/backlog.md');
+    run(dir, 'the footer says `1 items`', '--source', 'review round 1', '--date', '2026-11-14');
+    run(dir, 'removeTodo keeps a stale id $HOME', '--date', '2026-11-13');
+    writeFileSync(join(dir, 'docs', 'backlog.md'), `${readFileSync(join(dir, 'docs', 'backlog.md'), 'utf8')}Some prose a person added.\n`);
+    const before = readFileSync(join(dir, 'docs', 'backlog.md'), 'utf8');
+    const r = run(dir, '', '--list');
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout), {
+      backlog: 'docs/backlog.md',
+      entries: [
+        { date: '2026-11-13', text: 'removeTodo keeps a stale id $HOME', source: null, file: 'docs/backlog.md' },
+        { date: '2026-11-14', text: 'the footer says `1 items`', source: 'review round 1', file: 'docs/backlog.md' },
+      ],
+    });
+    assert.equal(readFileSync(join(dir, 'docs', 'backlog.md'), 'utf8'), before, 'a list writes nothing');
+  });
+
+  it('a folder: every entry of every file, with its file; an empty or missing backlog lists none', () => {
+    const dir = repo('backlog/');
+    assert.deepEqual(JSON.parse(run(dir, '', '--list').stdout), { backlog: 'backlog/', entries: [] });
+    run(dir, 'second finding', ...DAY);
+    run(dir, 'first finding', '--date', '2026-11-12');
+    const { entries } = JSON.parse(run(dir, '', '--list').stdout);
+    assert.deepEqual(entries.map((e) => [e.date, e.text]), [['2026-11-12', 'first finding'], ['2026-11-13', 'second finding']]);
+    assert.ok(entries.every((e) => e.file.startsWith('backlog/') && e.file.endsWith('.md')));
+  });
+
+  it('refuses with `backlog: none`, and a list asked with a finding beside it', () => {
+    const none = run(repo('none'), '', '--list');
+    assert.equal(none.status, 3);
+    assert.match(none.stderr, /keeps no backlog/);
+    const both = run(repo('docs/backlog.md'), 'a finding', '--list', '--source', 'x');
+    assert.equal(both.status, 1);
+    assert.match(both.stderr, /`--list` reads the backlog and records nothing/);
+  });
+});
+
 describe('propose.mjs writes nothing it was not asked to', () => {
   it('with `backlog: none`, refuses and creates no file', () => {
     const dir = repo('none');
