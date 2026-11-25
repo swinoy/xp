@@ -39,8 +39,8 @@ asked about, `cd` there in the same command as the block and run it again.
 - **`NO REPO`**: quote the git line beneath it and stop.
 - **`FACTS EXIT: 2`** or **`3`**: quote what the script printed and stop. The facts are the repo's to
   write, and a fact you repair here is one every later stage inherits.
-- **`FACTS EXIT: 0`**: the rest is JSON. You need `facts.protected_paths`, `facts.backlog` and
-  `settings`. Never open the facts file yourself: the script is its only reader.
+- **`FACTS EXIT: 0`**: the rest is JSON. You need `facts.protected_paths`, `facts.backlog`, `settings` and
+  `say`, the words this run prints. Never open the facts file yourself: the script is its only reader.
 - **Any other exit**: quote it and stop. A wrong `KIT` lands here.
 
 ## 2 · The contract
@@ -101,7 +101,7 @@ size, not a cold index.
 Print the contract and the approach together, then this line:
 
 ```text
-Checkpoint 1/2 · plan written · <continuing | waiting for your go>
+<say.checkpoint> 1/2 · plan written · <say.continuing | say.waiting>
 ```
 
 🔴 **It waits only where `settings.waits.plan` is true,** and says why in one line, from `settings.plain` (a

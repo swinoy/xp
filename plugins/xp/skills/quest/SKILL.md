@@ -44,8 +44,8 @@ asked about, `cd` there in the same command as the block and run it again.
   what is left without those three segments into `KIT=` and run the block again, never a path from elsewhere.
 - **`FACTS EXIT: 2`**, no facts yet: read `${CLAUDE_PLUGIN_ROOT}/skills/setup/FIRST-RUN.md` and follow it.
 - **`NO REPO`**, **`3`** or any other exit: quote it and stop (rule 2). The facts are never yours to write.
-- **`FACTS EXIT: 0`**: JSON; you need `facts.queue` and `facts.protected_paths`, and never open the facts
-  file yourself. `ORIGIN:` must name a GitHub repository (D4); anything else, quote it and stop.
+- **`FACTS EXIT: 0`**: JSON; you need `facts.queue`, `facts.protected_paths` and `say`, the words you print,
+  and never open the facts file yourself. `ORIGIN:` must name a GitHub repository (D4); else quote it, stop.
 
 ## 2 · The issue
 
@@ -96,7 +96,7 @@ with the `WORKTREE:` line once `xp:build` printed one, and the user's instructio
 says (the verdict line, the contract, the gate's real output), then its map line (`challenge   worth doing:
 <why>`). A report left in your thinking is one the user never sees.
 🔴 **Every stop ends with the whole map so far:** the header, each stage's line, both checkpoint lines, then
-the stop itself, last: `Push · <turn-in's OK line>` at its wait, `Ended · <stage> · <why>` anywhere else.
+the stop itself, last: `<say.push> · <turn-in's OK line>` at its wait, `Ended · <stage> · <why>` anywhere else.
 
 ### A stage that stops: it ends the run, it waits, or it declines
 
@@ -131,11 +131,11 @@ Run it where `xp:build` worked: every command opens with `cd "<the WORKTREE path
    --show-toplevel)" --work-branch > /dev/null; echo "WORK BRANCH EXIT: $?"`: anything but 0, quote it and
    stop (rule 3). Stage by path what the build changed, never a blanket add; a staged path that matches
    `facts.protected_paths` is a hand-back: name it and the pattern, and commit nothing. Each message says
-   why, not what, with a `Co-Authored-By` trailer naming your model as your context names it (an API id
-   only: say so, for the user to fill in). 🔴 Never bypass git's hooks.
+   why in plain words, never `say`'s, with a `Co-Authored-By` trailer naming your model as your context
+   names it (an API id only: say so, for the user to fill in). 🔴 Never bypass git's hooks.
 4. **Checkpoint 2:** show `git diff --stat` for the commit beside the gate's real output, then
-   `Checkpoint 2/2 · gate <passed | unverified>, committed · <continuing | waiting for your go>`, and say
-   in one line why: it waits only where `WAITS:` names `gate`. The review reads commits, hence the order.
+   `<say.checkpoint> 2/2 · gate <say.passed | unverified>, committed · <say.continuing | say.waiting>`, and
+   say in one line why: it waits only where `WAITS:` names `gate`. The review reads commits, hence the order.
 
 ### After the review, by its `STOP:` line
 

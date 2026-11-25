@@ -71,7 +71,11 @@ every default filled in, and the settings the run plays by (D42): where it waits
 push, whether the review loop runs, its fix rounds and level, the least severity at which a finding is
 filed as an issue, and `plain`, those settings in words (*waits only at the push · 1 review round*). They
 come from the class, read from `plugins/xp/classes/<name>.md` for a knight, a ranger or a scout, or mixed
-from your preferences for a custom class; `from` says where the class came from.
+from your preferences for a custom class; `from` says where the class came from. Beside them, `say`
+holds the words the run prints, from `plugins/xp/classes/flavour.json` by your `flavour` preference: the
+game's (*💾 Save point 1/2*), or with flavour off plain ones (*Checkpoint 1/2*), where the class's plain line
+replaces its name. The settings are the same either way, and no word of `say` goes into a commit, an issue
+or a pull request.
 
 - **`--session <id>`** plays the class named for the open quest this session plays in this clone:
   `/xp:quest 12 knight` records the knight in the quest's start receipt, in the ledger every worktree
@@ -281,7 +285,7 @@ xp/
 │   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/ setup/; the game from Level 2
 │   ├── hooks/                       ✓ hooks.json guard.mjs game.mjs: the guards, and the game's hook
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
-│   ├── classes/                     ✓ knight.md ranger.md scout.md: the classes (Level 2)
+│   ├── classes/                     ✓ knight.md ranger.md scout.md flavour.json: the classes and the words (Level 2)
 │   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
 │   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs; statusline tutorial (Level 2)
 │   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples

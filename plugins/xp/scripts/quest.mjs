@@ -22,11 +22,15 @@
 //   BRANCH: feat/12-dark-mode · 1 commit ahead of origin/main
 //   WORKTREE: <the worktree that holds the branch, where there is one>
 //
-// Then START prints the class's stops and the run's header, the first lines of the quest's map:
+// Then START prints the class's stops and the run's header, the first lines of the quest's map, in the
+// words of your flavour (off, then on):
 //
 //   WAITS: plan, gate, push
 //   #12 · add a dark-mode toggle
 //   waits after the plan, after the gate and at the push · 2 review rounds · this quest only
+//
+//   WAITS: plan, gate, push
+//   QUEST #12 · add a dark-mode toggle · 🛡 knight · this quest only
 //
 // The class (D42) is the one `--class` names, played for this quest only; for a quest it resumes, the one
 // named when it began, where one was; otherwise your preferences'. A class named for the quest goes in its
@@ -63,7 +67,7 @@ import { readFileSync, rmSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { isEntryPoint } from './entry.mjs';
-import { Absent, PLAYABLE, Refused, absentMessage, configDir, preferredClass, readPreferences, readProjectFacts, settingsFor } from './facts.mjs';
+import { Absent, PLAYABLE, Refused, absentMessage, configDir, preferredClass, readPreferences, readProjectFacts, sayFor, settingsFor } from './facts.mjs';
 import {
   DONE_STOPS,
   REFUSING,
@@ -177,10 +181,16 @@ export function readTitle(text) {
   return [...clean].length > 100 ? `${[...clean].slice(0, 99).join('')}…` : clean;
 }
 
-/** The lines START ends with: the checkpoints this class waits at, then the run's header. */
-export function headerLines({ issue, title, settings }) {
+/**
+ * The lines START ends with: the checkpoints this class waits at, then the run's header, in the flavour's
+ * words: `QUEST #12 · <title> · 🛡 knight` with flavour on, and off, the title over the class's plain line.
+ */
+export function headerLines({ issue, title, settings, say }) {
   const waits = Object.entries(settings.waits).filter(([, on]) => on).map(([at]) => at);
-  return [`WAITS: ${waits.join(', ')}`, title ? `#${issue} · ${title}` : `#${issue}`, `${settings.plain}${settings.from === 'quest' ? ' · this quest only' : ''}`];
+  const only = settings.from === 'quest' ? ' · this quest only' : '';
+  const named = title ? `#${issue} · ${title}` : `#${issue}`;
+  const header = say.flavour === 'on' ? [`${say.quest} ${named} · ${say.class}${only}`] : [named, `${settings.plain}${only}`];
+  return [`WAITS: ${waits.join(', ')}`, ...header];
 }
 
 /**
@@ -197,7 +207,8 @@ export function start({ root, issue, session, klass = null, title = '' }, { conf
   const open = questByIssue(quests, issue, repo);
   const named = klass ?? open?.class ?? null;
   const played = named ? { class: named, from: 'quest' } : preferredClass(prefs);
-  const header = headerLines({ issue, title, settings: settingsFor(played.class, prefs.preferences, played.from) });
+  const settings = settingsFor(played.class, prefs.preferences, played.from);
+  const header = headerLines({ issue, title, settings, say: sayFor(prefs.preferences.flavour, settings) });
   const unrecorded = (why) => new Unrecorded([`QUEST: #${issue} · not recorded · ${why}`, ...header].join('\n'));
   if (!isSessionId(session)) throw unrecorded('no session id reached this command, so nothing can find this quest later');
   const id = open?.id ?? newQuestId(now);

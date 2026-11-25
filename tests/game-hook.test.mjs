@@ -192,6 +192,15 @@ describe('the game hook scores a pull request at the end of the turn that opened
     assert.equal(JSON.parse(readFileSync(join(q.config, 'xp', 'save.json'), 'utf8')).quests[0].class, 'knight');
   });
 
+  it('with flavour off, ends the turn with one plain line of what was recorded, and the save keeps score', () => {
+    const q = built();
+    writeFileSync(join(q.config, 'xp', 'preferences.md'), '---\nflavour: off\n---\n');
+    hook(created(q, CREATE.replace('{dir}', q.dir)), { config: q.config });
+    const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: [{ match: '^pr view 31 ', stdout: JSON.stringify(VIEW(q.head)) }] });
+    assert.match(output(stop).systemMessage, /^Recorded · #7 → draft PR #31 · no test seen failing first · review converged · \+1 −1$/);
+    assert.ok(JSON.parse(readFileSync(join(q.config, 'xp', 'save.json'), 'utf8')).xp > 0);
+  });
+
   it('records the pull request, waits for the turn to end, then scores it once and shows the card', () => {
     const q = built();
     const post = hook(created(q, CREATE.replace('{dir}', q.dir)), { config: q.config });

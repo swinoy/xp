@@ -38,7 +38,7 @@ function repoWith(body) {
   return root;
 }
 /** Every preference unset: its default, and null for a custom class's keys, which are the ranger's. */
-const DEFAULTS = { worktrees: 'on', background: null, class: 'ranger', wait_after_plan: null, wait_after_gate: null, review_loop: null, fix_rounds: null, review_level: null, file_findings: null };
+const DEFAULTS = { worktrees: 'on', background: null, class: 'ranger', flavour: 'on', wait_after_plan: null, wait_after_gate: null, review_loop: null, fix_rounds: null, review_level: null, file_findings: null };
 /** The settings a run plays by when nothing is set. */
 const RANGER = {
   class: 'ranger',
@@ -50,6 +50,8 @@ const RANGER = {
   file_findings: 'medium',
   plain: 'waits only at the push · 1 review round',
 };
+/** The words a run prints with flavour on, as a ranger. */
+const SAY_ON = { flavour: 'on', class: '🏹 ranger', quest: 'QUEST', checkpoint: '💾 Save point', continuing: 'carrying on', waiting: 'waiting for your go', passed: 'green', review: 'boss fight', push: '🏁 Final boss' };
 /** A configuration folder holding `xp/preferences.md` with `body`, and its path. */
 function configWith(body) {
   const dir = join(base, `config-${++n}`);
@@ -90,6 +92,7 @@ describe('facts.mjs: reading the facts', () => {
       source: 'checkout',
       preferences: DEFAULTS,
       settings: RANGER,
+      say: SAY_ON,
       files: { facts: join(root, '.claude', 'xp.md'), preferences: null },
     });
   });
@@ -190,7 +193,7 @@ describe('facts.mjs: the allow-list refuses by name, and never repeats the value
     assert.match(refusal(() => read(repoWith(factsText({ worktrees: 'off' })))), /`worktrees` is one of your preferences, not a fact about the repo/);
     assert.match(refusal(() => read(repoWith(factsText({ review: 'human' })))), /`review` isn't read until Level 3, so remove it for now/);
     assert.match(refusal(() => read(repoWith(factsText()), configWith('---\ngate: npm test\n---\n'))), /`gate` is a fact about a repo, not a preference/);
-    assert.match(refusal(() => read(repoWith(factsText()), configWith('---\nflavour: off\n---\n'))), /`flavour` isn't read until Level 2/);
+    assert.match(refusal(() => read(repoWith(factsText()), configWith('---\nquiz: on\n---\n'))), /`quiz` isn't read until Level 3/);
     assert.match(refusal(() => read(repoWith(factsText({ class: 'knight' })))), /`class` is one of your preferences, not a fact about the repo/);
   });
 
@@ -639,6 +642,48 @@ describe('facts.mjs: classes decide the settings (D42)', () => {
     assert.match(refusal(() => reader.readClass('knight', plant('knight', { review_loop: null }))), /`review_loop` is required and not set/);
     assert.match(refusal(() => reader.readClass('knight', plant('knight', { name: 'scout' }))), /its `name` isn't its file's name/);
     assert.match(refusal(() => reader.readClass('scout', join(dir, 'nowhere'))), /classes\/scout\.md is missing from the plugin/);
+  });
+});
+
+describe('facts.mjs: flavour changes the words, and nothing else (D42)', () => {
+  const root = repoWith(factsText());
+
+  it("gives every class the same settings with flavour on and off, and only the words differ", () => {
+    for (const klass of ['knight', 'ranger', 'scout', 'custom']) {
+      const on = read(root, configWith(`---\nclass: ${klass}\n---\n`));
+      const off = read(root, configWith(`---\nclass: ${klass}\nflavour: off\n---\n`));
+      assert.deepEqual(off.settings, on.settings, klass);
+      assert.notDeepEqual(off.say, on.say, klass);
+    }
+  });
+
+  it("says the class's icon and name with flavour on, and its plain line instead with flavour off", () => {
+    assert.equal(read(root, configWith('---\nclass: knight\n---\n')).say.class, '🛡 knight');
+    assert.equal(read(root, configWith('---\nclass: custom\n---\n')).say.class, '🛠 custom');
+    assert.deepEqual(read(root, configWith('---\nclass: scout\nflavour: off\n---\n')).say, {
+      flavour: 'off',
+      class: 'waits only at the push · no review loop',
+      quest: '',
+      checkpoint: 'Checkpoint',
+      continuing: 'continuing',
+      waiting: 'waiting for your go',
+      passed: 'passed',
+      review: 'review',
+      push: 'Push',
+    });
+  });
+
+  it('refuses a flavour that is neither on nor off, by name', () => {
+    assert.match(refusal(() => read(root, configWith('---\nflavour: loud\n---\n'))), /`flavour` must be `on` or `off`/);
+  });
+
+  it('CONTROL: refuses a flavour file with a word missing, so no skill meets a gap', () => {
+    const dir = join(base, `flavour-${++n}`);
+    mkdirSync(dir);
+    const words = JSON.parse(readFileSync(join(PLUGIN, 'classes', 'flavour.json'), 'utf8'));
+    delete words.off.push;
+    writeFileSync(join(dir, 'flavour.json'), JSON.stringify(words));
+    assert.match(refusal(() => reader.readFlavour(dir)), /`off\.push` is missing/);
   });
 });
 

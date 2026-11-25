@@ -28,6 +28,9 @@
 // they are. A file it can't read, or one with a newer version, is never written. A write takes a lock and
 // renames a temporary file into place, and scoring a quest twice changes nothing. Level and title are
 // worked out from XP each time, never stored.
+//
+// THE CARD follows your flavour (D42): with it on, the level-complete card; with it off, one plain line of
+// what the scripts recorded, with no score, no level and no badge. The save keeps score either way.
 
 import { spawnSync } from 'node:child_process';
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -35,7 +38,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { isEntryPoint } from './entry.mjs';
-import { configDir } from './facts.mjs';
+import { configDir, readPreferences } from './facts.mjs';
 import { REFUSING, append, assign, fold, read } from './ledger.mjs';
 import { ask } from './probe.mjs';
 
@@ -355,11 +358,23 @@ function questOf(pending) {
   return { records, quest };
 }
 
+/**
+ * Whether your flavour is off: then the card is one plain line, and the save keeps score all the same
+ * (D42). A preferences file that can't be read leaves the game's card on: scoring never stops on it.
+ */
+export function plainFor(config = configDir()) {
+  try {
+    return readPreferences(config).preferences.flavour === 'off';
+  } catch {
+    return false;
+  }
+}
+
 /** The card for a quest already in the save, or null. For an answer given twice: the save stays as it is. */
 export function cardFor(questId, { config = configDir() } = {}) {
   const save = readSave(saveFile(config));
   const entry = save.quests.find((q) => q.id === questId);
-  return entry ? renderCard({ entry, save, before: null, newly: entry.unlocked ?? [] }) : null;
+  return entry ? renderCard({ entry, save, before: null, newly: entry.unlocked ?? [] }, { plain: plainFor(config) }) : null;
 }
 
 /**
@@ -386,7 +401,7 @@ export function scoreTurnIn(pending, { config = configDir(), run = realRun, now 
   const entry = { quest: keyOf(quest), id: quest.id, ended: evidence.turned_in ? 'turned-in' : 'not-counted', class: pending.class ?? 'ranger', pr: view.number, title: view.title ?? null, minutes: evidence.minutes, evidence };
   const result = addQuest(saveFile(config), entry, { now });
   if (!quest.ended) append(pending.ledger, { kind: 'end', quest: quest.id, session: pending.session ?? null, ended: entry.ended });
-  return { card: renderCard(result), entry: result.entry, repeat: result.repeat };
+  return { card: renderCard(result, { plain: plainFor(config) }), entry: result.entry, repeat: result.repeat };
 }
 
 /**
@@ -403,7 +418,7 @@ export function scoreRefusal(pending, { config = configDir(), now = new Date() }
     append(pending.ledger, { kind: 'agreed', quest: quest.id, session: pending.session ?? null });
     append(pending.ledger, { kind: 'end', quest: quest.id, session: pending.session ?? null, ended: 'refused' });
   }
-  return { card: renderCard(result), entry: result.entry, repeat: result.repeat };
+  return { card: renderCard(result, { plain: plainFor(config) }), entry: result.entry, repeat: result.repeat };
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -443,8 +458,23 @@ function xpLines(entry) {
   });
 }
 
+/**
+ * With flavour off, the card is one plain line of what the scripts recorded: no score, no level, no badge.
+ */
+export function renderPlain({ entry }) {
+  const e = entry.evidence ?? {};
+  const issue = entry.quest.split('#').pop();
+  if (entry.ended === 'refused') return `Recorded · #${issue} turned down at the challenge: ${e.refused} · you agreed`;
+  if (entry.ended === 'not-counted') return `Recorded · #${issue} → PR #${entry.pr}, not counted: ${(e.not_counted ?? []).join('; ')}`;
+  const tests = e.red_first ? `${e.red_first} test${e.red_first === 1 ? '' : 's'} seen failing first` : 'no test seen failing first';
+  const parts = [`#${issue} → draft PR #${entry.pr}`, tests, e.stop ? `review ${e.stop}` : 'no review stop'];
+  if (e.diff) parts.push(`+${e.diff.additions} −${e.diff.deletions}`);
+  return `Recorded · ${parts.join(' · ')}`;
+}
+
 /** The level-complete card, for the player alone: a Stop hook's message, or a blocked prompt's reason. */
-export function renderCard({ entry, save, newly = [] }) {
+export function renderCard({ entry, save, newly = [] }, { plain = false } = {}) {
+  if (plain) return renderPlain({ entry });
   const e = entry.evidence ?? {};
   const issue = entry.quest.split('#').pop();
   const when = entry.minutes != null ? `${entry.class} · ${entry.minutes} min` : entry.class;

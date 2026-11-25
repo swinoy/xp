@@ -87,6 +87,7 @@ export function resolveTarget({ root, branch, base, configDir, session = null } 
     target: { branch: name, base: baseName, base_ref: baseRef, sha: sha.out, ahead, behind, range: `${baseRef}...${branchRef}` },
     facts: answer.facts,
     settings: answer.settings,
+    say: answer.say,
   };
 }
 

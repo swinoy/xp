@@ -56,7 +56,7 @@ A ranger on issue #12, shortened. With flavour on:
 
 ```text
 › /xp:quest 12
-QUEST #12 · add a dark-mode toggle                    🏹 ranger
+QUEST #12 · add a dark-mode toggle · 🏹 ranger
   challenge   worth doing: the theme hook already exists
   plan        5 criteria · out of scope: per-page themes
 💾 Save point 1/2 · plan written · carrying on
@@ -71,6 +71,7 @@ QUEST #12 · add a dark-mode toggle                    🏹 ranger
    and write 1 finding to the backlog?
 Type OK › OK
 ✓ Draft PR #31, linking #12
+Summary · 4 tests seen failing first · review converged · +142 −38
 ★ LEVEL COMPLETE · +200 XP
 ```
 
@@ -94,12 +95,16 @@ Push · push feat/12-dark-mode, open a draft PR,
    and write 1 finding to the backlog?
 Type OK › OK
 ✓ Draft PR #31, linking #12
-Summary · 4 tests added · review converged · +142 −38
+Summary · 4 tests seen failing first · review converged · +142 −38
+Recorded · #12 → draft PR #31 · 4 tests seen failing first · review converged · +142 −38
 ```
 
 Every stage prints in full, and the gate's real output appears where its line says so. As a knight, both
-save points would wait for your go; as a scout, there would be no review line. Flavour off changes the
-words, never the stops, and swaps the XP line for a plain summary while the save file keeps score.
+save points would wait for your go; as a scout, there would be no review line. The quest's script prints
+the header, and the other fixed words come from your flavour (D42). Flavour off changes the words, never
+the stops, and swaps the level-complete card for one plain line of what the scripts recorded, while the
+save file keeps score. The last line is the hook's, as the card is, so it says what was recorded whatever
+the chat claimed.
 
 ## What it needs
 

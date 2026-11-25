@@ -4,6 +4,17 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.13
+
+- **Flavour** (D42): with `flavour: on`, the default, a quest prints the game's words (`QUEST #12 · … · 🏹
+  ranger`, *💾 Save point 1/2*, *🏁 Final boss*); with `flavour: off`, plain ones (`#12 · …` over the
+  class's plain line, *Checkpoint 1/2*, *Push*). The facts reader returns them as `say`, from
+  `classes/flavour.json`. Only words change: every setting and every stop is the same either way.
+- **Nothing that leaves your machine is flavoured:** a commit message is in plain words, and scribe keeps
+  every game word out of an issue or a pull request body.
+- **With flavour off, the card is one plain line** of what the scripts recorded (`Recorded · #12 → draft PR
+  #31 · …`), with no score, no level and no badge, while the save file keeps score as before.
+
 ## 0.1.12
 
 - **Classes** (D42): `classes/knight.md`, `ranger.md` and `scout.md` say where a quest waits for your go and

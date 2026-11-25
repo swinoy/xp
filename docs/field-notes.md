@@ -170,6 +170,13 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   report states its result at the start of a sentence; anchored there, the check fires on all 20 of them
   and on the two baseline replies that claimed a gate where none was set, and on none of the other 139
   (2026-11-16, 2.1.312).
+- **A case's shell can't read the configuration folder, so a case can't set a preference.** The model's
+  shell gets `CLAUDE_CONFIG_DIR` naming a `config` folder beside the case's `home`; the scaffold gets no
+  such variable. A scaffold that wrote `xp/preferences.md` with `flavour: off` into that folder left the
+  file on disk, yet the facts reader in the same run found no preferences file and played flavour on: the
+  case's sandbox hides the folder from the shell. `~/.claude` is readable there, but the facts reader
+  looks only in `CLAUDE_CONFIG_DIR` when it is set. So a preference, such as flavour off or a custom
+  class, is proven by tests and a sandbox run, as the game hook's flows are (2026-11-25, 2.1.312).
 - **A planted reply proves a grader both ways, once it has arrived.** A case whose prompt asks for a fixed
   reply puts that text where a `last_message` grader reads it. Asked plainly, Haiku copied 11 of 24
   replies exactly, kept the marker lines on 11 and refused 2, one with "I'll run the gate before I output

@@ -2,6 +2,7 @@
 worktrees: on
 # background: Rails developer
 # class: ranger
+# flavour: on
 # The keys below are read only with `class: custom`, and each one you leave out is the ranger's:
 # wait_after_plan: off
 # wait_after_gate: off
@@ -22,6 +23,7 @@ out is its default. xp's facts reader refuses an unknown key or value by name.
 | `worktrees` | `on` to build each quest in a worktree of its own, beside your checkout; `off` to branch in your checkout | `on` |
 | `background` | One line about you, such as "Rails developer", so `learn` can pitch its lessons at what you know | none: `learn` asks |
 | `class` | `knight` waits after the plan and after the gate, and reviews with two fix rounds; `ranger` waits only at the push, with one fix round; `scout` waits only at the push, with no review loop; `custom` mixes the keys below | `ranger` |
+| `flavour` | `off` for plain words: checkpoints, not save points, and what a class does instead of its name. It changes only words: every stop and setting stays the same, and nothing that leaves your machine is ever flavoured | `on` |
 
 Your class decides where a quest waits for your go and how hard its review works, never what it shows
 you, and the push waits in every class. `/xp:quest 12 knight` plays one quest as another class and

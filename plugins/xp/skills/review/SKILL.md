@@ -60,15 +60,15 @@ The block prints its own status, because `$?` read on a later line belongs to so
   branch or base, the base itself, or nothing ahead of it. Quote it and stop. 🔴 **Never work around it:**
   a range that resolves to nothing doesn't fail at a reviewer, it degrades into an instruction, and the
   review reports on the working tree as though all were well.
-- **`TARGET EXIT: 0`**: the rest is JSON, with `target`, `facts` and `settings`. 🔴 **Derive none of it
+- **`TARGET EXIT: 0`**: the rest is JSON, with `target`, `facts`, `settings` and `say`. 🔴 **Derive none of it
   again:** a second derivation of the same base is how one run reviews two different things.
   - **`settings.review_loop` is `off`:** print exactly `review: no review loop (review_loop: off)`, nothing
     else, and return.
   - **`target.behind` above 0:** the base moved since the branch took it. Run `xp:sync` first, so the
     review reads the diff that will be merged; 🔴 never rebase.
   - **Otherwise go on,** with `settings.fix_rounds` and `settings.review_level` unless the arguments say
-    otherwise. Say in the banner where each came from: the class `settings.class`, and `settings.from`
-    (this quest, your preferences or the default), or the typed argument; never this repo's choice.
+    otherwise. Open the banner with `say.review`, and say where each came from: `say.class`, and
+    `settings.from` (this quest, your preferences or the default), or the typed argument; never the repo.
 
 ## 2 · Before the first round
 

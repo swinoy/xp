@@ -58,6 +58,8 @@ non-technical readers", and no `<details>` folding the plain half out of sight.
      happened.
    - **Nothing evaporates.** A finding that isn't fixed is filed as an issue or written down, with its
      reason; it is never dropped.
+   - 🔴 **Plain words only:** no word a run prints for its player (a save point, a boss, a class's name or
+     icon) reaches a body: it is read by people who never played.
    - **No path from your own machine, no private planning file,** and never the literal `@claude`
      trigger inside an issue you create.
 

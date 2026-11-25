@@ -32,6 +32,7 @@ import {
   scoreTurnIn,
   withLock,
 } from '../plugins/xp/scripts/save.mjs';
+import { gameWords } from './lib/blind.mjs';
 import { PLUGIN, fixtureRepo, git, spawnGit } from './lib/repo.mjs';
 
 const SCRIPT = join(PLUGIN, 'scripts', 'save.mjs');
@@ -277,6 +278,18 @@ describe('save.mjs scores a quest turned in, line by line', () => {
     assert.equal(read(s.ledger).some((x) => x.kind === 'end'), false);
   });
 
+  it('with flavour off, the card is one plain line of what the scripts saw, and the save keeps the score', () => {
+    const s = quest();
+    mkdirSync(join(s.config, 'xp'), { recursive: true });
+    writeFileSync(join(s.config, 'xp', 'preferences.md'), '---\nflavour: off\n---\n');
+    const { card, entry } = score(s);
+    assert.ok(!card.includes('\n'), card);
+    assert.match(card, /^Recorded · #7 → draft PR #31 · \d+ tests? seen failing first · review converged · \+\d+ −\d+$/);
+    assert.deepEqual(gameWords(card), [], 'the plain line names no game word');
+    assert.ok(entry.xp > 0);
+    assert.equal(readSave(saveFile(s.config)).xp, entry.xp, 'the save file keeps score with flavour off');
+  });
+
   it('scoring the same quest twice changes nothing, and draws the same card', () => {
     const s = quest();
     const first = score(s);
@@ -309,6 +322,18 @@ describe('save.mjs scores a refusal you agreed with', () => {
     assert.match(card, /^#7 · turned down at the challenge: already done$/m);
     assert.match(card, /^unlocked {2}🙅 Wise Refusal$/m);
     assert.deepEqual(read(r.ledger).slice(-2).map((x) => [x.kind, x.ended ?? null]), [['agreed', null], ['end', 'refused']]);
+  });
+
+  it('with flavour off, answers with one plain line and no score, while the save keeps the score', () => {
+    const r = refused();
+    mkdirSync(join(r.config, 'xp'), { recursive: true });
+    writeFileSync(join(r.config, 'xp', 'preferences.md'), '---\nflavour: off\n---\n');
+    const { card, entry } = scoreRefusal(r.pending, { config: r.config, now: NOW });
+    assert.equal(card, 'Recorded · #7 turned down at the challenge: already done · you agreed');
+    assert.deepEqual(gameWords(card), [], 'the plain line names no game word');
+    assert.equal(entry.xp, 50);
+    assert.equal(readSave(saveFile(r.config)).xp, 50, 'the save file keeps score with flavour off');
+    assert.equal(cardFor(Q, { config: r.config }), card);
   });
 
   it('pays nothing for a second refusal of the same issue, ever, and says so', () => {

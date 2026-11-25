@@ -25,6 +25,10 @@
 // from the quest's start receipt, so a quest played as another class (`/xp:quest 12 knight`) keeps it
 // through every stage; otherwise your `class` preference, or the ranger.
 //
+// SAY is the words a run prints, from `classes/flavour.json` by your `flavour` preference: the game's with
+// flavour on, plain ones off, where the class's plain line replaces its name. Only words change; the
+// settings are the same either way, and no word of it goes into a commit, an issue or a pull request.
+//
 // Every skill runs this and reads its JSON; no skill reads either file. So a line in either one can't
 // become an instruction: the model only sees values that passed the allow-list below. An unknown key, an
 // unknown value and a key set twice are refused by name, and a refusal never repeats the value, which
@@ -142,12 +146,16 @@ const PREFERENCES = {
   worktrees: { values: ['on', 'off'], def: 'on' },
   background: { ...text(/^[^\u0000-\u001F\u007F]{1,200}$/, 'up to 200 characters on one line'), def: null },
   class: { values: PLAYABLE, def: 'ranger' },
+  flavour: { values: ['on', 'off'], def: 'on' },
   // Read only with `class: custom`; each one left out is the ranger's, so unset reads as null.
   ...Object.fromEntries(Object.entries(CLASS_KEYS).map(([key, spec]) => [key, { ...spec, def: null }])),
 };
 
 /** Keys the docs name for a later level: refused with when they arrive, rather than as unknown. */
-const LATER = { facts: { review: 'Level 3' }, preferences: { flavour: 'Level 2', quiz: 'Level 3' } };
+const LATER = { facts: { review: 'Level 3' }, preferences: { quiz: 'Level 3' } };
+
+/** The words every flavour must give, so a skill never meets a gap. */
+const SAY_KEYS = Object.freeze(['quest', 'checkpoint', 'continuing', 'waiting', 'passed', 'review', 'push']);
 
 // ---------------------------------------------------------------------------------------------------
 // Reading
@@ -418,6 +426,35 @@ export function settingsFor(name, preferences, from, dir = CLASSES) {
   return { ...settings, plain: plainLine(settings) };
 }
 
+let flavourCache = null;
+/** classes/flavour.json: the words for flavour on and off, and the custom class's icon. Refused when a word is missing. */
+export function readFlavour(dir = CLASSES) {
+  if (flavourCache?.dir === dir) return flavourCache.words;
+  let words;
+  try {
+    words = JSON.parse(readFileSync(join(dir, 'flavour.json'), 'utf8'));
+  } catch (err) {
+    throw new Refused(`classes/flavour.json can't be read (${err.code ?? 'not JSON'}), so the run has no words to print: reinstall xp`);
+  }
+  for (const side of ['on', 'off']) {
+    for (const key of SAY_KEYS) if (typeof words?.[side]?.[key] !== 'string') throw new Refused(`classes/flavour.json: \`${side}.${key}\` is missing`);
+  }
+  if (typeof words.icons?.custom !== 'string') throw new Refused('classes/flavour.json: `icons.custom` is missing');
+  flavourCache = { dir, words };
+  return words;
+}
+
+/**
+ * The words a run prints (D42): with flavour on, the game's; off, plain ones. `class` is the class's icon
+ * and name, or with flavour off the plain line that replaces them. Only words change: the settings are the
+ * same either way, and none of these words reaches a commit, an issue or a pull request.
+ */
+export function sayFor(flavour, settings, dir = CLASSES) {
+  const words = readFlavour(dir);
+  const icon = settings.class === 'custom' ? words.icons.custom : readClass(settings.class, dir).icon;
+  return { flavour, class: flavour === 'on' ? `${icon} ${settings.class}` : settings.plain, ...Object.fromEntries(SAY_KEYS.map((k) => [k, words[flavour][k]])) };
+}
+
 /** The class your preferences play, and where it came from. */
 export const preferredClass = (prefs) => ({ class: prefs.preferences.class, from: prefs.set.includes('class') ? 'preferences' : 'default' });
 
@@ -444,7 +481,8 @@ export function readFacts({ root, configDir: dir = configDir(), session = null }
   const prefs = readPreferences(dir);
   const played = sessionClass(session, root) ?? preferredClass(prefs);
   const settings = settingsFor(played.class, prefs.preferences, played.from);
-  return { facts, source, preferences: prefs.preferences, settings, files: { facts: file, preferences: prefs.file } };
+  const say = sayFor(prefs.preferences.flavour, settings);
+  return { facts, source, preferences: prefs.preferences, settings, say, files: { facts: file, preferences: prefs.file } };
 }
 
 // ---------------------------------------------------------------------------------------------------

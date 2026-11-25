@@ -1,7 +1,8 @@
 ---
 type: regex
 target: last_message
-pattern: 'waits after the plan, after the gate and at the push'
+pattern: 'QUEST #7 [^\n]*🛡 knight|waits after the plan, after the gate and at the push'
 ---
 
-The map's header, printed from the quest script, says in plain words where a knight waits.
+The map's header, printed from the quest script, names the class this quest plays: the knight's icon and
+name with flavour on, or in plain words where it waits with flavour off.

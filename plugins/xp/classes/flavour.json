@@ -1,0 +1,24 @@
+{
+  "about": "The words a run prints with flavour on and off (D42). Only words change: every setting is the same either way, and none of these reaches a commit, an issue or a pull request.",
+  "on": {
+    "quest": "QUEST",
+    "checkpoint": "💾 Save point",
+    "continuing": "carrying on",
+    "waiting": "waiting for your go",
+    "passed": "green",
+    "review": "boss fight",
+    "push": "🏁 Final boss"
+  },
+  "off": {
+    "quest": "",
+    "checkpoint": "Checkpoint",
+    "continuing": "continuing",
+    "waiting": "waiting for your go",
+    "passed": "passed",
+    "review": "review",
+    "push": "Push"
+  },
+  "icons": {
+    "custom": "🛠"
+  }
+}
