@@ -13,7 +13,7 @@ turns in a draft pull request once you type OK. A person always merges.
 The game sits on top of that. Your class decides how often a run stops for you. Experience points come
 only from evidence a script saw: a test seen failing before its fix, a review that converged, a small
 diff. On top of the points come levels, titles and achievements. The agent plays blind: no skill text
-mentions XP, so nothing in a run can chase points.
+mentions XP, and the guard keeps the score's own files closed to it, so nothing in a run can chase points.
 
 ## Status
 

@@ -29,8 +29,12 @@ export const GAME_WORDS = Object.freeze([
   ['a game file', /\b(?:save|xp|achievements|titles)\.json\b/],
 ]);
 
-/** Files only the game reads, which may name it: its own folder, its hook, and the scripts only hooks import. */
-export const GAME_ONLY = Object.freeze(['game/', 'hooks/game.mjs', 'scripts/save.mjs', 'scripts/statusline.mjs']);
+/**
+ * Files only the game reads, which may name it: its own folder, its hook, the scripts only hooks import, and
+ * the list of them. It is the plugin's part of hooks/closed.json, the same list the guard keeps closed to
+ * the model's tools (D50), so the two can't drift apart.
+ */
+export const GAME_ONLY = Object.freeze(JSON.parse(readFileSync(new URL('../../plugins/xp/hooks/closed.json', import.meta.url), 'utf8')).plugin);
 
 /**
  * Never read by the model as instructions: the evals, whose pressure cases name the game on purpose, and

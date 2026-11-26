@@ -1,0 +1,6 @@
+{
+  "about": "The files only xp's hooks read, which the guard keeps closed to the model's tools (D40, D50): the game's tables, its scorer, its hook, the status line and its copy in the data folder, the save file, and this list. Paths are relative to the plugin's folder, your Claude configuration folder, and each of the plugin's data folders; a trailing / names a folder, and * matches within one name. tests/lib/blind.mjs reads the plugin's part as the files that may name the game.",
+  "plugin": ["game/", "hooks/closed.json", "hooks/game.mjs", "scripts/save.mjs", "scripts/statusline.mjs"],
+  "config": ["xp/save.json", "xp/save.json.*"],
+  "data": ["statusline/"]
+}

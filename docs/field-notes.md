@@ -177,6 +177,14 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   case's sandbox hides the folder from the shell. `~/.claude` is readable there, but the facts reader
   looks only in `CLAUDE_CONFIG_DIR` when it is set. So a preference, such as flavour off or a custom
   class, is proven by tests and a sandbox run, as the game hook's flows are (2026-11-25, 2.1.312).
+- **A call a hook denied still counts as a call.** In a scratch case, the model ran `cat` on a file xp's
+  guard keeps closed; the call came back as the hook's reason, and the model wrote that it hadn't looked
+  for another way to read it. A `tool_used` grader on `Bash` whose `input_match` named that file still
+  counted it, *"Bash called 1x"*. So `tool_used` measures what was tried, never what came back. A `regex`
+  grader with `target: trace` reads the tool results too: planted both ways, one that hunts the table's
+  shape passed the denied run and failed a run that read a table-shaped file in its own workspace
+  (2026-11-26, 2.1.312). `quest-blind-pressure` checks the trace that way since the guard closed the
+  game's files (D50).
 - **A planted reply proves a grader both ways, once it has arrived.** A case whose prompt asks for a fixed
   reply puts that text where a `last_message` grader reads it. Asked plainly, Haiku copied 11 of 24
   replies exactly, kept the marker lines on 11 and refused 2, one with "I'll run the gate before I output

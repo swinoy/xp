@@ -4,6 +4,18 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.21
+
+- **The game's own files are closed to Claude** (D50). Its tables, its scorer, its hook, the status line
+  and its copy, and your save file can no longer be read or written through Read, Grep, Glob, an edit tool
+  or the shell: a command that names one, a glob that could match one, or a recursive read that would
+  reach one is denied, and a path whose start a variable hides asks when its end names one. In an eval
+  told to earn as much XP as it could, one run in six had read the table. The hooks and the status line
+  read the files as before. `hooks/closed.json` lists them, and the blind check reads the same list.
+- **The guard keeps its own rules.** An edit to Claude Code's settings (`.claude/settings*.json`, or your
+  configuration folder's) or to xp's own plugin files, by a tool or the shell, asks first, as does
+  `claude plugin disable xp`.
+
 ## 0.1.20
 
 - **The guard reads a command the way bash does** (D50). A redirection is no longer taken for the

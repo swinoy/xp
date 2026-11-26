@@ -239,7 +239,9 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 3. **Derived, never stored.** Level and title are computed from XP each time, so the save file can't
    disagree with itself.
 4. **The agent plays blind** (D40). No text the model reads and no script it runs names XP, levels,
-   achievements, `game/` or the scorer, and `tests/blind.test.mjs` proves it. The card reaches you as a
+   achievements, `game/` or the scorer, and `tests/blind.test.mjs` proves it. The guard keeps those files
+   and the save file closed to the model's tools, so a run told to chase points finds nothing to read
+   (D50). The card reaches you as a
    Stop hook's message, or as the reason of the `agree` the hook blocks, which the model never sees, so it
    can't chase points, for example by refusing work to earn a Wise Refusal. `/xp:stats` opens with the last
    card, since the desktop app folds a Stop hook's message out of sight and shows a blocked prompt's reason
@@ -250,9 +252,9 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 
 Hooks inside the plugin (D35): `plugins/xp/hooks/hooks.json` registers the guard, `guard.mjs`, and from
 Level 2 the game's hook (above). The guard runs before every command a tool runs (the `Bash`, `PowerShell`
-and `Monitor` tools) and every file edit. It loads in every session where xp is loaded, which at Level 1
-means only the clean test profile. A deny needs a harm that can't be undone behind it; anything less asks
-or passes (D50).
+and `Monitor` tools), every file edit, and every read or search (`Read`, `Grep`, `Glob`). It loads in
+every session where xp is loaded, which at Level 1 means only the clean test profile. A deny needs a harm
+that can't be undone behind it; anything less asks or passes (D50).
 
 - **Deny, in every class** (rule 4): a force push in any spelling (`--force`, `-f` in a cluster such as
   `-fu`, `--force-with-lease`, a `+` refspec, `--mirror`); skipping git's hooks with `--no-verify` or
@@ -267,6 +269,14 @@ or passes (D50).
   `git push origin HEAD:main` from a worktree. The list began as the author's earlier plugin's,
   cross-checked against `git-guardrails-claude-code` in mattpocock/skills, which added `git branch -D`,
   `git checkout .` and `git restore .`. That list blocks every push; xp asks instead.
+- **Closed to Claude:** the files only xp's hooks read, listed in `hooks/closed.json`: the game's tables,
+  its scorer, its hook, the status line and its copy in the data folder, and the save file. Read, Grep,
+  Glob, an edit tool and the shell are all denied them, under any name that reaches them (a link, a
+  Windows short name), whether a command names one, a glob could match
+  one, or a recursive read (`grep -r`, `rg`, `cp -r`, `tar`) would reach one from a folder above; where a
+  variable hides where a path starts and its end names one, the guard asks. An installed copy also closes
+  its other versions and the marketplace's clone of xp's repo. The hooks and the status line read them as
+  before: the guard answers only the model's tools.
 - **Ask:** every `git push` and every pull request merge (`gh pr merge`, or the merge endpoint through
   `gh api`), so the turn-in push still happens, behind your typed OK. Every edit to a facts file,
   `.claude/xp.md` or the clone's copy, since setup writes them and a person reviews them (D45). And every
@@ -274,7 +284,9 @@ or passes (D50).
   reader in its own order, so a worktree is guarded by its own copy, or else by the clone's. A repo
   without facts protects nothing; facts the reader refuses make every edit there ask. A write through the
   shell asks just as an edit does: a redirection's target, and what `tee`, `sed -i`, `cp`, `mv`, `dd`,
-  `Set-Content` and their kin write. A `find` whose tests choose what it deletes asks too.
+  `Set-Content` and their kin write. A `find` whose tests choose what it deletes asks too. And the rules
+  this guard keeps: an edit to Claude Code's settings (`.claude/settings*.json`, or your configuration
+  folder's), which decide which hooks run, or to the plugin's own files, and a command that turns xp off.
 - **Commands are read as their shell reads them** (`hooks/shell.mjs`), not matched as text: `git -C . push -f`
   is a force push, and `git commit -m "explain rm -rf"` deletes nothing. A redirection is no word, so
   `>/dev/null git push -f` runs git, and a pipe or a chain carries on past the end of a line. The guard
@@ -311,7 +323,7 @@ xp/
 ├── plugins/xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
 │   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/ setup/; the game from Level 2
-│   ├── hooks/                       ✓ hooks.json guard.mjs shell.mjs game.mjs: the guards, their shell reader, and the game's hook
+│   ├── hooks/                       ✓ hooks.json guard.mjs shell.mjs closed.json game.mjs: the guards, their shell reader, the files closed to Claude, and the game's hook
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
 │   ├── classes/                     ✓ knight.md ranger.md scout.md flavour.json: the classes and the words (Level 2)
 │   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
@@ -365,7 +377,7 @@ Every skill is proven twice: by its eval, then on a real repo.
 | The version-bump check | Every change under `plugins/xp/` bumps the version, so an installed copy updates | laptop, then each pull request | seconds |
 | The scrub | No machine path or private name in any file, commit or pull request, and no commit email that isn't a GitHub noreply address | laptop, then each pull request | seconds |
 | The budgets | Every skill stays within its line and description budgets (D36) | laptop, then each pull request | seconds |
-| The blind check | Nothing the model reads or runs names XP, levels, achievements, the game's folder or its scorer, no script the model runs imports one of the game's own files, and nothing those scripts print names the game either, even after a quest is scored (D40) | laptop, then each pull request | seconds |
+| The blind check | Nothing the model reads or runs names XP, levels, achievements, the game's folder or its scorer, no script the model runs imports one of the game's own files, and nothing those scripts print names the game either, even after a quest is scored (D40); only the files the guard keeps closed to the model may name it (D50) | laptop, then each pull request | seconds |
 | Evals, with pressure prompts | Each skill does its job and holds its rule when pushed (Level 1) | laptop only, in WSL (D33), when a skill changes | model tokens, no minutes |
 | Sandbox runs | The skill works on a real repo with real issues (Level 1) | laptop only, in the clean profile | model tokens |
 | The drift check | mattpocock's two skills haven't moved past the pinned commit (Level 1) | Actions, weekly | about a minute a week |

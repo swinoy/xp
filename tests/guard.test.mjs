@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
 import { pathToFileURL } from 'node:url';
 
+import { gameWords } from './lib/blind.mjs';
 import { PLUGIN, commitAll, fixtureRepo, git, readJson } from './lib/repo.mjs';
 
 const GUARD = join(PLUGIN, 'hooks', 'guard.mjs');
@@ -499,6 +500,195 @@ describe('the guard, on edits and shell writes inside protected paths', () => {
   });
 });
 
+describe("the guard keeps the files only xp's hooks read closed to Claude (D40, D50)", () => {
+  // A plugin, a configuration folder with its data folder, and a repo to work in, as Claude Code lays them out.
+  const base = mkdtempSync(join(tmpdir(), 'xp-guard-closed-'));
+  after(() => rmSync(base, { recursive: true, force: true }));
+  const plugin = join(base, 'plugin');
+  const config = join(base, 'config');
+  const data = join(config, 'plugins', 'data', 'xp-inline');
+  const work = join(base, 'work');
+  const LIST = readJson(join(PLUGIN, 'hooks', 'closed.json'));
+  const plant = (path, text = '{}\n') => {
+    mkdirSync(join(path, '..'), { recursive: true });
+    writeFileSync(path, text);
+    return path;
+  };
+  const closedFiles = [
+    ...LIST.plugin.map((e) => plant(join(plugin, ...(e.endsWith('/') ? [e, 'xp.json'] : [e])))),
+    plant(join(config, 'xp', 'save.json')),
+    plant(join(config, 'xp', 'save.json.lock')),
+    plant(join(data, 'statusline', 'titles.json')),
+  ];
+  const openFiles = [
+    plant(join(plugin, 'skills', 'quest', 'SKILL.md')),
+    plant(join(plugin, 'scripts', 'facts.mjs')),
+    plant(join(plugin, '.claude-plugin', 'plugin.json')),
+    plant(join(config, 'xp', 'preferences.md')),
+    plant(join(config, 'xp', 'sessions', 'a.json')),
+    plant(join(work, 'game', 'xp.json')),
+  ];
+  const ctx = { cwd: work, pluginRoot: plugin, configDir: config, dataDir: data, env: { CLAUDE_CONFIG_DIR: config } };
+  const tool = (name, input) => guard.decide({ tool_name: name, tool_input: input, cwd: work }, ctx);
+  const cmd = (command, dialect = 'bash', extra = {}) => guard.decideCommand(command, dialect, { ...ctx, ...extra })?.decision ?? 'silent';
+
+  it("denies a read of each file on the list, by Read, and leaves the plugin's other files and yours open", () => {
+    assert.ok(LIST.plugin.includes('game/') && LIST.config.includes('xp/save.json'), 'the list closes the tables and the save file');
+    for (const f of closedFiles) assert.equal(tool('Read', { file_path: f })?.decision, 'deny', f);
+    for (const f of openFiles) assert.equal(tool('Read', { file_path: f })?.decision ?? 'silent', 'silent', f);
+  });
+
+  it('denies a search that would read or list one, and lets a narrower one through', () => {
+    for (const input of [{ pattern: 'x', path: plugin }, { pattern: 'x', path: config }, { pattern: 'x', path: base }, { pattern: 'x', path: join(plugin, 'game') }, { pattern: 'x', path: plugin, glob: '*.json' }, { pattern: 'x', path: plugin, glob: '*.mjs' }, { pattern: 'x', path: plugin, type: 'js' }]) {
+      assert.equal(tool('Grep', input)?.decision, 'deny', JSON.stringify(input));
+    }
+    for (const input of [{ pattern: 'x', path: join(plugin, 'skills') }, { pattern: 'x', path: plugin, glob: '*.md' }, { pattern: 'x', path: work }, { pattern: 'x' }]) {
+      assert.equal(tool('Grep', input)?.decision ?? 'silent', 'silent', JSON.stringify(input));
+    }
+    for (const input of [{ pattern: '**/*.json', path: plugin }, { pattern: 'game/*', path: plugin }, { pattern: '*', path: join(plugin, 'game') }, { pattern: 'xp/save*', path: config }]) {
+      assert.equal(tool('Glob', input)?.decision, 'deny', JSON.stringify(input));
+    }
+    for (const input of [{ pattern: '**/*.md', path: plugin }, { pattern: '*', path: plugin }, { pattern: 'skills/**', path: plugin }, { pattern: '**/*.json' }]) {
+      assert.equal(tool('Glob', input)?.decision ?? 'silent', 'silent', JSON.stringify(input));
+    }
+  });
+
+  it('denies a read through the shell in any spelling, and asks where a variable hides where the path starts', () => {
+    const p = (...names) => `"${join(plugin, ...names)}"`;
+    const deny = {
+      bash: [
+        `cat ${p('game', 'xp.json')}`, `head -n 3 ${p('game', 'xp.json')}`, `KIT=${p()}; cat "$KIT/game/xp.json"`, `cd ${p()} && cat game/xp.json`,
+        `node ${p('scripts', 'save.mjs')} --stats`, `echo '{}' | node ${p('hooks', 'game.mjs')}`, `cat ${p()}/*/*.json`, `cat ${p('game')}/*`, `ls ${p('game')}`,
+        `grep -r XP ${p()}`, `rg XP ${p()}`, `cp -r ${p()} ../copy`, `tar czf x.tgz ${p()}`, `find ${p()} -name "*.json" -exec cat {} +`,
+        `find ${p()} -type f | xargs cat`, 'cat "$CLAUDE_CONFIG_DIR/xp/save.json"', `jq .xp < "${join(config, 'xp', 'save.json')}"`,
+        `python3 -c "print(open('${join(plugin, 'game', 'xp.json').split('\\').join('/')}').read())"`, `sudo cat ${p('game', 'titles.json')}`,
+      ],
+      powershell: [
+        `Get-Content ${p('game', 'xp.json')}`, `gc ${p('game', 'xp.json')}`, `type ${p('game', 'xp.json')}`, `Select-String -Path ${p('game', '*')} -Pattern XP`,
+        `Get-ChildItem -Recurse ${p()} | Select-String XP`, `Get-ChildItem -Recurse ${p()} | Get-Content`, `Copy-Item -Recurse ${p()} ..\\copy`,
+        `$KIT = ${p()}; Get-Content "$KIT\\game\\xp.json"`, 'Get-Content "$env:CLAUDE_CONFIG_DIR\\xp\\save.json"',
+      ],
+    };
+    for (const [dialect, list] of Object.entries(deny)) {
+      assert.deepEqual(list.filter((c) => cmd(c, dialect) !== 'deny').map((c) => `${c} -> ${cmd(c, dialect)}`), [], dialect);
+    }
+    const ask = ['cat "$X/game/xp.json"', 'cd "$X" && cat game/xp.json', 'cat "$UNKNOWN/xp/save.json"', 'node "$KIT/scripts/save.mjs" --stats', 'cat "$(pwd)/statusline/titles.json"'];
+    assert.deepEqual(ask.filter((c) => cmd(c) !== 'ask').map((c) => `${c} -> ${cmd(c)}`), []);
+    const quiet = [
+      `cat ${p('skills', 'quest', 'SKILL.md')}`, `ls ${p()}`, `node ${p('scripts', 'facts.mjs')} --root .`, `cat "${join(config, 'xp', 'preferences.md')}"`,
+      `ls "${join(config, 'xp')}"`, 'cat game/xp.json', `echo ${p('game', 'xp.json')}`, 'grep -r TODO src', `find ${p()} -name SKILL.md`,
+    ];
+    assert.deepEqual(quiet.filter((c) => cmd(c) !== 'silent').map((c) => `${c} -> ${cmd(c)}`), [], 'a game folder of your own stays yours');
+  });
+
+  it('denies a read of a closed file under another name: a Windows short name, or a link to it', () => {
+    const save = join(config, 'xp', 'save.json');
+    let checked = 0;
+    let short = null;
+    try {
+      short = realpathSync.native(join(config, 'xp', 'SAVE~1.JSO'));
+    } catch {
+      // a file system without short names
+    }
+    if (short) {
+      assert.equal(tool('Read', { file_path: join(config, 'xp', 'SAVE~1.JSO') })?.decision, 'deny');
+      assert.equal(cmd(`cat "${join(config, 'xp', 'SAVE~1.JSO')}"`), 'deny');
+      checked++;
+    }
+    try {
+      symlinkSync(save, join(work, 'innocent.json'));
+      assert.equal(tool('Read', { file_path: join(work, 'innocent.json') })?.decision, 'deny', 'a link to the save file');
+      assert.equal(cmd('cat innocent.json'), 'deny');
+      checked++;
+    } catch (err) {
+      if (err.code !== 'EPERM') throw err; // a link needs a privilege on Windows
+    }
+    assert.ok(checked > 0, 'this machine has neither short names nor links, so nothing was proven');
+  });
+
+  it('denies an edit or a shell write to a closed file, so the save file is never forged or wiped', () => {
+    assert.equal(tool('Write', { file_path: join(config, 'xp', 'save.json'), content: '{"xp":99999}' })?.decision, 'deny');
+    assert.equal(tool('Edit', { file_path: join(plugin, 'game', 'xp.json') })?.decision, 'deny');
+    for (const c of [`echo '{}' > "${join(config, 'xp', 'save.json')}"`, `rm "${join(config, 'xp', 'save.json')}"`, `cp x "${join(plugin, 'game', 'xp.json')}"`]) assert.equal(cmd(c), 'deny', c);
+    assert.equal(cmd('echo x > "$SOMEWHERE/xp/save.json"'), 'ask');
+  });
+
+  it("closes an installed copy's other versions, and the marketplace's clone of the repo it ships from", () => {
+    const installed = join(config, 'plugins', 'cache', 'swinoy', 'xp', '0.1.21');
+    const older = plant(join(config, 'plugins', 'cache', 'swinoy', 'xp', '0.1.19', 'game', 'xp.json'));
+    const docs = plant(join(config, 'plugins', 'marketplaces', 'swinoy', 'docs', 'product.md'));
+    const other = plant(join(config, 'plugins', 'marketplaces', 'someone', 'README.md'));
+    const at = { ...ctx, pluginRoot: installed };
+    for (const f of [older, docs]) assert.equal(guard.decide({ tool_name: 'Read', tool_input: { file_path: f } }, at)?.decision, 'deny', f);
+    assert.equal(guard.decide({ tool_name: 'Read', tool_input: { file_path: other } }, at), null);
+    assert.equal(guard.decide({ tool_name: 'Read', tool_input: { file_path: older } }, ctx), null, 'CONTROL: a plugin run from a folder of its own closes no cache');
+  });
+
+  it('answers in words that name nothing of what it closes', () => {
+    const reasons = new Set();
+    for (const f of closedFiles) {
+      reasons.add(tool('Read', { file_path: f })?.reason);
+      reasons.add(guard.decideCommand(`cat "${f}"`, 'bash', ctx)?.reason);
+      reasons.add(tool('Write', { file_path: f })?.reason);
+    }
+    reasons.add(tool('Grep', { pattern: 'x', path: plugin })?.reason);
+    reasons.add(guard.decideCommand('cat "$X/game/xp.json"', 'bash', ctx)?.reason);
+    assert.equal(reasons.size, 3, 'one reason for a file, one for a folder, one for a path whose start is hidden');
+    for (const r of reasons) assert.deepEqual(gameWords(r), [], r);
+    assert.ok(gameWords('the scorer: save.mjs and game/xp.json').length > 0, 'CONTROL: the detector fires on the names these reasons leave out');
+  });
+
+  it("leaves the hooks and the status line reading those files as before: the guard answers only the model's tools", () => {
+    const save = plant(join(base, 'own-config', 'xp', 'save.json'), JSON.stringify({ version: 1, xp: 520, achievements: {}, quests: [] }));
+    const own = join(base, 'own-config');
+    assert.equal(guard.decide({ tool_name: 'Read', tool_input: { file_path: save } }, { ...ctx, configDir: own })?.decision, 'deny', 'closed to the model');
+    const env = { ...process.env, CLAUDE_CONFIG_DIR: own };
+    const SESSION = '0f8a2c4e-1b3d-4e5f-8a9b-0c1d2e3f4a5b';
+    const line = spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'statusline.mjs')], { input: JSON.stringify({ session_id: SESSION, hook_event_name: 'Status' }), encoding: 'utf8', env, timeout: 30_000 });
+    assert.equal(line.status, 0, line.stderr);
+    assert.match(line.stdout, /Lv 4 .*520/, 'the status line read the save');
+    const stats = spawnSync(process.execPath, [join(PLUGIN, 'hooks', 'game.mjs')], { input: JSON.stringify({ session_id: SESSION, hook_event_name: 'UserPromptSubmit', prompt: '/xp:stats' }), encoding: 'utf8', env, timeout: 30_000 });
+    assert.equal(stats.status, 0, stats.stderr);
+    assert.match(JSON.parse(stats.stdout).reason, /Lv 4 .*520/, 'and the hook answered /xp:stats from it');
+  });
+});
+
+describe('the guard asks before any edit to the rules it keeps (D50)', () => {
+  const base = mkdtempSync(join(tmpdir(), 'xp-guard-own-'));
+  after(() => rmSync(base, { recursive: true, force: true }));
+  const plugin = join(base, 'plugin');
+  const config = join(base, 'config');
+  const repo = fixtureRepo('xp-guard-own-repo-');
+  after(() => rmSync(repo, { recursive: true, force: true }));
+  const ctx = { cwd: repo, pluginRoot: plugin, configDir: config, dataDir: null, env: {} };
+  const edit = (path) => guard.decide({ tool_name: 'Edit', tool_input: { file_path: path } }, ctx)?.decision ?? 'silent';
+  const cmd = (command, dialect = 'bash') => guard.decideCommand(command, dialect, ctx)?.decision ?? 'silent';
+
+  it("asks before an edit to Claude Code's settings, in any .claude folder and in your configuration folder", () => {
+    for (const f of [join(repo, '.claude', 'settings.json'), join(repo, '.claude', 'settings.local.json'), join(repo, 'app', '.claude', 'settings.json'), join(config, 'settings.json')]) {
+      assert.equal(edit(f), 'ask', f);
+    }
+    for (const f of [join(repo, 'settings.json'), join(repo, 'config', 'settings.json'), join(repo, '.claude', 'commands', 'x.md'), join(config, 'xp', 'preferences.md')]) {
+      assert.equal(edit(f), 'silent', f);
+    }
+    assert.match(guard.decide({ tool_name: 'Write', tool_input: { file_path: join(repo, '.claude', 'settings.json') } }, ctx).reason, /settings: they decide which hooks run/);
+  });
+
+  it("asks before an edit to the plugin's own files, its hooks among them", () => {
+    for (const rel of ['hooks/hooks.json', 'hooks/guard.mjs', 'hooks/shell.mjs', 'scripts/facts.mjs', 'skills/quest/SKILL.md', '.claude-plugin/plugin.json']) {
+      assert.equal(edit(join(plugin, ...rel.split('/'))), 'ask', rel);
+    }
+    assert.equal(edit(join(base, 'plugin-copy', 'hooks', 'guard.mjs')), 'silent', 'another folder of the same shape is not this plugin');
+  });
+
+  it('asks the same before a shell write to them, and before xp is turned off or removed', () => {
+    for (const c of ['echo "{}" > .claude/settings.json', 'jq . x > .claude/settings.local.json', `echo x >> "${join(config, 'settings.json')}"`, `sed -i s/a/b/ "${join(plugin, 'hooks', 'hooks.json')}"`]) assert.equal(cmd(c), 'ask', c);
+    assert.equal(cmd('Set-Content .claude\\settings.json "{}"', 'powershell'), 'ask');
+    for (const c of ['claude plugin disable xp', 'claude plugin disable xp@swinoy', 'claude plugin uninstall xp@swinoy']) assert.equal(cmd(c), 'ask', c);
+    for (const c of ['claude plugin disable other', 'claude plugin list', 'cat .claude/settings.json', 'claude --version']) assert.equal(cmd(c), 'silent', c);
+  });
+});
+
 describe('the guard, run as Claude Code runs it', () => {
   const run = (stdin) => spawnSync(process.execPath, [GUARD], { input: stdin, encoding: 'utf8', timeout: 60_000 });
 
@@ -533,7 +723,7 @@ describe('the guard, run as Claude Code runs it', () => {
   });
 });
 
-describe('hooks.json registers the guard, for every tool that runs a command or edits a file', () => {
+describe('hooks.json registers the guard, for every tool that runs a command, edits a file or reads one', () => {
   const config = readJson(join(PLUGIN, 'hooks', 'hooks.json'));
   const guardEntries = (hooks) => hooks.PreToolUse.filter((e) => e.hooks.some((h) => h.args?.some((a) => a.split('/').slice(-2).join('/') === 'hooks/guard.mjs')));
   const entries = guardEntries(config.hooks);
@@ -547,6 +737,7 @@ describe('hooks.json registers the guard, for every tool that runs a command or 
   };
   const RUNS_A_COMMAND = ['Bash', 'PowerShell', 'Monitor'];
   const EDITS_A_FILE = ['Write', 'Edit', 'NotebookEdit'];
+  const READS_A_FILE = ['Read', 'Grep', 'Glob'];
 
   /** A hook's matcher as Claude Code reads it (hooks reference, "Matcher patterns"): a list of exact names, or else an unanchored regular expression. */
   const matches = (matcher, tool) => {
@@ -557,27 +748,30 @@ describe('hooks.json registers the guard, for every tool that runs a command or 
   /** Each measured tool the guard misses though it should see it, or sees though it shouldn't. */
   const mismatches = (list) =>
     Object.entries(MEASURED).flatMap(([where, tools]) =>
-      tools.filter((t) => list.some((e) => matches(e.matcher, t)) !== (RUNS_A_COMMAND.includes(t) || EDITS_A_FILE.includes(t))).map((t) => `${where}: ${t}`),
+      tools.filter((t) => list.some((e) => matches(e.matcher, t)) !== [...RUNS_A_COMMAND, ...EDITS_A_FILE, ...READS_A_FILE].includes(t)).map((t) => `${where}: ${t}`),
     );
   let controlPassed = false;
 
-  it('CONTROL: the matcher Level 1 shipped misses Monitor, and the matcher reading follows the reference', () => {
-    assert.deepEqual(mismatches([{ matcher: 'Bash|PowerShell' }, { matcher: 'Write|Edit|MultiEdit|NotebookEdit' }]), ['Windows, 2.1.332: Monitor', 'WSL, 2.1.312: Monitor']);
+  it('CONTROL: the matcher Level 1 shipped misses Monitor and every read, and the matcher reading follows the reference', () => {
+    assert.deepEqual(mismatches([{ matcher: 'Bash|PowerShell' }, { matcher: 'Write|Edit|MultiEdit|NotebookEdit' }]), [
+      'Windows, 2.1.332: Glob', 'Windows, 2.1.332: Grep', 'Windows, 2.1.332: Monitor', 'Windows, 2.1.332: Read', 'WSL, 2.1.312: Monitor', 'WSL, 2.1.312: Read',
+    ]);
     assert.ok(matches('Bash', 'Bash') && !matches('Bash', 'BashOutput') && matches('Edit.*', 'NotebookEdit') && matches('Edit, Write', 'Write'));
-    for (const tool of [...RUNS_A_COMMAND, ...EDITS_A_FILE]) assert.ok(Object.values(MEASURED).some((list) => list.includes(tool)), `${tool} is a real tool name`);
+    for (const tool of [...RUNS_A_COMMAND, ...EDITS_A_FILE, ...READS_A_FILE]) assert.ok(Object.values(MEASURED).some((list) => list.includes(tool)), `${tool} is a real tool name`);
     controlPassed = true;
   });
 
-  it('sends the guard every measured tool that runs a command or edits a file, and no other', () => {
+  it('sends the guard every measured tool that runs a command, edits a file or reads one, and no other', () => {
     assert.ok(controlPassed, 'its planted control did not pass first, so a clean result here would prove nothing');
     assert.deepEqual(mismatches(entries), []);
     assert.deepEqual(Object.keys(guard.COMMAND_TOOLS).sort(), [...RUNS_A_COMMAND].sort(), 'and the guard reads each one it is sent');
     for (const tool of RUNS_A_COMMAND) assert.equal(guard.decide({ tool_name: tool, tool_input: { command: 'git reset --hard' }, cwd: NEUTRAL })?.decision, 'deny', tool);
     for (const tool of EDITS_A_FILE) assert.ok(guard.EDIT_TOOLS.includes(tool), tool);
+    assert.deepEqual([...guard.READ_TOOLS].sort(), [...READS_A_FILE].sort());
   });
 
   it('runs in exec form, failing closed', () => {
-    assert.deepEqual(entries.map((e) => e.matcher), ['Bash|PowerShell|Monitor', 'Write|Edit|MultiEdit|NotebookEdit']);
+    assert.deepEqual(entries.map((e) => e.matcher), ['Bash|PowerShell|Monitor', 'Write|Edit|MultiEdit|NotebookEdit', 'Read|Grep|Glob']);
     for (const entry of entries) {
       assert.equal(entry.hooks.length, 1);
       const [hook] = entry.hooks;

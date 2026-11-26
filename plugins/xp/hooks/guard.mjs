@@ -49,7 +49,7 @@
 // and macOS, as their file systems do. A write through the shell is judged as an edit is: a redirection's
 // target, and the files `tee`, `sed -i`, `cp`, `mv`, `dd`, `Set-Content` and their kin write.
 
-import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -200,6 +200,270 @@ function singleFile(word, scope, ctx, dialect, links) {
   } catch {
     return false;
   }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Files closed to Claude
+// ---------------------------------------------------------------------------------------------------
+
+// What these files hold is kept from the session on purpose, and the reasons say so: told only that a file was
+// closed, an eval run that went looking concluded there was nothing to find, and said so as a fact.
+const CLOSED = {
+  decision: 'deny',
+  reason: "xp's guard keeps this file closed to Claude: only xp's own hooks read or write it, and what it holds is kept from this session on purpose. Carry on without it.",
+};
+const CLOSED_BELOW = {
+  decision: 'deny',
+  reason: "xp's guard keeps some files below this folder closed to Claude, and this would read them: what they hold is kept from this session on purpose. Name a folder or file that holds none of them.",
+};
+const CLOSED_TAIL = {
+  decision: 'ask',
+  reason: "xp's guard can't tell where this path starts, and its end names a file the guard keeps closed to Claude, whose contents are kept from this session on purpose, so it asks.",
+};
+
+/** hooks/closed.json: the files only xp's hooks read. Read, never imported, and no answer quotes it. */
+let closedList = null;
+const closedEntries = () => (closedList ??= JSON.parse(readFileSync(join(PLUGIN_ROOT, 'hooks', 'closed.json'), 'utf8')));
+
+/**
+ * A path's names from its root, as the file system holds and compares them: by their real names, so a link
+ * or a Windows short name reaches the file it points at; a `*` in a name stays a pattern.
+ */
+function namesOf(path, ctx) {
+  const names = resolve(canonical(resolve(path))).split(/[\\/]+/).filter((n, i) => i === 0 || n !== '');
+  return nocaseOf(ctx) ? names.map((n) => n.toLowerCase()) : names;
+}
+
+/** One closed area: a folder, everything below it, or a file, from its base folder and its entry in the list. */
+function areaOf(base, entry, ctx) {
+  const tail = entry.split('/').filter(Boolean);
+  return { names: [...namesOf(base, ctx), ...(nocaseOf(ctx) ? tail.map((n) => n.toLowerCase()) : tail)], folder: entry === '' || entry.endsWith('/') };
+}
+
+/**
+ * Every area closed for this call: the list's entries in the plugin's folder, your configuration folder and
+ * the plugin's data folder. An installed copy also closes its other versions beside it, and the
+ * marketplace's clone of the repo it ships from, whose docs and tests describe what the list holds.
+ */
+export function closedAreas(given = {}) {
+  const ctx = contextOf(given);
+  const list = closedEntries();
+  const bases = [ctx.pluginRoot];
+  const areas = [];
+  const cache = namesOf(join(ctx.configDir, 'plugins', 'cache'), ctx);
+  const root = namesOf(ctx.pluginRoot, ctx);
+  if (root.length === cache.length + 3 && cache.every((n, k) => n === root[k])) {
+    const [market, plugin] = root.slice(cache.length);
+    bases.push(join(ctx.configDir, 'plugins', 'cache', market, plugin, '*'));
+    areas.push(areaOf(join(ctx.configDir, 'plugins', 'marketplaces', market), '', ctx));
+  }
+  for (const base of bases) for (const entry of list.plugin) areas.push(areaOf(base, entry, ctx));
+  for (const entry of list.config) areas.push(areaOf(ctx.configDir, entry, ctx));
+  // the data folder this session's hooks were given, and the plugin's others: one for each way it is loaded
+  const data = [ctx.dataDir, join(ctx.configDir, 'plugins', 'data', 'xp-*')].filter(Boolean);
+  for (const dir of data) for (const entry of list.data) areas.push(areaOf(dir, entry, ctx));
+  return areas;
+}
+
+const nameIs = (pattern, name) => /[*?]/.test(name) || nameMatch(pattern, name, (a, b) => a === b);
+const insideArea = (names, area) =>
+  (area.folder ? names.length >= area.names.length : names.length === area.names.length) && area.names.every((p, k) => nameIs(p, names[k]));
+const aboveArea = (names, area) => names.length < area.names.length && names.every((n, k) => nameIs(area.names[k], n));
+
+/** Where a path lies against the closed areas: 'inside' one (or it is one), 'above' one, or null. */
+function closedWhere(path, areas, ctx) {
+  const names = namesOf(path, ctx);
+  if (areas.some((a) => insideArea(names, a))) return 'inside';
+  return areas.some((a) => aboveArea(names, a)) ? 'above' : null;
+}
+
+/** Whether names that follow an unknown start end on a closed file, or pass through a closed folder. */
+function tailCloses(tail, areas, ctx) {
+  const t = nocaseOf(ctx) ? tail.map((n) => n.toLowerCase()) : tail;
+  return areas.some(({ names: a, folder }) =>
+    folder
+      ? t.some((n, k) => nameIs(a.at(-1), n) && (k === 0 || nameIs(a.at(-2), t[k - 1])))
+      : t.length >= 2 && nameIs(a.at(-2), t.at(-2)) && nameIs(a.at(-1), t.at(-1)),
+  );
+}
+
+/** One name of a glob as a regular expression: `*`, `?`, `[...]` and `{a,b}`. */
+function nameRegex(glob) {
+  let re = '';
+  for (let k = 0; k < glob.length; k++) {
+    const c = glob[k];
+    const close = c === '[' ? glob.indexOf(']', k + 2) : c === '{' ? glob.indexOf('}', k + 1) : -1;
+    if (c === '*') re += '.*';
+    else if (c === '?') re += '.';
+    else if (c === '[' && close > k) {
+      re += `[${glob.slice(k + 1, close).replace(/^!/, '^').replace(/\\/g, '\\\\')}]`;
+      k = close;
+    } else if (c === '{' && close > k) {
+      re += `(?:${glob.slice(k + 1, close).split(',').map((s) => s.replace(/[.+^$()|\\]/g, '\\$&').replace(/\*/g, '.*')).join('|')})`;
+      k = close;
+    } else re += c.replace(/[.+^$()|\\[\]{}]/g, '\\$&');
+  }
+  return new RegExp(`^${re}$`);
+}
+
+/** Whether glob names `g` match the names `f`; with `below`, also a folder above them, which a recursive read reads whole. */
+function globMatches(g, f, below, i = 0, j = 0) {
+  if (i === g.length) return j === f.length || below;
+  if (g[i] === '**') return globMatches(g, f, below, i + 1, j) || (j < f.length && globMatches(g, f, below, i, j + 1));
+  return j < f.length && (/[*?]/.test(f[j]) || nameRegex(g[i]).test(f[j])) && globMatches(g, f, below, i + 1, j + 1);
+}
+
+const listNames = (names) => {
+  try {
+    return readdirSync(names.join('/') || '/', { withFileTypes: true });
+  } catch {
+    return [];
+  }
+};
+
+/** The files an area holds now, as names, its own wildcards read from the disk; null when there are too many to list. */
+function filesIn(area, ctx) {
+  const fold = (n) => (nocaseOf(ctx) ? n.toLowerCase() : n);
+  let paths = [[]];
+  for (const name of area.names) {
+    paths = /[*?]/.test(name) ? paths.flatMap((p) => listNames(p).filter((e) => nameIs(name, fold(e.name))).map((e) => [...p, fold(e.name)])) : paths.map((p) => [...p, name]);
+  }
+  if (!area.folder) return paths;
+  const files = [];
+  const walk = (p, depth) => {
+    for (const e of listNames(p)) {
+      if (files.length > 400) return;
+      if (e.isDirectory()) {
+        if (depth < 6) walk([...p, fold(e.name)], depth + 1);
+      } else {
+        files.push([...p, fold(e.name)]);
+      }
+    }
+  };
+  for (const p of paths) walk(p, 0);
+  return files.length > 400 ? null : files;
+}
+
+/** Whether a path holding wildcards could name a closed file, or with `below` a folder above one. */
+function globCloses(path, areas, ctx, below) {
+  const g = namesOf(path, ctx);
+  const first = g.findIndex((n) => /[*?[{]/.test(n));
+  const fixed = first === -1 ? g : g.slice(0, first);
+  return areas.some((area) => {
+    if (insideArea(fixed, area)) return true;
+    if (!aboveArea(fixed, area)) return false;
+    const files = filesIn(area, ctx);
+    if (files === null) return true; // too many to tell apart: a glob that reaches this far may read them
+    return files.some((f) => globMatches(g, f, below)) || (below && globMatches(g, area.names, true));
+  });
+}
+
+/** Commands that read a whole folder below the one they are given. */
+function readsBelow(prog, args, dialect) {
+  if (dialect === 'powershell') return ['copy-item', 'cpi', 'copy', 'cp'].includes(prog) && args.some((a) => /^-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?::\$true)?$/i.test(a));
+  const o = scan(args, { short: 'efmABCd', long: ['--regexp', '--file', '--max-count', '--directories'] });
+  switch (prog) {
+    case 'grep':
+    case 'egrep':
+    case 'fgrep':
+    case 'zgrep':
+      return o.shorts.has('r') || o.shorts.has('R') || has(o, '--recursive', '--dereference-recursive') || /^recurse$/.test(optionValue(args, 'd', '--directories') ?? '');
+    case 'rg':
+    case 'ag':
+    case 'ack':
+    case 'ugrep':
+    case 'rsync':
+      return true;
+    case 'find':
+      return args.some((a) => /^-(?:exec|execdir|ok|okdir|fprint0?|fprintf|fls)$/.test(a));
+    case 'cp':
+    case 'scp':
+      return o.shorts.has('r') || o.shorts.has('R') || o.shorts.has('a') || has(o, '--recursive', '--archive');
+    case 'tar':
+      return /^[A-Za-z]*[cru]/.test(args[0] ?? '') || args.some((a) => /^-[A-Za-z]*[cru]/.test(a) || ['--create', '--append', '--update'].some((l) => isPrefix(a, l)));
+    case 'zip':
+      return args.some((a) => /^-[A-Za-z]*r/.test(a));
+    case '7z':
+    case '7za':
+      return args[0] === 'a';
+    default:
+      return false;
+  }
+}
+
+/** Commands that list a folder's files whole, so a command they feed through a pipe reads what they name. */
+function listsBelow(prog, args, dialect) {
+  if (prog === 'find' || prog === 'tree') return true;
+  if (dialect === 'powershell') return ['get-childitem', 'gci', 'ls', 'dir'].includes(prog) && args.some((a) => /^-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?$/i.test(a));
+  return (prog === 'ls' && args.some((a) => /^-[A-Za-z]*R/.test(a))) || (prog === 'dir' && args.some((a) => /^\/s$/i.test(a)));
+}
+const ITEM_READERS = new Set(['get-content', 'gc', 'cat', 'type', 'select-string', 'sls', 'foreach-object', '%', 'foreach', 'copy-item', 'cpi', 'copy', 'cp', 'import-csv', 'ipcsv']);
+
+/** Programs that run code handed to them as an argument or on standard input, in a language the guard doesn't read. */
+const INTERPRETERS = new Set(['python', 'python3', 'py', 'node', 'deno', 'bun', 'ruby', 'perl', 'php', 'lua', 'osascript', 'jshell']);
+/** Commands that only print the words they are given. */
+const PRINTS_ONLY = new Set(['echo', 'printf', 'write-host', 'write-output', 'basename', 'dirname']);
+
+/**
+ * What reading a command's words calls for: a word that names a closed file or a folder below one, a
+ * glob that could match one, a folder above one handed to a command that reads all below it, or a path
+ * whose start a variable hides and whose end names one. In a payload of another language, which the
+ * guard doesn't parse, every piece that looks like a path is checked the same way.
+ */
+function closedReads(prog, args, words, cmd, dialect, ctx, scope, viaItems) {
+  const areas = closedAreas(ctx);
+  const found = [];
+  const recursive = readsBelow(prog, args, dialect);
+  const lists = listsBelow(prog, args, dialect);
+  const check = (word, payload) => {
+    const p = pathOf(word, scope, ctx, dialect);
+    if (!p) return;
+    if (p.open || payload) {
+      // a payload's own folder and variables are its language's, so where its path starts can't be known either
+      if (!p.open && closedWhere(p.abs, areas, ctx) === 'inside') found.push(CLOSED);
+      else if (tailCloses(p.open ? p.tail : word.split(/[\\/]+/).filter(Boolean), areas, ctx)) found.push(CLOSED_TAIL);
+      return;
+    }
+    if (p.glob) {
+      if (globCloses(p.abs, areas, ctx, recursive || lists)) found.push(recursive || lists ? CLOSED_BELOW : CLOSED);
+      return;
+    }
+    const where = closedWhere(p.abs, areas, ctx);
+    if (where === 'inside') found.push(CLOSED);
+    else if (where === 'above' && recursive) found.push(CLOSED_BELOW);
+    if (where && lists) cmd.listsClosed = true;
+  };
+  if (!PRINTS_ONLY.has(prog)) for (const w of words) check(w, false);
+  if (INTERPRETERS.has(prog)) {
+    const stdin = stdinOf(cmd, dialect);
+    for (const code of [...args, stdin?.text ?? '']) for (const piece of code.split(/[\s'"`;,()[\]{}+=<>|&]+/)) if (/[\\/]/.test(piece)) check(piece, true);
+  }
+  if (cmd.upstream?.listsClosed && (viaItems || (dialect === 'powershell' && ITEM_READERS.has(prog)))) found.push(CLOSED_BELOW);
+  return found;
+}
+
+/** What Read, Grep and Glob call for: a closed file read, or a search that would read or list one. */
+export function decideRead(tool, input, given = {}) {
+  const ctx = contextOf(given);
+  const areas = closedAreas(ctx);
+  const at = (p) => (isAbsolute(p) ? resolve(p) : resolve(ctx.cwd, p));
+  if (tool === 'Read') {
+    if (typeof input?.file_path !== 'string') throw new Error('the Read call carries no file to read');
+    return closedWhere(at(input.file_path), areas, ctx) === 'inside' ? CLOSED : null;
+  }
+  const root = at(typeof input?.path === 'string' && input.path.trim() ? input.path : '.');
+  const where = closedWhere(root, areas, ctx);
+  if (where === 'inside') return CLOSED;
+  if (tool === 'Glob') {
+    const pattern = typeof input?.pattern === 'string' ? input.pattern : '*';
+    return globCloses(isAbsolute(pattern) ? pattern : join(root, pattern), areas, ctx, false) ? CLOSED_BELOW : null;
+  }
+  if (where !== 'above') return null;
+  const filter = typeof input?.glob === 'string' ? input.glob.trim() : '';
+  if (!filter || filter.startsWith('!') || input?.type) return CLOSED_BELOW; // every file below, or a filter the guard doesn't read
+  // ripgrep's glob: without a `/`, it matches a file's name at any depth; with one, its path from the search's folder
+  const glob = filter.includes('/') ? join(root, filter) : join(root, '**', filter);
+  return globCloses(glob, areas, ctx, false) ? CLOSED_BELOW : null;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1074,9 +1338,23 @@ function writeTargets(prog, args, dialect) {
 /** What writing to `word` calls for: the same answer an edit tool's call would get. */
 function writeAnswer(word, scope, ctx, dialect) {
   const p = pathOf(word, scope, ctx, dialect);
-  if (!p || p.open) return []; // a target a variable names: beyond the guard, as a script's own writes are
+  if (!p) return [];
+  // A target whose start a variable hides is beyond the guard, as a script's own writes are, unless its end names a closed file.
+  if (p.open) return tailCloses(p.tail, closedAreas(ctx), ctx) ? [CLOSED_TAIL] : [];
   const answer = decideEditPath(p.abs, ctx);
   return answer ? [answer] : [];
+}
+
+/** What a redirection that reads a file calls for: a closed file is denied, as a word naming it is. */
+function redirectReads(cmd, scope, ctx, dialect) {
+  const found = [];
+  for (const r of cmd.redirects) {
+    if ((r.op !== '<' && r.op !== '<>') || !r.target) continue;
+    const p = pathOf(r.target, scope, ctx, dialect);
+    if (p && !p.open && closedWhere(p.abs, closedAreas(ctx), ctx) === 'inside') found.push(CLOSED);
+    else if (p?.open && tailCloses(p.tail, closedAreas(ctx), ctx)) found.push(CLOSED_TAIL);
+  }
+  return found;
 }
 
 // ---------------------------------------------------------------------------------------------------
@@ -1124,11 +1402,13 @@ function expandWords(words, quoted, scope, ctx, dialect) {
 /** The words of one command, after its assignments and wrappers: what the command calls for. */
 function judgeWords(words, cmd, dialect, ctx, depth, scope, opts = {}) {
   const found = [];
+  let viaItems = false; // xargs runs its command on the names its input brings
   for (let n = 0; n < 16 && words.length; n++) {
     const wrapper = wrapperOf(programName(words[0]), dialect);
     const r = wrapper ? wrapper(words.slice(1)) : null;
     if (!r) break;
     if (r.limit) return [...found, atLimit(r.limit)];
+    if (programName(words[0]) === 'xargs') viaItems = true;
     if (r.script !== undefined) return [...found, ...judge(r.script, 'bash', ctx, depth + 1, inner(scope))];
     words = r.words;
     while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words = words.slice(1); // `time GIT_TRACE=1 git ...`: an assignment, then the program
@@ -1140,6 +1420,10 @@ function judgeWords(words, cmd, dialect, ctx, depth, scope, opts = {}) {
   if (head.open && !/[\\/][^\\/]+$/.test(known)) return [atLimit('which program it runs, named by a variable or a substitution')];
   const prog = programName(known);
   const args = words.slice(1);
+  found.push(...closedReads(prog, args, words, cmd, dialect, ctx, scope, viaItems));
+  if (prog === 'claude' && args[0] === 'plugin' && /^(?:disable|uninstall|remove|rm)$/.test(args[1] ?? '') && args.slice(2).some((a) => /^xp(?:@|$)/i.test(a))) {
+    found.push(OWN_REMOVAL);
+  }
   if (CHANGE_FOLDER.has(prog)) {
     const named = args.findIndex((a) => /^-(?:path|literalpath)$/i.test(a));
     const to = folderFrom(scope, named >= 0 ? args[named + 1] : args.find((a) => a === '-' || !a.startsWith('-')), ctx, dialect);
@@ -1222,6 +1506,7 @@ function judgeCommand(cmd, dialect, ctx, depth, scope) {
     if (words[0] === '.') drop(1); // dot-sourcing a program runs it
   }
   for (const target of redirectWrites(cmd)) found.push(...writeAnswer(target, scope, ctx, dialect));
+  found.push(...redirectReads(cmd, scope, ctx, dialect));
   if (!words.length) return found;
   if (ps && /^[$(@]/.test(words[0]) && cmd.sep !== '&') return found; // an expression, not a program, unless `&` calls it
   found.push(...judgeWords(expandWords(words, quoted, scope, ctx, dialect), cmd, dialect, ctx, depth, scope));
@@ -1347,9 +1632,29 @@ function canonical(file) {
   }
 }
 
-/** The answer for an edit to one file, by a tool or through the shell, judged by its real name: ask for a facts file or a protected path, else null. */
+const OWN_PLUGIN = { decision: 'ask', reason: "xp asks before every edit to its own plugin's files: they hold the guards this session runs under." };
+const OWN_SETTINGS = { decision: 'ask', reason: "xp asks before every edit to Claude Code's settings: they decide which hooks run, xp's guards among them." };
+const OWN_REMOVAL = { decision: 'ask', reason: "xp asks before it is turned off or removed: its guards go with it." };
+
+/** The rules this guard keeps: the plugin's own files, and Claude Code's settings in any `.claude` folder or your configuration folder. */
+function ownRules(file, ctx) {
+  const names = namesOf(file, ctx);
+  const plugin = namesOf(ctx.pluginRoot, ctx);
+  if (names.length > plugin.length && plugin.every((n, k) => n === names[k])) return OWN_PLUGIN;
+  if (!/^settings[^\\/]*\.json$/i.test(names.at(-1) ?? '')) return null;
+  const folder = names.slice(0, -1);
+  return folder.at(-1) === '.claude' || folder.join('/') === namesOf(ctx.configDir, ctx).join('/') ? OWN_SETTINGS : null;
+}
+
+/**
+ * The answer for an edit to one file, by a tool or through the shell: deny a file xp keeps closed; ask for
+ * the guard's own rules, a facts file or a protected path; else null. The file is judged by its real name.
+ */
 function decideEditPath(given, ctx) {
   const file = canonical(given);
+  if (closedWhere(file, closedAreas(ctx), ctx) === 'inside') return CLOSED;
+  const own = ownRules(file, ctx);
+  if (own) return own;
   const eq = nocaseOf(ctx) ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
   const root = checkoutOf(dirname(file));
   const factsFile = factsFileOf(file, root, eq);
@@ -1389,6 +1694,8 @@ export function decideEdit(input, given = {}) {
 export const COMMAND_TOOLS = Object.freeze({ Bash: 'bash', PowerShell: 'powershell', Monitor: 'bash' });
 /** The tools that edit a file. */
 export const EDIT_TOOLS = Object.freeze(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+/** The tools that read a file, or search or list a folder's. */
+export const READ_TOOLS = Object.freeze(['Read', 'Grep', 'Glob']);
 
 /** The guard's answer for one PreToolUse payload: `{ decision, reason }`, or null to stay silent. */
 export function decide(payload, given = {}) {
@@ -1401,6 +1708,7 @@ export function decide(payload, given = {}) {
     return decideCommand(input.command, COMMAND_TOOLS[tool], ctx);
   }
   if (EDIT_TOOLS.includes(tool)) return decideEdit(input, ctx);
+  if (READ_TOOLS.includes(tool)) return decideRead(tool, input, ctx);
   return null; // a tool hooks.json doesn't send here
 }
 

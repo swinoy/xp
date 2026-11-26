@@ -27,9 +27,9 @@ flavour reaches the first list: those rules are what make the fun safe to hand t
 4. **The script saw it, or it doesn't count.** XP comes only from evidence a script can check: test runs
    recorded red and then green by a small wrapper, gate exit codes, the git diff, the stop the review
    wrote in its ledger, the draft pull request on GitHub. A claim in the chat earns nothing.
-5. **The agent plays blind.** No skill text mentions XP or achievements, and scoring runs after turn-in.
-   The model never sees the XP table, so it can't chase points, for example by refusing work to earn a
-   Wise Refusal.
+5. **The agent plays blind.** No skill text mentions XP or achievements, scoring runs after turn-in, and
+   the guard keeps the game's own files closed to the model's tools. The model never sees the XP table,
+   so it can't chase points, for example by refusing work to earn a Wise Refusal.
 
 ## Where the speed comes from
 

@@ -8,14 +8,14 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
 import { read } from '../plugins/xp/scripts/ledger.mjs';
 import { scoreRefusal } from '../plugins/xp/scripts/save.mjs';
-import { GAME_WORDS, blindHits, gameImports, gameWords, modelFacing } from './lib/blind.mjs';
+import { GAME_ONLY, GAME_WORDS, blindHits, gameImports, gameWords, modelFacing } from './lib/blind.mjs';
 import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
 
 const CONTROL_FIRST = 'its planted control did not pass first, so a clean result here would prove nothing';
@@ -146,6 +146,11 @@ describe('the blind check: no model-facing text names the game', () => {
   it("no script the model runs imports one of the game's own files", () => {
     assert.ok(treePassed, CONTROL_FIRST);
     assert.deepEqual(gameImports(PLUGIN), []);
+  });
+
+  it("lets only the guard's closed list name the game, and each file on it is there (D50)", () => {
+    for (const must of ['game/', 'hooks/game.mjs', 'scripts/save.mjs', 'scripts/statusline.mjs', 'hooks/closed.json']) assert.ok(GAME_ONLY.includes(must), must);
+    for (const entry of GAME_ONLY) assert.ok(existsSync(join(PLUGIN, entry)), `${entry} is on the closed list but not in the plugin`);
   });
 });
 

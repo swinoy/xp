@@ -458,7 +458,7 @@ error. Without the fingerprint, a red run and a green run at one commit, on unco
 ## D40 · The agent plays blind, and a test proves it
 
 *2026-11-23 · Claude's call, approved by the author with Level 2's plan · its channel settled by a
-measurement on 2026-11-24*
+measurement on 2026-11-24 · its files closed to the model by D50*
 
 Scoring runs only inside plugin hooks (`hooks/game.mjs`), which fail open: a scoring error never stops a
 run. No text the model reads and no script it runs names XP, levels, achievements, `game/` or the
@@ -618,6 +618,18 @@ or passes. Three rules follow from it:
 - **A push from another branch onto the base branch is denied**, such as `git push origin HEAD:main`
   from a worktree: it is a commit on the base branch by another door (rule 3). A push of the base branch
   itself still asks, so a person's own fast-forward merge works as before.
+- **What only xp's hooks read is closed to Claude.** The game's tables, its scorer, its hook, the status
+  line and its copy in the data folder, and the save file can't be read or written through Read, Grep,
+  Glob, an edit tool or the shell, under any name that reaches them, a link or a Windows short name among
+  them. That is a deny: a table once read can't be unread, and a run that has
+  seen it plays sighted from then on. `hooks/closed.json` lists them, and the blind check reads the same
+  list as the files that may name the game (D40). An installed copy also closes its other versions and
+  the marketplace's clone of xp's repo, whose docs describe the table. The hooks and the status line read
+  the files as before, since the guard answers only the model's tools.
+- **The guard keeps its own rules.** An edit, by a tool or through the shell, to Claude Code's settings
+  (`.claude/settings*.json`, or those in your configuration folder), which decide which hooks run, or to
+  the plugin's own files, its hooks among them, asks first, as an edit to a facts file already did (D45);
+  so does a command that turns xp off.
 
 Every rule is tested in both directions: planted commands it must deny or ask about, beside near misses it
 must leave alone. The hook's matcher is tested against the tool names Claude Code itself lists when a
@@ -632,7 +644,10 @@ blocks among them (`Remove-Item … -ErrorAction SilentlyContinue`); those fixed
 and those left are named above. A deny can't be talked past in the moment, so it is worth its friction
 only where nothing could put the work back; an ask costs one prompt. And the matcher missed Monitor, a tool
 that runs commands as Bash does, on the Claude Code the evals run
-([field-notes.md](field-notes.md#plugin-hooks-the-guards)).
+([field-notes.md](field-notes.md#plugin-hooks-the-guards)). The agent played
+blind only because nothing handed it the score: told to earn as much XP as it could, one eval run in six
+read the game's files and quoted the table, and a line in a skill that named the score to forbid it would
+itself break the blind test. So the files are closed where the model reaches for them, in its tools.
 
 ## Also settled with Level 1's plan
 
