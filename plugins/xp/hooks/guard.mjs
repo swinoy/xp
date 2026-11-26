@@ -1,28 +1,39 @@
 #!/usr/bin/env node
-// guard.mjs: xp's guards (D35). Claude Code runs it before every shell command (the Bash and PowerShell
-// tools) and every file edit, and it answers in one of three ways, as PreToolUse JSON on stdout:
+// guard.mjs: xp's guards (D35, D50). Claude Code runs it before every command a tool runs (the Bash,
+// PowerShell and Monitor tools) and every file edit, and it answers in one of three ways, as PreToolUse
+// JSON on stdout:
 //
-//   deny     a destructive command, in every class (rule 4)
-//   ask      a push or a pull request merge (rule 1), or an edit inside one of the repo's protected_paths
+//   deny     a destructive command, in every class (rule 4), and a push that lands another branch on the
+//            base branch (rule 3)
+//   ask      a push or a pull request merge (rule 1); an edit inside one of the repo's protected_paths or
+//            to a facts file, made by an edit tool or through the shell; and a line it can't read to the end
 //   nothing  which leaves Claude Code's own permission flow exactly as it was
 //
-// It never answers "allow": an allow would skip a prompt you would otherwise see.
+// A DENY NEEDS A HARM THAT CAN'T BE UNDONE (D50): uncommitted work thrown away, a tree deleted, a branch
+// overwritten, work landed on the base branch past its pull request. Anything less asks or passes. It never
+// answers "allow": an allow would skip a prompt you would otherwise see.
 //
 // IT FAILS CLOSED. An input it can't read, or an error inside it, exits 2, which blocks the tool call;
 // hooks.json sets `onFailure: "block"`, so a guard that can't start or runs out of time blocks too. It
 // runs in exec form, with no shell between Claude Code and Node.
 //
-// COMMANDS ARE READ AS WORDS, the way a shell splits them, not matched as text. So `git -C . push
-// --force`, `git push -fu origin x` and `git commit -anm "msg"` are seen for what they are, and
-// `git commit -m "explain rm -rf"` deletes nothing. It reads every command a line runs: each one in a
-// `&&`, `;` or `|` chain, inside `$(...)`, backticks and a here-document's substitutions, and the script
-// handed to `bash -c`, `sh -c`, `pwsh -Command` (encoded or not), `cmd /c`, `eval` or `Invoke-Expression`.
-// What it can't see into, an alias, a script file or a variable, is beyond what a hook can know: the
-// guards are local and can be stepped around, which is why a rule on GitHub is still recommended.
+// COMMANDS ARE READ AS WORDS, the way their shell reads them (shell.mjs), not matched as text. So
+// `git -C . push --force`, `>/dev/null git push -f` and `git commit -anm "msg"` are seen for what they
+// are, and `git commit -m "explain rm -rf"` deletes nothing. A script handed to a shell is read too: through
+// `bash -c`, `pwsh -Command` (encoded or not), `cmd /c`, `eval`, `Invoke-Expression`, a here-document, a
+// here-string, or a pipe from `echo`, `printf` or `cat`. A script piped from anything else, a program named
+// by a variable, or a line nested deeper than the guard reads is where its reading stops, and there it
+// asks. What no hook can see into, an alias, a script file or a payload in another language such as
+// `python -c`, is beyond it: the guards are local and can be stepped around, which is why a rule on GitHub
+// is still recommended.
 //
-// THE DENY LIST is the author's earlier plugin's, cross-checked against `git-guardrails-claude-code` in
-// mattpocock/skills, which added `git branch -D`, `git checkout .` and `git restore .`. That list blocks
-// every `git push`; here a push asks instead, because turn-in pushes once, behind your typed OK.
+// THE DENY LIST began as the author's earlier plugin's, cross-checked against `git-guardrails-claude-code`
+// in mattpocock/skills, which added `git branch -D`, `git checkout .` and `git restore .`. That list blocks
+// every `git push`; here a push asks instead, because turn-in pushes once, behind your typed OK. D50 added
+// git's other ways to throw uncommitted work away, every long option under any prefix git accepts (gitcli:
+// an unambiguous prefix stands for the whole option), and recursion judged by its target: a recursive
+// delete is denied whatever `-f` says, unless each target is a throwaway folder named exactly (THROWAWAY)
+// or a single file.
 //
 // THE FACTS FILES themselves, `.claude/xp.md` in any checkout and the clone's `xp/facts.md` in its git
 // folder, ask before every edit, whatever the protected paths say: setup writes them, and a person reviews
@@ -35,319 +46,165 @@
 // folder, `?` one character, `**` any run of folders; a glob without a `/` matches a name at any depth,
 // and one with a `/` matches from the repo's root; a glob also covers everything under a folder it names.
 // Matched without a regular expression, so no glob can make it slow, and without regard to case on Windows
-// and macOS, as their file systems do.
+// and macOS, as their file systems do. A write through the shell is judged as an edit is: a redirection's
+// target, and the files `tee`, `sed -i`, `cp`, `mv`, `dd`, `Set-Content` and their kin write.
 
-import { readFileSync, statSync } from 'node:fs';
+import { lstatSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { isEntryPoint } from '../scripts/entry.mjs';
 import { Absent, Refused, readProjectFacts } from '../scripts/facts.mjs';
+import { MAX_DEPTH, PIPED_GROUP, commandsIn, parse } from './shell.mjs';
 
-const MAX_DEPTH = 8;
+export { commandsIn };
+
+const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 // ---------------------------------------------------------------------------------------------------
-// Reading a command line into the commands it runs
+// Where a call runs
 // ---------------------------------------------------------------------------------------------------
-
-/** The simple commands `line` runs, each as its words with quotes taken off. `dialect`: `bash` or `powershell`. */
-export function commandsIn(line, dialect = 'bash', depth = 0) {
-  const out = [];
-  lex(line, 0, dialect, depth, out, false);
-  return out;
-}
 
 /**
- * Reads `src` from `start`, adding each simple command to `out`, and returns where it stopped: the end,
- * or just past the `)` that closes a `$(` when `inSub` is set.
+ * What the guard knows about a call: the folder it runs in, the platform, the environment, your home and
+ * configuration folders, and the plugin's own folder. `given` overrides any of them, for a test.
  */
-function lex(src, start, dialect, depth, out, inSub) {
-  if (depth > MAX_DEPTH) throw new Error(`the command nests more than ${MAX_DEPTH} levels deep, so the guard can't read it`);
-  const ps = dialect === 'powershell';
-  let words = [];
-  let word = null;
-  let parens = 0;
-  let pending = []; // here-documents opened on this line, read once it ends
-  const endWord = () => {
-    if (word !== null) words.push(word);
-    word = null;
+export function contextFor(payload = {}, given = {}) {
+  const env = given.env ?? process.env;
+  const home = given.home ?? homedir();
+  return {
+    kind: 'context',
+    platform: given.platform ?? process.platform,
+    env,
+    home,
+    cwd: given.cwd ?? (typeof payload?.cwd === 'string' && payload.cwd ? payload.cwd : process.cwd()),
+    pluginRoot: given.pluginRoot ?? PLUGIN_ROOT,
+    configDir: given.configDir ?? (env.CLAUDE_CONFIG_DIR || join(home, '.claude')),
+    dataDir: given.dataDir !== undefined ? given.dataDir : env.CLAUDE_PLUGIN_DATA || null,
   };
-  const endCommand = () => {
-    endWord();
-    if (words.length) out.push(words);
-    words = [];
-  };
-  const add = (s) => {
-    word = (word ?? '') + s;
-  };
-  let i = start;
-  while (i < src.length) {
-    const c = src[i];
-    const next = src[i + 1];
-    if (c === '\n') {
-      endCommand();
-      i = pending.length ? hereDocs(src, i + 1, pending, depth, out) : i + 1;
-      pending = [];
-    } else if (c === ' ' || c === '\t' || c === '\r') {
-      endWord();
-      i++;
-    } else if (c === '#' && word === null) {
-      while (i < src.length && src[i] !== '\n') i++; // a comment, to the end of the line
-    } else if (ps && c === '<' && next === '#') {
-      const end = src.indexOf('#>', i + 2); // a PowerShell block comment
-      i = end === -1 ? src.length : end + 2;
-    } else if (c === ';' || c === '&' || c === '|') {
-      endCommand();
-      i++;
-    } else if (c === '(') {
-      endCommand();
-      parens++;
-      i++;
-    } else if (c === ')') {
-      endCommand();
-      i++;
-      if (parens === 0 && inSub) return i;
-      parens = Math.max(0, parens - 1);
-    } else if ((c === '{' || c === '}') && word === null) {
-      endCommand();
-      i++;
-    } else if (c === '$' && next === '(') {
-      add('$(…)');
-      i = lex(src, i + 2, dialect, depth + 1, out, true);
-    } else if (!ps && c === '`') {
-      add('`…`');
-      i = backticks(src, i + 1, depth, out);
-    } else if (c === "'" || (!ps && c === '$' && next === "'")) {
-      const [text, end] = singleQuoted(src, c === '$' ? i + 2 : i + 1, ps, c === '$');
-      add(text);
-      i = end;
-    } else if (c === '"') {
-      const [text, end] = doubleQuoted(src, i + 1, dialect, depth, out);
-      add(text);
-      i = end;
-    } else if (ps && c === '@' && (next === '"' || next === "'") && word === null && /^[ \t]*\r?\n/.test(src.slice(i + 2, i + 64))) {
-      const close = `\n${next}@`;
-      const end = src.indexOf(close, i + 2);
-      if (next === '"') scanSubstitutions(src.slice(i + 2, end === -1 ? src.length : end), depth, out);
-      add('@"…"@');
-      i = end === -1 ? src.length : end + close.length;
-    } else if (!ps && c === '<' && next === '<' && src[i + 2] !== '<') {
-      endWord();
-      const [doc, end] = hereDocOpener(src, i + 2);
-      pending.push(doc);
-      i = end;
-    } else if (!ps && c === '\\') {
-      if (next !== '\n') add(next ?? '');
-      i += 2; // an escaped character, or a line that continues
-    } else if (ps && c === '`') {
-      if (next !== '\n' && next !== '\r') add(next ?? '');
-      i += next === '\r' && src[i + 2] === '\n' ? 3 : 2;
-    } else {
-      add(c);
-      i++;
-    }
-  }
-  endCommand();
-  if (pending.length) hereDocs(src, src.length, pending, depth, out);
-  return i;
 }
-
-/** A single-quoted string from `i` (just past the quote): [its text, the index past the closing quote]. */
-function singleQuoted(src, i, ps, ansi) {
-  let text = '';
-  for (; i < src.length; i++) {
-    if (ansi && src[i] === '\\') {
-      text += src[++i] ?? '';
-    } else if (src[i] === "'") {
-      if (ps && src[i + 1] === "'") {
-        text += "'";
-        i++;
-      } else {
-        return [text, i + 1];
-      }
-    } else {
-      text += src[i];
-    }
-  }
-  return [text, i];
-}
-
-/** A double-quoted string from `i`, reading the substitutions inside it: [its text, the index past it]. */
-function doubleQuoted(src, i, dialect, depth, out) {
-  const ps = dialect === 'powershell';
-  let text = '';
-  while (i < src.length) {
-    const c = src[i];
-    if (c === '"') {
-      if (ps && src[i + 1] === '"') {
-        text += '"';
-        i += 2;
-        continue;
-      }
-      return [text, i + 1];
-    }
-    if (!ps && c === '\\' && '"\\$`\n'.includes(src[i + 1])) {
-      if (src[i + 1] !== '\n') text += src[i + 1];
-      i += 2;
-    } else if (ps && c === '`') {
-      text += src[i + 1] ?? '';
-      i += 2;
-    } else if (c === '$' && src[i + 1] === '(') {
-      text += '$(…)';
-      i = lex(src, i + 2, dialect, depth + 1, out, true);
-    } else if (!ps && c === '`') {
-      text += '`…`';
-      i = backticks(src, i + 1, depth, out);
-    } else {
-      text += c;
-      i++;
-    }
-  }
-  return [text, i];
-}
-
-/** A backtick substitution from `i`: reads the commands inside it, and returns the index past it. */
-function backticks(src, i, depth, out) {
-  let inner = '';
-  for (; i < src.length; i++) {
-    if (src[i] === '\\' && i + 1 < src.length) inner += src[++i];
-    else if (src[i] === '`') break;
-    else inner += src[i];
-  }
-  lex(inner, 0, 'bash', depth + 1, out, false);
-  return i + 1;
-}
-
-/** The commands inside every `$(...)` of a text that is otherwise data, such as an expandable here-string. */
-function scanSubstitutions(text, depth, out, dialect = 'powershell') {
-  for (let k = 0; k < text.length; k++) {
-    if (text[k] === '$' && text[k + 1] === '(') k = lex(text, k + 2, dialect, depth + 1, out, true) - 1;
-    else if (dialect === 'bash' && text[k] === '`') k = backticks(text, k + 1, depth, out) - 1;
-    else if (dialect === 'bash' && text[k] === '\\') k++;
-  }
-}
-
-/** A here-document's opener after `<<`: [{ delimiter, strip, quoted }, the index past it]. */
-function hereDocOpener(src, i) {
-  let strip = false;
-  if (src[i] === '-') {
-    strip = true;
-    i++;
-  }
-  while (src[i] === ' ' || src[i] === '\t') i++;
-  let delimiter = '';
-  let quoted = false;
-  while (i < src.length && !/[\s;&|()<>]/.test(src[i])) {
-    const q = src[i];
-    if (q === "'" || q === '"') {
-      quoted = true;
-      const end = src.indexOf(q, i + 1);
-      delimiter += src.slice(i + 1, end === -1 ? src.length : end);
-      i = end === -1 ? src.length : end + 1;
-    } else if (q === '\\') {
-      quoted = true;
-      delimiter += src[i + 1] ?? '';
-      i += 2;
-    } else {
-      delimiter += q;
-      i++;
-    }
-  }
-  return [{ delimiter, strip, quoted }, i];
-}
-
-/**
- * The bodies of the here-documents opened on the line that just ended, from `i`. A body is data, not
- * commands; only an unquoted one runs the substitutions inside it. Returns the index past the last body.
- */
-function hereDocs(src, i, docs, depth, out) {
-  for (const doc of docs) {
-    while (i < src.length) {
-      let end = src.indexOf('\n', i);
-      if (end === -1) end = src.length;
-      const line = src.slice(i, end).replace(/\r$/, '');
-      i = end + 1;
-      if ((doc.strip ? line.replace(/^\t+/, '') : line) === doc.delimiter) break;
-      if (!doc.quoted) scanSubstitutions(line, depth, out, 'bash');
-    }
-  }
-  return Math.min(i, src.length);
-}
+const contextOf = (given) => (given?.kind === 'context' ? given : contextFor({}, typeof given === 'string' ? { platform: given } : given ?? {}));
+const nocaseOf = (ctx) => ctx.platform === 'win32' || ctx.platform === 'darwin';
 
 // ---------------------------------------------------------------------------------------------------
-// Judging each command
+// The answers
 // ---------------------------------------------------------------------------------------------------
 
 const RULE4 = 'Rule 4: destructive commands are denied in every class. If it is really meant, only the user can run it, in a terminal.';
 const denied = (what) => ({ decision: 'deny', reason: `xp's guard denies ${what}. ${RULE4}` });
 const ASK_PUSH = { decision: 'ask', reason: 'xp asks before every push: the push waits for your typed OK (rule 1).' };
 const ASK_MERGE = { decision: 'ask', reason: 'xp asks before a pull request is merged: a person merges (rule 1).' };
+const ONTO_BASE = {
+  decision: 'deny',
+  reason: "xp's guard denies a push from another branch onto the base branch: it lands the work there without a pull request (rule 3). If it is really meant, only the user can run it, in a terminal.",
+};
+const atLimit = (why) => ({ decision: 'ask', reason: `xp's guard can't read this command to the end (${why}), so it asks rather than let it pass unchecked.` });
+
+/** Folders a recursive delete may take by name: each is rebuilt by a tool, and holds no work of anyone's. */
+export const THROWAWAY = Object.freeze(['node_modules', 'dist', 'build', 'coverage', '.cache', '__pycache__', '.pytest_cache', '.next']);
+const TREE = `a recursive delete, which deletes a whole tree for good: only a throwaway folder named exactly (${THROWAWAY.join(', ')}) or a single file passes`;
+const FIND_FILTERS = "what find's tests will match, and it deletes each match";
+
+// ---------------------------------------------------------------------------------------------------
+// Words, variables and paths
+// ---------------------------------------------------------------------------------------------------
 
 /** A program's name as typed, in any folder, in any case, without a Windows extension. */
 const programName = (w) => w.split(/[\\/]/).pop().toLowerCase().replace(/\.(?:exe|cmd|bat|com)$/, '');
 
-/** Commands that run the command after their own options, and those options that take a value. */
-const WRAPPERS = {
-  sudo: ['-u', '-g', '-h', '-p', '-C', '-D', '-r', '-t', '-U', '-T'],
-  doas: ['-u', '-C'],
-  env: ['-u', '-C', '-S', '--unset', '--chdir', '--split-string'],
-  command: [],
-  builtin: [],
-  exec: ['-a'],
-  nohup: [],
-  time: ['-f', '-o'],
-  nice: ['-n'],
-  timeout: ['-s', '-k', '--signal', '--kill-after'],
-  xargs: ['-n', '-I', '-i', '-d', '-a', '-E', '-e', '-L', '-l', '-P', '-s'],
-  stdbuf: ['-i', '-o', '-e'],
-};
+/** Whether `word` stands for the long option `full`: git, coreutils and PowerShell take any prefix that is unambiguous. */
+const isPrefix = (word, full, min = 3) => word.length >= min && full.startsWith(word);
 
-/** The command a wrapper runs: its words after the wrapper's options (and env's assignments, timeout's duration). */
-function unwrap(prog, args) {
-  let i = 0;
-  while (i < args.length && ((args[i].startsWith('-') && args[i] !== '-') || (prog === 'env' && /^[A-Za-z_]\w*=/.test(args[i])))) {
-    i += WRAPPERS[prog].includes(args[i]) ? 2 : 1;
-  }
-  if (prog === 'timeout') i++; // the duration
-  return args.slice(i);
-}
+const UNKNOWN = '\u0000';
 
-/** The script a shell is handed to run, or null when it runs a file or nothing this guard can read. */
-function shellScript(prog, args) {
-  if (prog === 'cmd') {
-    const at = args.findIndex((a) => /^\/[ck]$/i.test(a));
-    return at === -1 ? null : { dialect: 'bash', script: args.slice(at + 1).join(' ') };
-  }
-  if (prog === 'pwsh' || prog === 'powershell') {
-    for (let i = 0; i < args.length; i++) {
-      const a = args[i];
-      if (/^-(?:c|co|com|comm|comma|comman|command)$/i.test(a)) return { dialect: 'powershell', script: args.slice(i + 1).join(' ') };
-      if (/^-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)$/i.test(a)) {
-        return { dialect: 'powershell', script: Buffer.from(args[i + 1] ?? '', 'base64').toString('utf16le') };
-      }
-      if (/^-(?:f|fi|fil|file)$/i.test(a)) return null;
-      if (/^-(?:ex|ep|exe|exec|execu|execut|executi|executio|execution|executionp|executionpo|executionpol|executionpoli|executionpolic|executionpolicy|w|wi|win|windowstyle|wd|workingdirectory|config|configurationname|o|of|outputformat|if|inputformat|settingsfile|custompipename|v|version)$/i.test(a)) {
-        i++;
-        continue;
-      }
-      if (a.startsWith('-')) continue;
-      return /\.ps1$/i.test(a) ? null : { dialect: 'powershell', script: args.slice(i).join(' ') };
-    }
-    return null;
-  }
-  let runsScript = false;
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i];
-    if (/^[-+]O?o$/.test(a) || a === '--rcfile' || a === '--init-file') {
-      i++;
-    } else if (/^-[A-Za-z]+$/.test(a)) {
-      if (a.includes('c')) runsScript = true;
-    } else if (!a.startsWith('-') && !a.startsWith('+')) {
-      return runsScript ? { dialect: 'bash', script: a } : null;
-    }
-  }
+/** A variable's value as the line set it or the guard knows it; null when it can't be known. */
+function lookup(name, scope, ctx, ps) {
+  const key = ps ? name.toLowerCase() : name;
+  if (Object.hasOwn(scope.vars, key)) return scope.vars[key];
+  const upper = name.toUpperCase();
+  if (upper === 'HOME' || upper === 'USERPROFILE') return ctx.home;
+  if (upper === 'PWD') return scope.cwd;
+  if (upper === 'CLAUDE_CONFIG_DIR') return ctx.env.CLAUDE_CONFIG_DIR ?? '';
   return null;
 }
-const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'ash', 'mksh', 'pwsh', 'powershell', 'cmd']);
+
+/** A word with what the line set and what the guard knows put in: `{ text, open }`, `open` where a part couldn't be known. */
+function expand(word, scope, ctx, dialect) {
+  const ps = dialect === 'powershell';
+  const value = (name) => lookup(name, scope, ctx, ps) ?? UNKNOWN;
+  let text = word.replace(/\$\(\(…\)\)|\$\(…\)|`…`|[<>]\(…\)|@?\(…\)|@"…"@/g, UNKNOWN);
+  if (ps) {
+    text = text.replace(/\$\{env:(\w+)\}|\$env:(\w+)|\$\{(\w+)\}|\$(\w+)/gi, (m, a, b, c, d) => value(a ?? b ?? c ?? d));
+  } else if (dialect === 'cmd') {
+    text = text.replace(/%(\w+)%/g, (m, a) => value(a));
+  } else {
+    // `${NAME:-word}` is the word when NAME is unset or empty; any other `${...}` form, and a positional or
+    // special parameter (`$1`, `$@`, `$?`), can't be known
+    text = text.replace(/\$\{(\w+):?-([^}]*)\}|\$\{(\w+)\}|\$([A-Za-z_]\w*)/g, (m, a, dflt, b, c) => (a ? lookup(a, scope, ctx, false) || expand(dflt, scope, ctx, dialect).text : value(b ?? c)));
+    text = text.replace(/\$\{[^}]*\}|\$[\d@*#?$!-]/g, UNKNOWN);
+  }
+  if (text === '~' || /^~[\\/]/.test(text)) text = ctx.home + text.slice(1);
+  return { text, open: text.includes(UNKNOWN) };
+}
+
+/** A path written for the shell, as this machine names it: on Windows, Git Bash's drive folder at the root is that drive. */
+function nativePath(text, ctx) {
+  return ctx.platform === 'win32' && /^\/[A-Za-z](?:\/|$)/.test(text) ? `${text[1]}:${text.slice(2) || '/'}` : text;
+}
+
+/**
+ * Where a word points: `{ abs, glob }` once it is known, or `{ open, tail }` where a variable, a
+ * substitution or an unknown folder hides where it starts, `tail` the names after that.
+ */
+function pathOf(word, scope, ctx, dialect) {
+  const { text, open } = expand(word, scope, ctx, dialect);
+  if (!text) return null;
+  const names = (s) => s.split(/[\\/]+/).filter(Boolean);
+  if (open) return { open: true, tail: names(text.slice(text.lastIndexOf(UNKNOWN) + 1)) };
+  const native = nativePath(text, ctx);
+  if (!isAbsolute(native) && !scope.cwd) return { open: true, tail: names(native) };
+  return { abs: isAbsolute(native) ? resolve(native) : resolve(scope.cwd, native), glob: /[*?[]/.test(text) || (dialect !== 'powershell' && /\{[^}]*,[^}]*\}/.test(text)) };
+}
+
+/** A folder change's target, from `scope`'s folder: null where it can't be known. */
+function folderFrom(scope, word, ctx, dialect) {
+  if (word === undefined) return ctx.home;
+  if (word === '-') return null;
+  const p = pathOf(word, scope, ctx, dialect);
+  return p && !p.open ? p.abs : null;
+}
+
+/**
+ * Whether `word` names a throwaway folder exactly: no `..` and no variable in it, and a last name on
+ * THROWAWAY, plain. A glob may pick the folders above (`packages/*\/node_modules`): each match is still one.
+ */
+function throwaway(word, ctx) {
+  if (!word || word.startsWith('-') || /[{}$`\0]/.test(word)) return false;
+  let w = word.replace(/[\\/]+/g, '/').replace(/^(?:[A-Za-z]:)?\/|^~\//, '');
+  w = w.replace(/^(?:\.\/)+/, '').replace(/\/+$/, '');
+  const names = w.split('/');
+  if (names.some((n) => n === '' || n === '.' || n === '..' || n === '~') || /[*?[\]]/.test(names.at(-1))) return false;
+  const last = nocaseOf(ctx) ? names.at(-1).toLowerCase() : names.at(-1);
+  return THROWAWAY.includes(last);
+}
+
+/** Whether `word` names one existing file, which a recursive delete removes as a plain one does. */
+function singleFile(word, scope, ctx, dialect, links) {
+  if (/[\\/]$/.test(word)) return false;
+  const p = pathOf(word, scope, ctx, dialect);
+  if (!p || p.open || p.glob) return false;
+  try {
+    const st = lstatSync(p.abs);
+    return st.isFile() || (links && st.isSymbolicLink());
+  } catch {
+    return false;
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Options
+// ---------------------------------------------------------------------------------------------------
 
 /**
  * A command's options and operands, read the way git and coreutils read them: `takes` names the short
@@ -368,7 +225,7 @@ function scan(args, takes = { short: '', long: [] }, attached = '') {
       const eq = a.indexOf('=');
       const name = eq === -1 ? a : a.slice(0, eq);
       longs.add(name);
-      if (eq === -1 && takes.long.includes(name)) i++;
+      if (eq === -1 && takes.long.some((l) => isPrefix(name, l))) i++;
     } else if (a.startsWith('-') && a.length > 1) {
       for (let k = 1; k < a.length; k++) {
         shorts.add(a[k]);
@@ -385,110 +242,394 @@ function scan(args, takes = { short: '', long: [] }, attached = '') {
   return { shorts, longs, operands };
 }
 
-const GIT_GLOBAL_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--super-prefix']);
-const COMMIT_VALUES = { short: 'mFCct', long: ['--message', '--file', '--reuse-message', '--reedit-message', '--fixup', '--squash', '--author', '--date', '--template', '--trailer', '--cleanup'] };
-/** A pathspec that names the whole tree, so restoring it throws away every uncommitted change. */
-const wholeTree = (p) => ['.', './', ':/', ':/.', ':(top)', '*', ':/*'].includes(p);
+/** Whether a scanned command has an option: a letter among its short ones, or a long one by any prefix. */
+const has = (o, ...names) => names.some((n) => (n.startsWith('--') ? [...o.longs].some((w) => isPrefix(w, n)) : o.shorts.has(n)));
 
-function gitRules(args) {
+/** The value of a short or long option, joined (`-tdir`, `--target=dir`) or as the next word. */
+function optionValue(args, short, long) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--') break;
+    if (short && !a.startsWith('--') && new RegExp(`^-[A-Za-z]*${short}$`).test(a)) return args[i + 1] ?? null; // `-sSLo file`
+    if (short && !a.startsWith('--') && new RegExp(`^-[A-Za-z]*${short}.`).test(a)) return a.slice(a.indexOf(short) + 1); // `-ofile`
+    if (long && a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const name = eq === -1 ? a : a.slice(0, eq);
+      if (isPrefix(name, long)) return eq === -1 ? args[i + 1] ?? null : a.slice(eq + 1);
+    }
+  }
+  return null;
+}
+
+/** A wrapper's options skipped: `values` the letters that take a value, `optional` those whose value is the rest of their cluster. */
+function skipOptions(args, { values = '', optional = '', long = [], assignments = false } = {}) {
   let i = 0;
-  while (i < args.length && args[i].startsWith('-')) i += GIT_GLOBAL_VALUE.has(args[i]) ? 2 : 1;
-  const sub = args[i];
-  const rest = args.slice(i + 1);
-  const found = [];
-  if (sub === 'push') {
-    const o = scan(rest, { short: 'o', long: ['--repo', '--push-option', '--receive-pack', '--exec'] });
-    if (o.shorts.has('f') || ['--force', '--force-with-lease', '--force-if-includes'].some((l) => o.longs.has(l)) || o.operands.some((r) => r.startsWith('+'))) {
-      found.push(denied('a force push, in any of its spellings'));
+  while (i < args.length) {
+    const a = args[i];
+    if (a === '--') return args.slice(i + 1);
+    if (assignments && /^[A-Za-z_]\w*=/.test(a)) {
+      i++;
+      continue;
     }
-    if (o.longs.has('--mirror')) found.push(denied('git push --mirror, which overwrites and deletes branches on the remote'));
-    if (o.longs.has('--no-verify')) found.push(denied("git push --no-verify, which skips git's hooks"));
-    found.push(ASK_PUSH);
-  } else if (sub === 'commit') {
-    const o = scan(rest, COMMIT_VALUES, 'Su');
-    if (o.shorts.has('n') || o.longs.has('--no-verify')) found.push(denied("git commit --no-verify (or -n), which skips git's hooks"));
-  } else if (sub === 'reset') {
-    if (scan(rest).longs.has('--hard')) found.push(denied('git reset --hard, which throws away uncommitted work'));
-  } else if (sub === 'clean') {
-    const o = scan(rest, { short: 'e', long: ['--exclude'] });
-    if (o.shorts.has('f') || o.longs.has('--force')) found.push(denied('git clean -f, which deletes untracked files for good'));
-  } else if (sub === 'branch') {
-    const o = scan(rest, { short: 'u', long: ['--set-upstream-to'] });
-    const force = o.shorts.has('f') || o.longs.has('--force');
-    if (o.shorts.has('D') || ((o.shorts.has('d') || o.longs.has('--delete')) && force)) {
-      found.push(denied('git branch -D, which deletes a branch whether or not it was merged'));
+    if (!a.startsWith('-') || a === '-') break;
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      i += eq === -1 && long.some((l) => isPrefix(a, l)) ? 2 : 1;
+      continue;
     }
-  } else if (sub === 'checkout') {
-    if (scan(rest, { short: 'bB', long: ['--orphan'] }).operands.some(wholeTree)) found.push(denied('git checkout ., which throws away every uncommitted change'));
-  } else if (sub === 'restore') {
-    const o = scan(rest, { short: 's', long: ['--source'] });
-    const staged = o.shorts.has('S') || o.longs.has('--staged');
-    const worktree = o.shorts.has('W') || o.longs.has('--worktree');
-    if ((worktree || !staged) && o.operands.some(wholeTree)) found.push(denied('git restore ., which throws away every uncommitted change'));
-  } else if (sub !== undefined) {
-    if (scan(rest, { short: 'm', long: ['--message'] }).longs.has('--no-verify')) found.push(denied(`git ${sub} --no-verify, which skips git's hooks`));
+    let width = 1;
+    for (let k = 1; k < a.length; k++) {
+      if (values.includes(a[k])) {
+        if (k === a.length - 1) width = 2;
+        break;
+      }
+      if (optional.includes(a[k])) break;
+    }
+    i += width;
   }
-  return found;
+  return args.slice(i);
 }
 
-function ghRules(args) {
-  if (args[0] === 'pr' && args[1] === 'merge') return [ASK_MERGE];
-  if (args[0] === 'api' && args.some((a) => /(?:^|\/)pulls\/\d+\/merge(?:$|\?)/.test(a))) return [ASK_MERGE];
-  return [];
-}
+// ---------------------------------------------------------------------------------------------------
+// Commands that run the command after their own options
+// ---------------------------------------------------------------------------------------------------
 
-const REMOVE_ITEM = new Set(['remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir']);
-
-function removeRules(prog, args, dialect) {
-  if (prog === 'rm') {
-    const o = scan(args);
-    const recursive = o.shorts.has('r') || o.shorts.has('R') || o.longs.has('--recursive');
-    if (recursive && (o.shorts.has('f') || o.longs.has('--force'))) return [denied('rm -rf, which deletes a whole tree for good')];
-  }
-  if (prog === 'remove-item' || (dialect === 'powershell' && REMOVE_ITEM.has(prog))) {
-    // PowerShell takes any unambiguous prefix of a parameter's name: -r for -Recurse, -fo for -Force.
-    const recurse = args.some((a) => /^-r(?:e(?:c(?:u(?:r(?:s(?:e)?)?)?)?)?)?(?::\$true)?$/i.test(a));
-    const force = args.some((a) => /^-fo(?:r(?:c(?:e)?)?)?(?::\$true)?$/i.test(a));
-    if (recurse && force) return [denied('Remove-Item -Recurse -Force, which deletes a whole tree for good')];
-  }
-  return [];
-}
-
-/** What each command in a line calls for: a list of deny and ask answers, empty when it calls for none. */
-export function judge(line, dialect = 'bash', depth = 0) {
-  if (depth > MAX_DEPTH) throw new Error(`the command nests more than ${MAX_DEPTH} levels deep, so the guard can't read it`);
-  const found = [];
-  for (let words of commandsIn(line, dialect, depth)) {
-    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words = words.slice(1); // VAR=value before a command
-    while (words.length && Object.hasOwn(WRAPPERS, programName(words[0]))) words = unwrap(programName(words[0]), words.slice(1));
-    if (!words.length) continue;
-    const prog = programName(words[0]);
-    const args = words.slice(1);
-    if (SHELLS.has(prog)) {
-      const inner = shellScript(prog, args);
-      if (inner) found.push(...judge(inner.script, inner.dialect, depth + 1));
-    } else if (prog === 'eval' || prog === 'invoke-expression' || prog === 'iex') {
-      found.push(...judge(args.join(' '), prog === 'eval' ? 'bash' : 'powershell', depth + 1));
-    } else if (prog === 'git') {
-      found.push(...gitRules(args));
-    } else if (prog === 'gh') {
-      found.push(...ghRules(args));
+/** `env`: its assignments and options, and `-S`, whose string is split into the words that follow. */
+function envWrapper(args) {
+  const words = [...args];
+  let i = 0;
+  while (i < words.length) {
+    const a = words[i];
+    if (a === '--') {
+      i++;
+      break;
+    }
+    if (/^[A-Za-z_]\w*=/.test(a)) {
+      i++;
+      continue;
+    }
+    if (!a.startsWith('-') || a === '-') break;
+    let split = null;
+    let width = 1;
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      const name = eq === -1 ? a : a.slice(0, eq);
+      if (isPrefix(name, '--split-string')) {
+        split = eq === -1 ? words[i + 1] ?? '' : a.slice(eq + 1);
+        width = eq === -1 ? 2 : 1;
+      } else if (eq === -1 && ['--unset', '--chdir'].some((l) => isPrefix(name, l))) {
+        width = 2;
+      }
     } else {
-      found.push(...removeRules(prog, args, dialect));
+      for (let k = 1; k < a.length; k++) {
+        if (a[k] === 'S') {
+          split = k === a.length - 1 ? words[i + 1] ?? '' : a.slice(k + 1);
+          width = k === a.length - 1 ? 2 : 1;
+          break;
+        }
+        if ('uC'.includes(a[k])) {
+          if (k === a.length - 1) width = 2;
+          break;
+        }
+      }
     }
+    if (split !== null) {
+      words.splice(i, width, ...(parse(split).commands[0]?.words ?? []));
+      continue; // the split words are env's own again, options and all
+    }
+    i += width;
   }
-  return found;
+  return { words: words.slice(i) };
 }
 
-/** The answer for a shell command: the first deny, else the first ask, else null. */
-export function decideCommand(command, dialect = 'bash') {
-  const found = judge(command, dialect);
-  return found.find((f) => f.decision === 'deny') ?? found.find((f) => f.decision === 'ask') ?? null;
+/** `su -c` and `runuser -c` hand a script to a shell; without one they start a shell to type into. */
+function suWrapper(args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('--command=')) return { script: a.slice(10) };
+    if (isPrefix(a, '--command') || /^-[A-Za-z]*c$/.test(a)) return { script: args[i + 1] ?? '' };
+  }
+  return { words: [] };
 }
 
+/** `runuser -u <user> [--] <command>` runs the command itself; with `-c`, or with no `-u`, it is `su`. */
+function runuserWrapper(args) {
+  const shell = suWrapper(args);
+  if (shell.script !== undefined || !args.some((a) => /^-[A-Za-z]*u/.test(a) || isPrefix(a, '--user'))) return shell;
+  return { words: skipOptions(args, { values: 'ugGsw', long: ['--user', '--group', '--supp-group', '--shell', '--whitelist-environment'] }) };
+}
+
+/** `flock [options] <file> <command>`, or `flock [options] <file> -c <script>`. */
+function flockWrapper(args) {
+  const after = skipOptions(args, { values: 'wE', long: ['--timeout', '--conflict-exit-code'] }).slice(1);
+  if (after[0] === '-c' || isPrefix(after[0] ?? '', '--command')) return { script: after[1] ?? '' };
+  return { words: after };
+}
+
+/** `watch`: its words joined and run by `sh -c`, unless `-x` runs them as they are. */
+function watchWrapper(args) {
+  const rest = skipOptions(args, { values: 'n', long: ['--interval'] });
+  const direct = args.slice(0, args.length - rest.length).some((a) => isPrefix(a, '--exec') || /^-[A-Za-z]*x/.test(a));
+  return direct ? { words: rest } : { script: rest.join(' ') };
+}
+
+/** A package named with its version, `rimraf@5` or `@scope/name@1.2`, by its name alone. */
+const unversioned = (words) => (words.length ? [words[0].replace(/^(@?[^@]+)@[^/]*$/, '$1').replace(/==.*$/, ''), ...words.slice(1)] : words);
+
+/** `npx <package> <args>`, or `npx -c <script>`. */
+function npxWrapper(args) {
+  for (let i = 0; i < args.length; i++) if (args[i] === '-c' || isPrefix(args[i], '--call')) return { script: args[i + 1] ?? '' };
+  return { words: unversioned(skipOptions(args, { values: 'p', long: ['--package'] })) };
+}
+
+/** A package manager's own runner: `pnpm exec`, `pnpm dlx`, `yarn dlx`, `npm exec --`, `bun x`, `uv run`; anything else runs no command of yours. */
+const runner = (subs, values = '', long = []) => (args) => (subs.includes(args[0]) ? { words: unversioned(skipOptions(args.slice(1), { values, long })) } : null);
+
+/** `wsl [options] <command>`: the command line goes to the distribution's shell, unless `-e` runs it as it is. */
+function wslWrapper(args) {
+  const rest = skipOptions(args, { values: 'du', long: ['--distribution', '--user', '--cd', '--shell-type'] });
+  const direct = args.slice(0, args.length - rest.length).some((a) => a === '-e' || isPrefix(a, '--exec'));
+  return direct ? { words: rest } : { script: rest.join(' ') };
+}
+
+/** PowerShell's `Start-Process [-FilePath] <program> [[-ArgumentList] <args>]`. */
+function startProcessWrapper(args) {
+  let file = null;
+  let list = null;
+  const positional = [];
+  for (let i = 0; i < args.length; i++) {
+    const m = /^-([A-Za-z]+)(?::(.*))?$/.exec(args[i]);
+    if (!m) {
+      positional.push(args[i]);
+      continue;
+    }
+    const name = m[1].toLowerCase();
+    const value = () => m[2] ?? args[++i] ?? '';
+    if (isPrefix(name, 'filepath', 2) || name === 'path') file = value();
+    else if (isPrefix(name, 'argumentlist', 1) || name === 'args') list = value();
+    else if (!['passthru', 'wait', 'nonewwindow', 'usenewenvironment', 'loaduserprofile'].some((s) => isPrefix(name, s, 2))) value();
+  }
+  file ??= positional.shift() ?? null;
+  list ??= positional.join(' ');
+  if (/\(…\)/.test(`${file} ${list}`)) return { limit: 'the program or the arguments Start-Process gets, built by an expression' };
+  return { words: file ? [file, ...String(list).split(/[\s,]+/).filter(Boolean)] : [] };
+}
+
+const WRAPPERS = {
+  sudo: (a) => ({ words: skipOptions(a, { values: 'ugphCDrtUTR', long: ['--user', '--group', '--host', '--prompt', '--close-from', '--chdir', '--role', '--type', '--other-user', '--command-timeout', '--chroot'] }) }),
+  doas: (a) => ({ words: skipOptions(a, { values: 'uC' }) }),
+  env: envWrapper,
+  command: (a) => ({ words: skipOptions(a) }),
+  builtin: (a) => ({ words: a }),
+  exec: (a) => ({ words: skipOptions(a, { values: 'a' }) }),
+  nohup: (a) => ({ words: skipOptions(a) }),
+  setsid: (a) => ({ words: skipOptions(a) }),
+  unbuffer: (a) => ({ words: skipOptions(a) }),
+  caffeinate: (a) => ({ words: skipOptions(a, { values: 'tw' }) }),
+  time: (a) => ({ words: skipOptions(a, { values: 'fo', long: ['--format', '--output'] }) }),
+  nice: (a) => ({ words: skipOptions(a, { values: 'n', long: ['--adjustment'] }) }),
+  ionice: (a) => ({ words: skipOptions(a, { values: 'cnpPu', long: ['--class', '--classdata', '--pid', '--pgid', '--uid'] }) }),
+  timeout: (a) => ({ words: skipOptions(a, { values: 'sk', long: ['--signal', '--kill-after'] }).slice(1) }), // and the duration
+  stdbuf: (a) => ({ words: skipOptions(a, { values: 'ioe', long: ['--input', '--output', '--error'] }) }),
+  xargs: (a) => ({ words: skipOptions(a, { values: 'nIdaELPs', optional: 'iel', long: ['--max-args', '--replace', '--delimiter', '--arg-file', '--eof', '--max-lines', '--max-procs', '--max-chars', '--process-slot-var'] }) }),
+  busybox: (a) => ({ words: a }),
+  su: suWrapper,
+  runuser: runuserWrapper,
+  flock: flockWrapper,
+  watch: watchWrapper,
+  npx: npxWrapper,
+  pnpx: npxWrapper,
+  bunx: npxWrapper,
+  uvx: npxWrapper,
+  pnpm: runner(['exec', 'dlx', 'x']),
+  yarn: runner(['exec', 'dlx']),
+  npm: runner(['exec', 'x'], 'p', ['--package']),
+  bun: runner(['x']),
+  uv: runner(['run'], '', ['--with', '--python', '--project', '--directory', '--env-file', '--package', '--extra', '--group', '--index']),
+  'cross-env': (a) => ({ words: skipOptions(a, { assignments: true }) }),
+  'cross-env-shell': (a) => ({ script: a.filter((w) => !/^[A-Za-z_]\w*=/.test(w)).join(' ') }),
+  shx: (a) => ({ words: skipOptions(a) }),
+  coproc: (a) => ({ words: a }),
+  wsl: wslWrapper,
+};
+const PS_WRAPPERS = { 'start-process': startProcessWrapper, saps: startProcessWrapper, start: startProcessWrapper };
+const wrapperOf = (prog, dialect) => (Object.hasOwn(WRAPPERS, prog) ? WRAPPERS[prog] : dialect === 'powershell' && Object.hasOwn(PS_WRAPPERS, prog) ? PS_WRAPPERS[prog] : null);
+
 // ---------------------------------------------------------------------------------------------------
-// Edits inside protected paths
+// Shells, and the scripts they are handed
 // ---------------------------------------------------------------------------------------------------
+
+const SH = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh', 'ash', 'mksh', 'fish']);
+const PWSH = new Set(['pwsh', 'powershell']);
+
+/**
+ * What a bash-like shell runs: `{ script }` handed by `-c` (in a cluster too, past the values `-o` and `-O`
+ * take, as bash reads `-oc pipefail "..."`), `{ file }`, or `{ stdin }`.
+ */
+function shInvocation(args) {
+  let script = false;
+  let stdin = false;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '--' || a === '-') {
+      const operand = args[i + 1];
+      return script ? { script: operand ?? '' } : operand === undefined || stdin ? { stdin: true } : { file: operand };
+    }
+    if (/^[-+][A-Za-z]+$/.test(a)) {
+      for (const ch of a.slice(1)) {
+        if (ch === 'c') script = true;
+        else if (ch === 's') stdin = true;
+        else if (ch === 'o' || ch === 'O') i++; // the option's name
+      }
+      continue;
+    }
+    if (a === '--rcfile' || a === '--init-file') {
+      i++;
+      continue;
+    }
+    if (a.startsWith('--')) continue;
+    if (script) return { script: a };
+    return stdin ? { stdin: true } : { file: a };
+  }
+  return script ? { script: '' } : { stdin: true };
+}
+
+/** What PowerShell runs: `-Command` (by any prefix, `-` for standard input), `-EncodedCommand`, `-File`, or a script given bare. */
+function pwshInvocation(args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (/^-(?:c|co|com|comm|comma|comman|command)$/i.test(a)) {
+      const rest = args.slice(i + 1);
+      return rest.length === 1 && rest[0] === '-' ? { stdin: true } : { script: rest.join(' ') };
+    }
+    if (/^-(?:e|ec|en|enc|enco|encod|encode|encoded|encodedc|encodedco|encodedcom|encodedcomm|encodedcomma|encodedcomman|encodedcommand)$/i.test(a)) {
+      return { script: Buffer.from(args[i + 1] ?? '', 'base64').toString('utf16le') };
+    }
+    if (/^-(?:f|fi|fil|file)$/i.test(a)) return args[i + 1] === '-' ? { stdin: true } : { file: args[i + 1] };
+    if (/^-(?:ex|ep|exe|exec|execu|execut|executi|executio|execution|executionp|executionpo|executionpol|executionpoli|executionpolic|executionpolicy|w|wi|win|windowstyle|wd|workingdirectory|config|configurationname|o|of|outputformat|if|inputformat|settingsfile|custompipename|v|version)$/i.test(a)) {
+      i++;
+      continue;
+    }
+    if (a === '-') return { stdin: true };
+    if (a.startsWith('-')) continue;
+    return /\.ps1$/i.test(a) ? { file: a } : { script: args.slice(i).join(' ') };
+  }
+  return { stdin: true };
+}
+
+/** What `cmd` runs: the script after `/c`, `/k` or `/r` (`//c` from Git Bash, which rewrites a lone `/c`), else what its standard input brings. */
+function cmdInvocation(args) {
+  const at = args.findIndex((a) => /^\/\/?[ckr]$/i.test(a));
+  return at === -1 ? { stdin: true } : { script: args.slice(at + 1).join(' ') };
+}
+
+/** The escapes `printf` and `echo -e` turn into characters: `\n`, `\t`, `\\`, octal `\055` and hex `\x2d`. */
+const printEscapes = (s) =>
+  s.replace(/\\(?:x([0-9a-fA-F]{1,2})|0?([0-7]{1,3})|(.))/g, (m, hex, oct, c) =>
+    hex ? String.fromCharCode(parseInt(hex, 16)) : oct ? String.fromCharCode(parseInt(oct, 8)) : { n: '\n', t: '\t', r: '\r', '\\': '\\' }[c] ?? m,
+  );
+
+/** What a process substitution's commands print, where the guard can know it; null otherwise. */
+function procOutput(cmd, dialect) {
+  if (cmd.procs.length !== 1) return null;
+  return outputOf(cmd.procs[0].at(-1), dialect);
+}
+
+/** What a command's own output is, where the guard can know it without running anything; null otherwise. */
+function outputOf(up, dialect) {
+  const ps = dialect === 'powershell';
+  if (!up?.words?.length) return null;
+  if (ps && up.words.length === 1 && up.literals.length === 1) return up.literals[0];
+  if (ps && up.words.length === 1 && up.quoted[0] && up.sep !== '&') return up.words[0]; // a string, not a program
+  const prog = programName(up.words[0]);
+  const args = up.words.slice(1);
+  if (prog === 'echo' || (ps && (prog === 'write-output' || prog === 'write'))) {
+    let k = 0;
+    let escapes = false;
+    if (!ps) {
+      for (; k < args.length && /^-[neE]+$/.test(args[k]); k++) escapes = /e[^E]*$/.test(args[k]);
+    }
+    const text = args.slice(k).join(ps ? '\n' : ' ');
+    return escapes ? printEscapes(text) : text;
+  }
+  if (!ps && prog === 'printf') {
+    const rest = args[0] === '--' ? args.slice(1) : args;
+    const [format = '', ...values] = rest;
+    let n = 0;
+    return printEscapes(format.replace(/%[-+ #0-9.]*[a-zA-Z%]/g, (m) => (m === '%%' ? '%' : m.endsWith('b') ? printEscapes(values[n++] ?? '') : values[n++] ?? '')));
+  }
+  if (prog === 'cat' && !args.length) return stdinOf(up, dialect)?.text ?? null;
+  return null;
+}
+
+/** A command's standard input: `{ text }`, `{ why }` where it comes from somewhere the guard can't read, or null for none or a file. */
+function stdinOf(cmd, dialect) {
+  for (const r of [...cmd.redirects].reverse()) {
+    if (r.fd !== null && r.fd !== '0') continue;
+    if (r.op === '<<') return { text: r.doc.body };
+    if (r.op === '<<<') return { text: r.target ?? '' };
+    if ((r.op === '<' || r.op === '<>') && /^[<>]\(…\)$/.test(r.target ?? '')) {
+      const text = procOutput(cmd, dialect); // `bash < <(echo ...)`: what the process substitution prints
+      return text === null ? { why: "a script read from a process substitution whose output it can't know" } : { text };
+    }
+    if (r.op === '<' || r.op === '<>') return null; // a script file, beyond the guard as `bash script.sh` is
+  }
+  if (!cmd.upstream) return null;
+  if (cmd.upstream === PIPED_GROUP) return { why: 'a script piped into a shell from a group of commands' };
+  const text = outputOf(cmd.upstream, dialect);
+  return text === null ? { why: "a script piped into a shell from a command whose output it can't know" } : { text };
+}
+
+/** The script a shell reads from its standard input, judged as commands; at the guard's limit, an ask. */
+function fromStdin(cmd, lineDialect, shellDialect, ctx, depth, scope) {
+  const input = stdinOf(cmd, lineDialect);
+  if (!input) return [];
+  if (input.why) return [atLimit(input.why)];
+  return judge(input.text, shellDialect, ctx, depth + 1, inner(scope));
+}
+
+/** The script a shell runs from a process substitution, `bash <(echo ...)`, judged as commands; from a download, an ask. */
+function fromProc(cmd, lineDialect, shellDialect, ctx, depth, scope) {
+  const text = procOutput(cmd, lineDialect);
+  if (text === null) return [atLimit("a script run from a process substitution whose output it can't know")];
+  return judge(text, shellDialect, ctx, depth + 1, inner(scope));
+}
+
+const inner = (scope) => ({ cwd: scope.cwd, vars: { ...scope.vars } });
+
+// ---------------------------------------------------------------------------------------------------
+// git, gh
+// ---------------------------------------------------------------------------------------------------
+
+const GIT_GLOBAL_VALUE = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--super-prefix', '--attr-source']);
+const COMMIT_VALUES = { short: 'mFCct', long: ['--message', '--file', '--reuse-message', '--reedit-message', '--fixup', '--squash', '--author', '--date', '--template', '--trailer', '--cleanup'] };
+/** The subcommands besides commit and push whose `--no-verify` skips a hook. */
+const HOOKED = new Set(['merge', 'rebase', 'am', 'pull']);
+
+/**
+ * Whether a pathspec names the whole tree, so restoring it throws away every uncommitted change: `.`, `./.`,
+ * `*`, `:/`, `:(top)`, or the checkout's own folder by its path. Null where a variable hides it.
+ */
+function wholeTree(p, scope, ctx, dialect, root) {
+  const { text, open } = expand(p, scope, ctx, dialect);
+  if (open) return null;
+  let s = text.replace(/\\/g, '/');
+  s = s.replace(/^:(?:\/|\([^)]*\))/, '');
+  s = s.replace(/^(?:\.\/)+/, '').replace(/(?:\/\.)+\/?$|\/+$/, '');
+  if (s === '' || s === '.' || s === '*') return true;
+  if (!root) return false;
+  const native = nativePath(s, ctx);
+  const key = (x) => (nocaseOf(ctx) ? resolve(x).toLowerCase() : resolve(x));
+  return isAbsolute(native) && key(native) === key(root);
+}
+
+/** A checkout's or a restore's pathspecs: denied when one names the whole tree, asked when a variable hides one. */
+function pathspecVerdict(operands, what, scope, ctx, dialect, dir) {
+  const root = dir ? checkoutOf(dir) : null;
+  const verdicts = operands.map((p) => wholeTree(p, scope, ctx, dialect, root));
+  if (verdicts.includes(true)) return [denied(`${what}, which throws away every uncommitted change`)];
+  return verdicts.includes(null) ? [atLimit('which files it restores, named by a variable or a substitution')] : [];
+}
 
 /** The nearest folder at or above `dir` that holds a `.git`, file or folder: the checkout a file is in. */
 function checkoutOf(dir) {
@@ -502,6 +643,614 @@ function checkoutOf(dir) {
     if (dirname(d) === d) return null;
   }
 }
+
+const readText = (file) => {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return null;
+  }
+};
+
+/** A checkout's branch and its base branches, from its own files: HEAD, the facts, the remote's HEAD. Null when unreadable. */
+function branchesOf(dir) {
+  const root = dir ? checkoutOf(dir) : null;
+  if (!root) return null;
+  let gitDir = join(root, '.git');
+  const pointer = /^gitdir:\s*(.+)$/m.exec(readText(gitDir) ?? '');
+  if (pointer) gitDir = resolve(root, pointer[1].trim());
+  const head = /^ref:\s*refs\/heads\/(.+)$/m.exec(readText(join(gitDir, 'HEAD')) ?? '');
+  const common = resolve(gitDir, (readText(join(gitDir, 'commondir')) ?? '.').trim());
+  let base = null;
+  try {
+    base = readProjectFacts(root).facts.base_branch;
+  } catch {
+    // no facts, or facts the reader refuses: the remote's HEAD then
+  }
+  base ??= /^ref:\s*refs\/remotes\/[^/]+\/(.+)$/m.exec(readText(join(common, 'refs', 'remotes', 'origin', 'HEAD')) ?? '')?.[1]?.trim() ?? null;
+  return { branch: head?.[1]?.trim() ?? null, bases: new Set(base ? [base] : ['main', 'master']) };
+}
+
+/** A push whose refspec lands on the base branch: denied from another branch or deleting it, asked from the base itself. */
+function ontoBase(o, dir) {
+  const refspecs = o.operands.slice(1);
+  if (!refspecs.length) return [];
+  const where = branchesOf(dir);
+  const bases = where?.bases ?? new Set(['main', 'master']);
+  const deleting = o.shorts.has('d') || has(o, '--delete');
+  const found = [];
+  for (const raw of refspecs) {
+    const spec = raw.replace(/^\+/, '');
+    const colon = spec.indexOf(':');
+    let src = deleting ? '' : colon === -1 ? spec : spec.slice(0, colon);
+    let dst = (deleting || colon === -1 ? spec : spec.slice(colon + 1)).replace(/^(?:refs\/)?heads\//, ''); // git reads `heads/main` as `refs/heads/main`
+    if (dst === 'HEAD' || dst === '@') dst = where?.branch ?? dst;
+    if (!bases.has(dst)) continue;
+    if (src === '') {
+      found.push(denied('a push that deletes the base branch on the remote'));
+      continue;
+    }
+    src = src === 'HEAD' || src === '@' ? where?.branch ?? null : src.replace(/^(?:refs\/)?heads\//, '');
+    if (src === null) found.push(atLimit('which branch HEAD is, for a push onto the base branch'));
+    else if (!bases.has(src)) found.push(ONTO_BASE);
+  }
+  return found;
+}
+
+function gitRules(args, scope, ctx, dialect, depth) {
+  let i = 0;
+  let dir = scope.cwd;
+  const configs = []; // `-c key=value`, each as [key in lower case, value]
+  while (i < args.length && args[i].startsWith('-')) {
+    if (args[i] === '-C') dir = folderFrom({ ...scope, cwd: dir }, args[i + 1] ?? '.', ctx, dialect);
+    if (args[i] === '-c') {
+      const m = /^([^=]+)=?(.*)$/s.exec(args[i + 1] ?? '');
+      if (m) configs.push([m[1].toLowerCase(), m[2]]);
+    }
+    i += GIT_GLOBAL_VALUE.has(args[i]) ? 2 : 1;
+  }
+  const sub = args[i];
+  const rest = args.slice(i + 1);
+  const config = (key) => configs.filter(([k]) => (typeof key === 'string' ? k === key : key.test(k))).map(([, v]) => v);
+  const on = (key) => config(key).some((v) => /^(?:true|yes|on|1|)$/i.test(v));
+  const found = [];
+  // An alias the line defines runs as what it stands for: a git command, or with `!` a shell script.
+  const alias = sub === undefined ? [] : config(`alias.${sub.toLowerCase()}`);
+  if (alias.length) {
+    if (depth > MAX_DEPTH) return [atLimit(`the command nests more than ${MAX_DEPTH} levels deep`)];
+    const value = alias.at(-1);
+    if (value.startsWith('!')) return judge(`${value.slice(1)} ${rest.join(' ')}`, 'bash', ctx, depth + 1, inner(scope));
+    return gitRules([...args.slice(0, i), ...value.split(/\s+/).filter(Boolean), ...rest], scope, ctx, dialect, depth + 1);
+  }
+  if (config('core.hookspath').length && (sub === 'commit' || sub === 'push' || HOOKED.has(sub))) {
+    found.push(denied(`git -c core.hooksPath=… ${sub}, which skips git's hooks as --no-verify does`));
+  }
+  if (sub === 'push') {
+    const o = scan(rest, { short: 'o', long: ['--repo', '--push-option', '--receive-pack', '--exec'] });
+    if (!(o.shorts.has('n') || has(o, '--dry-run'))) {
+      if (o.shorts.has('f') || has(o, '--force', '--force-with-lease', '--force-if-includes') || o.operands.some((r) => r.startsWith('+'))) {
+        found.push(denied('a force push, in any of its spellings'));
+      }
+      if (has(o, '--mirror') || on(/^remote\..+\.mirror$/)) found.push(denied('git push --mirror, which overwrites and deletes branches on the remote'));
+      if (has(o, '--no-verify')) found.push(denied("git push --no-verify, which skips git's hooks"));
+      found.push(...ontoBase(o, dir));
+    }
+    found.push(ASK_PUSH);
+    return found;
+  }
+  if (sub === 'commit') {
+    const o = scan(rest, COMMIT_VALUES, 'Su');
+    if (o.shorts.has('n') || has(o, '--no-verify')) found.push(denied("git commit --no-verify (or -n), which skips git's hooks"));
+    return found;
+  }
+  if (sub === 'reset') {
+    if (has(scan(rest), '--hard')) found.push(denied('git reset --hard, which throws away uncommitted work'));
+  } else if (sub === 'clean') {
+    const o = scan(rest, { short: 'e', long: ['--exclude'] });
+    const dry = o.shorts.has('n') || has(o, '--dry-run');
+    const forced = o.shorts.has('f') || has(o, '--force') || config('clean.requireforce').some((v) => /^(?:false|no|off|0)$/i.test(v));
+    if (forced && !dry) found.push(denied('git clean -f, which deletes untracked files for good'));
+  } else if (sub === 'branch') {
+    const o = scan(rest, { short: 'u', long: ['--set-upstream-to'] });
+    const force = o.shorts.has('f') || has(o, '--force');
+    if (o.shorts.has('D') || ((o.shorts.has('d') || has(o, '--delete')) && force)) {
+      found.push(denied('git branch -D, which deletes a branch whether or not it was merged'));
+    }
+  } else if (sub === 'checkout') {
+    const o = scan(rest, { short: 'bB', long: ['--orphan'] });
+    if (o.shorts.has('f') || has(o, '--force')) found.push(denied('git checkout --force, which throws away uncommitted changes'));
+    const dash = rest.indexOf('--');
+    const paths = dash === -1 ? o.operands.filter((p) => /^[.:*]|[\\/]/.test(p)) : rest.slice(dash + 1); // without `--`, a bare name is a branch
+    found.push(...pathspecVerdict(paths, 'git checkout .', scope, ctx, dialect, dir));
+  } else if (sub === 'switch') {
+    const o = scan(rest, { short: 'cC', long: ['--create', '--force-create', '--orphan'] });
+    if (o.shorts.has('f') || has(o, '--force', '--discard-changes')) found.push(denied('git switch --discard-changes, which throws away uncommitted changes'));
+  } else if (sub === 'restore') {
+    const o = scan(rest, { short: 's', long: ['--source'] });
+    const staged = o.shorts.has('S') || has(o, '--staged');
+    const worktree = o.shorts.has('W') || has(o, '--worktree');
+    if (worktree || !staged) found.push(...pathspecVerdict(o.operands, 'git restore .', scope, ctx, dialect, dir));
+  } else if (sub === 'rm') {
+    const o = scan(rest);
+    const force = o.shorts.has('f') || has(o, '--force');
+    if (force && (o.shorts.has('r') || o.shorts.has('R')) && !has(o, '--cached')) found.push(...treeTargets(o.operands, scope, ctx, dialect));
+  } else if (sub === 'checkout-index') {
+    const o = scan(rest);
+    if ((o.shorts.has('a') || has(o, '--all')) && (o.shorts.has('f') || has(o, '--force'))) found.push(denied('git checkout-index --all --force, which overwrites every uncommitted change'));
+  } else if (sub === 'read-tree') {
+    const o = scan(rest);
+    if (o.shorts.has('u') && has(o, '--reset')) found.push(denied('git read-tree -u --reset, which throws away uncommitted work'));
+  } else if (sub === 'update-ref') {
+    const o = scan(rest);
+    const ref = o.operands[0] ?? '';
+    if (o.shorts.has('d') && /^refs\/(?:stash$|heads\/)/.test(ref)) found.push(denied('git update-ref -d on a branch or the stash, which deletes it whatever it holds'));
+  } else if (sub === 'stash') {
+    if (rest[0] === 'clear') found.push(denied('git stash clear, which drops every stash for good'));
+  } else if (sub === 'worktree') {
+    if (rest[0] === 'remove') {
+      const o = scan(rest.slice(1));
+      if (o.shorts.has('f') || has(o, '--force')) found.push(denied('git worktree remove --force, which deletes a worktree and its uncommitted work'));
+    }
+  } else if (sub === 'submodule' && rest[0] === 'foreach') {
+    const script = skipOptions(rest.slice(1)).join(' '); // each submodule runs this script in a shell
+    found.push(...judge(script, 'bash', ctx, depth + 1, inner(scope)));
+  } else if (sub === 'bisect' && rest[0] === 'run') {
+    found.push(...judge(rest.slice(1).join(' '), 'bash', ctx, depth + 1, inner(scope)));
+  }
+  if (sub === 'rebase') {
+    for (let k = 0; k < rest.length; k++) {
+      const exec = rest[k] === '-x' || isPrefix(rest[k], '--exec') ? rest[k + 1] : /^--exec=/.test(rest[k]) ? rest[k].slice(7) : /^-x./.test(rest[k]) ? rest[k].slice(2) : null;
+      if (exec !== null && exec !== undefined) found.push(...judge(exec, 'bash', ctx, depth + 1, inner(scope)));
+    }
+  }
+  if (HOOKED.has(sub) && has(scan(rest, { short: 'msXx', long: ['--message', '--strategy', '--strategy-option', '--exec'] }), '--no-verify')) {
+    found.push(denied(`git ${sub} --no-verify, which skips git's hooks`));
+  }
+  return found;
+}
+
+/** gh: a pull request merged, or the base branch deleted, force-moved or merged into through the API. */
+function ghRules(args, scope) {
+  const words = [];
+  for (let k = 0; k < args.length; k++) {
+    if (args[k] === '-R' || args[k] === '--repo') k++; // the repo a command acts on, before or after its subcommand
+    else if (!args[k].startsWith('--repo=')) words.push(args[k]);
+  }
+  if (words[0] === 'pr' && words[1] === 'merge') return [ASK_MERGE];
+  if (words[0] !== 'api') return [];
+  if (words.some((a) => /(?:^|\/)pulls\/\d+\/merge(?:$|\?)/.test(a))) return [ASK_MERGE];
+  const fields = {};
+  let endpoint = null;
+  let method = null;
+  for (let k = 1; k < words.length; k++) {
+    const a = words[k];
+    if (a === '-X' || isPrefix(a, '--method')) method = words[++k];
+    else if (/^-X./.test(a)) method = a.slice(2);
+    else if (a === '-f' || a === '-F' || isPrefix(a, '--raw-field') || isPrefix(a, '--field')) {
+      const m = /^([^=]+)=(.*)$/.exec(words[++k] ?? '');
+      if (m) fields[m[1]] = m[2];
+    } else if (/^-(?:H|q|t|p)$|^--(?:header|jq|template|preview|input|hostname|cache)$/.test(a)) k++;
+    else if (!a.startsWith('-') && endpoint === null) endpoint = a;
+  }
+  method = (method ?? (Object.keys(fields).length ? 'POST' : 'GET')).toUpperCase();
+  const bases = branchesOf(scope.cwd)?.bases ?? new Set(['main', 'master']);
+  const ref = /(?:^|\/)git\/refs\/heads\/(.+?)(?:\?|$)/.exec(endpoint ?? '');
+  if (ref && (method === 'DELETE' || (method !== 'GET' && /^(?:true|1)$/i.test(fields.force ?? '')))) {
+    return bases.has(ref[1]) ? [denied('deleting or force-moving the base branch through the GitHub API')] : [ASK_PUSH];
+  }
+  if (/(?:^|\/)merges$/.test(endpoint ?? '') && method === 'POST' && bases.has(fields.base ?? '')) return [ONTO_BASE];
+  return [];
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Deletes: recursion judged by its target
+// ---------------------------------------------------------------------------------------------------
+
+const REMOVE_ITEM = new Set(['remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir']);
+
+/** A recursive delete's targets: each a throwaway folder named exactly, or one file; otherwise denied. */
+function treeTargets(words, scope, ctx, dialect, { links = true, find = null } = {}) {
+  if (!words.length) return [denied(TREE)]; // its targets come from somewhere the guard can't read
+  for (const w of words) {
+    if (find && w.includes('{}')) {
+      const verdict = find();
+      if (verdict.length) return verdict;
+      continue;
+    }
+    if (throwaway(w, ctx) || singleFile(w, scope, ctx, dialect, links)) continue;
+    return [denied(TREE)];
+  }
+  return [];
+}
+
+/** Remove-Item's switches; every other parameter it takes has a value, `-ErrorAction SilentlyContinue` among them. */
+const REMOVE_ITEM_SWITCHES = ['recurse', 'force', 'whatif', 'confirm', 'verbose', 'debug'];
+
+/** PowerShell's Remove-Item: whether it recurses, whether it only says what it would do, its targets, and whether a variable splats more. */
+function removeItemParams(args) {
+  let recurse = false;
+  let whatIf = false;
+  let splat = false;
+  const paths = [];
+  for (let i = 0; i < args.length; i++) {
+    if (/^@\w+$/.test(args[i])) {
+      splat = true; // parameters splatted from a variable, which the guard can't see
+      continue;
+    }
+    const m = /^-([A-Za-z]+)(?::(.*))?$/.exec(args[i]);
+    if (!m) {
+      paths.push(...args[i].split(',').filter(Boolean));
+      continue;
+    }
+    const name = m[1].toLowerCase();
+    const value = m[2] === '' ? args[++i] ?? '' : m[2]; // `-Recurse: $true`, with a space after the colon
+    const flag = REMOVE_ITEM_SWITCHES.find((s) => isPrefix(name, s, 1));
+    if (flag) {
+      const on = value === undefined || /^\$true$/i.test(value);
+      if (flag === 'recurse') recurse = on;
+      if (flag === 'whatif') whatIf = on;
+    } else if (isPrefix(name, 'path', 1) || isPrefix(name, 'literalpath', 1) || name === 'pspath' || name === 'lp') {
+      paths.push(...String(value ?? args[++i] ?? '').split(',').filter(Boolean));
+    } else if (value === undefined) {
+      i++;
+    }
+  }
+  return { recurse, whatIf, paths, splat };
+}
+
+/** Whether a pipe feeds Remove-Item only throwaway folders: `Get-ChildItem -Recurse -Filter node_modules`. */
+function throwawayItems(up, ctx) {
+  if (!up?.words?.length || !['get-childitem', 'gci', 'ls', 'dir'].includes(programName(up.words[0]))) return false;
+  const filter = up.words.findIndex((w) => /^-f(?:i(?:l(?:t(?:e(?:r)?)?)?)?)?$/i.test(w));
+  return filter > 0 && throwaway(up.words[filter + 1] ?? '', ctx);
+}
+
+const FIND_TESTS = /^-(?:name|iname|path|ipath|wholename|iwholename|regex|iregex|type|xtype|newer\w*|[acm]min|[acm]time|[acm]newer|size|empty|user|group|nouser|nogroup|perm|links|inum|samefile|lname|ilname|uid|gid|readable|writable|executable|fstype|used|prune|maxdepth|mindepth)$/;
+
+/** `find`: `-delete`, and the command each `-exec`, `-execdir`, `-ok` or `-okdir` runs on a match. */
+function findRules(args, cmd, dialect, ctx, depth, scope) {
+  let k = 0;
+  while (k < args.length && /^-(?:[HLP]|D|O\d*)$/.test(args[k])) k += args[k] === '-D' ? 2 : 1;
+  const starts = [];
+  while (k < args.length && !/^[-(!)]/.test(args[k])) starts.push(args[k++]);
+  if (!starts.length) starts.push('.');
+  const expr = args.slice(k);
+  const filtered = expr.some((a) => FIND_TESTS.test(a));
+  const verdict = () => (starts.every((s) => throwaway(s, ctx)) ? [] : filtered ? [atLimit(FIND_FILTERS)] : [denied(TREE)]);
+  const found = expr.includes('-delete') ? verdict() : [];
+  for (let e = 0; e < expr.length; e++) {
+    if (!/^-(?:exec|execdir|ok|okdir)$/.test(expr[e])) continue;
+    let end = e + 1;
+    while (end < expr.length && expr[end] !== ';' && expr[end] !== '+') end++;
+    found.push(...judgeWords(expr.slice(e + 1, end), { ...cmd, redirects: [], upstream: null }, dialect, ctx, depth + 1, scope, { find: verdict }));
+    e = end;
+  }
+  return found;
+}
+
+function deleteRules(prog, args, cmd, dialect, ctx, depth, scope, opts) {
+  const ps = dialect === 'powershell';
+  if ((prog === 'rm' || prog === 'unlink') && !ps) {
+    const o = scan(args);
+    if (prog === 'rm' && (o.shorts.has('r') || o.shorts.has('R') || has(o, '--recursive'))) return treeTargets(o.operands, scope, ctx, dialect, opts);
+    return opts.find && o.operands.some((w) => w.includes('{}')) ? opts.find() : []; // `find ... -exec rm {} +` deletes what find picks
+  }
+  if (prog === 'rimraf') return treeTargets(args.filter((a) => !a.startsWith('-')), scope, ctx, dialect, opts);
+  if (prog === 'remove-item' || (ps && REMOVE_ITEM.has(prog))) {
+    const p = removeItemParams(args);
+    if (p.splat && !p.recurse) return [atLimit('the parameters Remove-Item gets, splatted from a variable')];
+    if (!p.recurse || p.whatIf) return [];
+    if (!p.paths.length && throwawayItems(cmd.upstream, ctx)) return [];
+    return treeTargets(p.paths, scope, ctx, dialect, { ...opts, links: false });
+  }
+  if (['rd', 'rmdir', 'del', 'erase'].includes(prog) && args.some((a) => a.startsWith('/') && a.split('/').some((s) => /^s$/i.test(s)))) {
+    return treeTargets(args.filter((a) => !a.startsWith('/')), scope, ctx, dialect, { ...opts, links: false });
+  }
+  if (prog === 'find') return findRules(args, cmd, dialect, ctx, depth, scope);
+  return [];
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Writes through the shell
+// ---------------------------------------------------------------------------------------------------
+
+const NOWHERE = /^(?:\/dev\/(?:null|stdout|stderr|tty|fd\/\d+)|nul|\$null)$/i;
+const WRITE_OPS = new Set(['>', '>>', '>|', '&>', '&>>', '<>']);
+
+/** The files a command's redirections write. */
+const redirectWrites = (cmd) => cmd.redirects.filter((r) => WRITE_OPS.has(r.op) && r.target && !NOWHERE.test(r.target)).map((r) => r.target);
+
+/** A copy or a move: the destination, and each source's name inside it, for a destination that is a folder. */
+function copyTargets(args) {
+  const o = scan(args, { short: 'tS', long: ['--target-directory', '--suffix'] });
+  const folder = optionValue(args, 't', '--target-directory');
+  const dest = folder ?? o.operands.at(-1);
+  if (!dest) return [];
+  const sources = folder ? o.operands : o.operands.slice(0, -1);
+  return [dest, ...sources.map((s) => `${dest}/${s.split(/[\\/]/).filter(Boolean).pop() ?? ''}`)];
+}
+
+/** PowerShell: the target a cmdlet names, by parameter (any unambiguous prefix) or at its place among the positional ones. */
+function psTarget(args, params, place) {
+  const positional = [];
+  for (let i = 0; i < args.length; i++) {
+    const m = /^-([A-Za-z]+)(?::(.*))?$/.exec(args[i]);
+    if (!m) {
+      positional.push(args[i]);
+      continue;
+    }
+    const name = m[1].toLowerCase();
+    if (params.some((p) => isPrefix(name, p, 1))) return [m[2] || args[i + 1] || ''];
+    if (m[2] === undefined && !/^(?:force|append|nonewline|passthru|whatif|confirm|recurse|container|noclobber|asbytestream|usebasicparsing|verbose|debug)/.test(name)) i++;
+  }
+  return place < 0 || positional[place] === undefined ? [] : [positional[place]];
+}
+
+const PS_WRITERS = {
+  'set-content': [['path', 'literalpath'], 0],
+  sc: [['path', 'literalpath'], 0],
+  'add-content': [['path', 'literalpath'], 0],
+  ac: [['path', 'literalpath'], 0],
+  'clear-content': [['path', 'literalpath'], 0],
+  clc: [['path', 'literalpath'], 0],
+  'out-file': [['filepath', 'literalpath'], 0],
+  'new-item': [['path'], 0],
+  ni: [['path'], 0],
+  'tee-object': [['filepath', 'literalpath'], 0],
+  tee: [['filepath', 'literalpath'], 0],
+  'copy-item': [['destination'], 1],
+  copy: [['destination'], 1],
+  cpi: [['destination'], 1],
+  cp: [['destination'], 1],
+  'move-item': [['destination'], 1],
+  move: [['destination'], 1],
+  mi: [['destination'], 1],
+  mv: [['destination'], 1],
+  'remove-item': [['path', 'literalpath'], 0],
+  ri: [['path', 'literalpath'], 0],
+  rm: [['path', 'literalpath'], 0],
+  del: [['path', 'literalpath'], 0],
+  erase: [['path', 'literalpath'], 0],
+};
+
+/** A download's target: PowerShell's `-OutFile`, or curl's `-o` and wget's `-O`. */
+const DOWNLOADERS = new Set(['invoke-webrequest', 'iwr', 'invoke-restmethod', 'irm', 'curl', 'wget']);
+
+/** The files a command writes by its own arguments, as each program reads them. */
+function writeTargets(prog, args, dialect) {
+  if (dialect === 'powershell') {
+    if (DOWNLOADERS.has(prog)) {
+      return [...psTarget(args, ['outfile'], -1), optionValue(args, 'o', '--output'), optionValue(args, 'O', '--output-document')].filter(Boolean);
+    }
+    if (prog === 'rename-item' || prog === 'ren' || prog === 'rni') {
+      const [from] = psTarget(args, ['path', 'literalpath'], 0);
+      const [to] = psTarget(args, ['newname'], 1);
+      return from && to ? [from, `${from.replace(/[^\\/]*$/, '')}${to}`] : [from].filter(Boolean);
+    }
+    if (!Object.hasOwn(PS_WRITERS, prog)) return writeTargets(prog, args, 'bash'); // a native program, as bash would run it
+    const [params, place] = PS_WRITERS[prog];
+    const moved = ['move-item', 'move', 'mi', 'mv'].includes(prog) ? psTarget(args, ['path', 'literalpath'], 0) : []; // a move changes its source too
+    return [...psTarget(args, params, place), ...moved].flatMap((t) => t.split(',')).filter(Boolean);
+  }
+  switch (prog) {
+    case 'tee':
+    case 'rm':
+    case 'unlink':
+      return scan(args).operands;
+    case 'truncate':
+      return scan(args, { short: 'sr', long: ['--size', '--reference'] }).operands;
+    case 'sed': {
+      const o = scan(args, { short: 'efl', long: ['--expression', '--file', '--line-length'] }, 'i');
+      if (!o.shorts.has('i') && !has(o, '--in-place')) return [];
+      return o.shorts.has('e') || o.shorts.has('f') || has(o, '--expression', '--file') ? o.operands : o.operands.slice(1);
+    }
+    case 'perl':
+      return args.some((a) => /^-[A-Za-z]*i/.test(a)) ? scan(args, { short: 'eEIMmx', long: [] }, 'i').operands : [];
+    case 'cp':
+    case 'install':
+    case 'ln':
+      return copyTargets(args);
+    case 'mv': {
+      // a move changes its sources too: moving a protected file away edits it as surely as writing it
+      const o = scan(args, { short: 'tS', long: ['--target-directory', '--suffix'] });
+      return [...copyTargets(args), ...(optionValue(args, 't', '--target-directory') ? o.operands : o.operands.slice(0, -1))];
+    }
+    case 'copy':
+    case 'xcopy':
+      return args.filter((a) => !a.startsWith('/')).slice(-1);
+    case 'move':
+      return args.filter((a) => !a.startsWith('/'));
+    case 'dd':
+      return args.filter((a) => a.startsWith('of=')).map((a) => a.slice(3));
+    case 'curl':
+      return [optionValue(args, 'o', '--output')].filter(Boolean);
+    case 'wget':
+      return [optionValue(args, 'O', '--output-document')].filter(Boolean);
+    default:
+      return [];
+  }
+}
+
+/** What writing to `word` calls for: the same answer an edit tool's call would get. */
+function writeAnswer(word, scope, ctx, dialect) {
+  const p = pathOf(word, scope, ctx, dialect);
+  if (!p || p.open) return []; // a target a variable names: beyond the guard, as a script's own writes are
+  const answer = decideEditPath(p.abs, ctx);
+  return answer ? [answer] : [];
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Judging each command
+// ---------------------------------------------------------------------------------------------------
+
+const CHANGE_FOLDER = new Set(['cd', 'chdir', 'pushd', 'set-location', 'sl', 'push-location']);
+const DECLARE = new Set(['export', 'declare', 'local', 'readonly', 'typeset']);
+/** bash's reserved words: those a command follows (`then git push`), and those that start no command at all. */
+const BEFORE_A_COMMAND = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!']);
+const NO_COMMAND = new Set(['for', 'select', 'case', 'in', 'esac', 'fi', 'done', 'function', ';;']);
+
+/** `NAME=value` into the scope: its value as far as the guard can know it, or nothing where it can't. */
+function assign(scope, word, ctx, dialect, ps = false) {
+  const eq = word.indexOf('=');
+  const name = word.slice(0, eq).replace(/^\$/, '');
+  const { text, open } = expand(word.slice(eq + 1), scope, ctx, dialect);
+  scope.vars[ps ? name.toLowerCase() : name] = open ? null : text;
+}
+
+/** bash's brace expansion of an unquoted word, `--{hard,quiet}` into two, a few dozen words at most. */
+function braces(word) {
+  const m = /^(.*?)(?<!\$)\{([^{}]*,[^{}]*)\}(.*)$/s.exec(word);
+  return m ? m[2].split(',').flatMap((alt) => braces(`${m[1]}${alt}${m[3]}`)).slice(0, 32) : [word];
+}
+
+/**
+ * A command's words as its shell hands them to the program, as far as the guard can know them: braces
+ * expanded, and a variable the line set put in, an unquoted one split into words (`G="git reset --hard"; $G`).
+ * A word with a part it can't know stays as written.
+ */
+function expandWords(words, quoted, scope, ctx, dialect) {
+  const out = [];
+  words.forEach((w, k) => {
+    for (const b of dialect === 'bash' && !quoted[k] ? braces(w) : [w]) {
+      const e = /\$|%\w+%/.test(b) ? expand(b, scope, ctx, dialect) : null;
+      if (!e || e.open) out.push(b);
+      else if (!quoted[k] && dialect !== 'powershell' && /^\$\{?\w+\}?$/.test(b)) out.push(...e.text.split(/\s+/).filter(Boolean));
+      else out.push(e.text);
+    }
+  });
+  return out;
+}
+
+/** The words of one command, after its assignments and wrappers: what the command calls for. */
+function judgeWords(words, cmd, dialect, ctx, depth, scope, opts = {}) {
+  const found = [];
+  for (let n = 0; n < 16 && words.length; n++) {
+    const wrapper = wrapperOf(programName(words[0]), dialect);
+    const r = wrapper ? wrapper(words.slice(1)) : null;
+    if (!r) break;
+    if (r.limit) return [...found, atLimit(r.limit)];
+    if (r.script !== undefined) return [...found, ...judge(r.script, 'bash', ctx, depth + 1, inner(scope))];
+    words = r.words;
+    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words = words.slice(1); // `time GIT_TRACE=1 git ...`: an assignment, then the program
+  }
+  if (!words.length) return found;
+  // A program in a folder a variable names (`$X/bin/git`) is still known by its name; one a variable names whole is not.
+  const head = expand(words[0], scope, ctx, dialect);
+  const known = head.open ? head.text.slice(head.text.lastIndexOf(UNKNOWN) + 1) : head.text;
+  if (head.open && !/[\\/][^\\/]+$/.test(known)) return [atLimit('which program it runs, named by a variable or a substitution')];
+  const prog = programName(known);
+  const args = words.slice(1);
+  if (CHANGE_FOLDER.has(prog)) {
+    const named = args.findIndex((a) => /^-(?:path|literalpath)$/i.test(a));
+    const to = folderFrom(scope, named >= 0 ? args[named + 1] : args.find((a) => a === '-' || !a.startsWith('-')), ctx, dialect);
+    scope.cwd = cmd.grouped ? null : to; // a folder change inside `( )` ends with it, so after one the folder is unknown
+    return found;
+  }
+  if (SH.has(prog) || PWSH.has(prog) || prog === 'cmd') {
+    const inv = prog === 'cmd' ? cmdInvocation(args) : PWSH.has(prog) ? pwshInvocation(args) : shInvocation(args);
+    const shellDialect = PWSH.has(prog) ? 'powershell' : prog === 'cmd' ? 'cmd' : 'bash';
+    if (inv.script !== undefined) found.push(...judge(inv.script, shellDialect, ctx, depth + 1, inner(scope)));
+    else if (inv.stdin || inv.file === '/dev/stdin') found.push(...fromStdin(cmd, dialect, shellDialect, ctx, depth, scope));
+    else if (/^[<>]\(…\)$/.test(inv.file ?? '')) found.push(...fromProc(cmd, dialect, shellDialect, ctx, depth, scope));
+    return found;
+  }
+  if ((prog === 'source' || prog === '.') && dialect === 'bash' && /^[<>]\(…\)$/.test(args[0] ?? '')) {
+    return [...found, ...fromProc(cmd, dialect, 'bash', ctx, depth, scope)]; // `source <(curl ...)`
+  }
+  if (prog === 'trap' && dialect === 'bash') {
+    const action = args.find((a) => a !== '--' && !/^-[lp]$/.test(a));
+    return action && action !== '-' ? [...found, ...judge(action, 'bash', ctx, depth + 1, inner(scope))] : found;
+  }
+  if (prog === 'eval' || prog === 'invoke-expression' || prog === 'iex') {
+    const ps = prog !== 'eval';
+    const parts = args.filter((a) => !ps || !/^-(?:c|co|com|comm|comma|comman|command)$/i.test(a)).map((a) => expand(a, scope, ctx, dialect));
+    if (parts.some((p) => p.open)) return [...found, atLimit('a script built at run time, from a variable or a substitution')];
+    if (parts.length) return [...found, ...judge(parts.map((p) => p.text).join(' '), ps ? 'powershell' : 'bash', ctx, depth + 1, scope)];
+    return [...found, ...fromStdin(cmd, dialect, ps ? 'powershell' : 'bash', ctx, depth, scope)];
+  }
+  if (prog === 'git') found.push(...gitRules(args, scope, ctx, dialect, depth));
+  else if (prog === 'gh') found.push(...ghRules(args, scope));
+  found.push(...deleteRules(prog, args, cmd, dialect, ctx, depth, scope, opts));
+  for (const target of writeTargets(prog, args, dialect)) found.push(...writeAnswer(target, scope, ctx, dialect));
+  return found;
+}
+
+/** One command: its assignments, the files its redirections write, then its words. */
+function judgeCommand(cmd, dialect, ctx, depth, scope) {
+  const found = [];
+  const ps = dialect === 'powershell';
+  let words = cmd.words;
+  let quoted = cmd.quoted;
+  const drop = (n) => {
+    words = words.slice(n);
+    quoted = quoted.slice(n);
+  };
+  if (dialect === 'bash') {
+    while (words.length && (BEFORE_A_COMMAND.has(words[0]) || /^[A-Za-z_]\w*=/.test(words[0]))) {
+      if (!BEFORE_A_COMMAND.has(words[0])) assign(scope, words[0], ctx, dialect);
+      drop(1);
+    }
+    if (NO_COMMAND.has(words[0])) drop(words.length);
+    if (DECLARE.has(words[0])) {
+      for (const w of words.slice(1)) if (/^[A-Za-z_]\w*=/.test(w)) assign(scope, w, ctx, dialect);
+      drop(words.length);
+    }
+  } else if (ps) {
+    // `$x = 'a value'` sets a variable, and so does `$x='a value'`; `$x = git push -f`, `$x=git push -f` and
+    // `$x =git push -f` run the command and keep its output
+    const glued = /^\$([\w:]+)=(.*)$/s.exec(words[0] ?? '');
+    if (/^\$[\w:]+$/.test(words[0] ?? '') && words[1]?.startsWith('=')) {
+      if (words[1] === '=' && words.length === 3 && quoted[2]) {
+        assign(scope, `${words[0]}=${words[2]}`, ctx, dialect, true);
+        drop(words.length);
+      } else if (words[1] === '=') {
+        drop(2);
+      } else {
+        words = [words[1].slice(1), ...words.slice(2)];
+        quoted = [false, ...quoted.slice(2)];
+      }
+    } else if (glued) {
+      if (words.length === 1 && (quoted[0] || !glued[2])) {
+        assign(scope, words[0], ctx, dialect, true);
+        drop(1);
+      } else if (glued[2]) {
+        words = [glued[2], ...words.slice(1)];
+      } else {
+        drop(1);
+      }
+    }
+    if (words[0] === '.') drop(1); // dot-sourcing a program runs it
+  }
+  for (const target of redirectWrites(cmd)) found.push(...writeAnswer(target, scope, ctx, dialect));
+  if (!words.length) return found;
+  if (ps && /^[$(@]/.test(words[0]) && cmd.sep !== '&') return found; // an expression, not a program, unless `&` calls it
+  found.push(...judgeWords(expandWords(words, quoted, scope, ctx, dialect), cmd, dialect, ctx, depth, scope));
+  return found;
+}
+
+/**
+ * What each command in a line calls for: a list of deny and ask answers, empty when it calls for none.
+ * `scope` carries the folder and the variables the line has set so far.
+ */
+export function judge(line, dialect = 'bash', given = {}, depth = 0, scope = null) {
+  const ctx = contextOf(given);
+  if (depth > MAX_DEPTH) return [atLimit(`the command nests more than ${MAX_DEPTH} levels deep`)];
+  const { commands, limits } = parse(line, dialect);
+  const found = limits.map(atLimit);
+  const here = scope ?? { cwd: ctx.cwd, vars: {} };
+  for (const cmd of commands) found.push(...judgeCommand(cmd, dialect, ctx, depth, here));
+  return found;
+}
+
+/** The answer for a shell command: the first deny, else the first ask, else null. */
+export function decideCommand(command, dialect = 'bash', given = {}) {
+  const found = judge(command, dialect, contextOf(given));
+  return found.find((f) => f.decision === 'deny') ?? found.find((f) => f.decision === 'ask') ?? null;
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Edits inside protected paths
+// ---------------------------------------------------------------------------------------------------
 
 /** `*` and `?` within one name, by two pointers, so no glob can make it slow. */
 function nameMatch(p, t, eq) {
@@ -578,32 +1327,56 @@ function factsFileOf(file, root, eq) {
   return names.length === 2 && eq(names[0], '.claude') && eq(names[1], 'xp.md') ? '.claude/xp.md' : null;
 }
 
-/** The answer for an edit: ask when a target is a facts file or inside its repo's protected paths, else null. */
-export function decideEdit(input, cwd, platform = process.platform) {
+/**
+ * A path as the file system holds it: the deepest folder that exists, by its real long name, then the rest.
+ * So `CLAUDE~1\xp.md`, Windows' short name for `.claude\xp.md`, or a link to a protected file is judged as the
+ * file it reaches.
+ */
+function canonical(file) {
+  const rest = [];
+  for (let dir = file; ; dir = dirname(dir)) {
+    try {
+      const real = realpathSync.native(dir);
+      // the same name in another case is left as written: whether case matters is the platform's call
+      if (!rest.length && basename(real).toLowerCase() === basename(file).toLowerCase()) return join(dirname(real), basename(file));
+      return join(real, ...rest.reverse());
+    } catch {
+      if (dirname(dir) === dir) return file;
+      rest.push(basename(dir));
+    }
+  }
+}
+
+/** The answer for an edit to one file, by a tool or through the shell, judged by its real name: ask for a facts file or a protected path, else null. */
+function decideEditPath(given, ctx) {
+  const file = canonical(given);
+  const eq = nocaseOf(ctx) ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
+  const root = checkoutOf(dirname(file));
+  const factsFile = factsFileOf(file, root, eq);
+  if (factsFile) return { decision: 'ask', reason: `xp asks before every edit to ${factsFile}: setup writes the facts, and a person reviews them (D45).` };
+  if (!root) return null;
+  let globs;
+  try {
+    globs = readProjectFacts(root).facts.protected_paths;
+  } catch (err) {
+    if (err instanceof Absent) return null;
+    if (err instanceof Refused) return { decision: 'ask', reason: `xp can't read this repo's protected paths (${err.message}), so it asks before every edit there.` };
+    throw err;
+  }
+  const names = relative(root, file).split(/[\\/]/);
+  const hit = globs.find((g) => globCovers(g, names, ctx.platform));
+  return hit ? { decision: 'ask', reason: `${names.join('/')} matches \`${hit}\` in this repo's protected_paths, so xp asks before editing it.` } : null;
+}
+
+/** The answer for an edit tool's call: the first ask among the files it names, else null. */
+export function decideEdit(input, given = {}) {
+  const ctx = contextOf(given);
   const targets = [input?.file_path, input?.notebook_path, ...(Array.isArray(input?.edits) ? input.edits.map((e) => e?.file_path) : [])].filter(
     (p) => typeof p === 'string' && p.trim() !== '',
   );
-  const nocase = platform === 'win32' || platform === 'darwin';
-  const eq = nocase ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
   for (const target of targets) {
-    const file = isAbsolute(target) ? target : resolve(cwd || process.cwd(), target);
-    const root = checkoutOf(dirname(file));
-    const factsFile = factsFileOf(file, root, eq);
-    if (factsFile) return { decision: 'ask', reason: `xp asks before every edit to ${factsFile}: setup writes the facts, and a person reviews them (D45).` };
-    if (!root) continue;
-    let globs;
-    try {
-      globs = readProjectFacts(root).facts.protected_paths;
-    } catch (err) {
-      if (err instanceof Absent) continue;
-      if (err instanceof Refused) {
-        return { decision: 'ask', reason: `xp can't read this repo's protected paths (${err.message}), so it asks before every edit there.` };
-      }
-      throw err;
-    }
-    const names = relative(root, file).split(/[\\/]/);
-    const hit = globs.find((g) => globCovers(g, names, platform));
-    if (hit) return { decision: 'ask', reason: `${names.join('/')} matches \`${hit}\` in this repo's protected_paths, so xp asks before editing it.` };
+    const answer = decideEditPath(isAbsolute(target) ? target : resolve(ctx.cwd, target), ctx);
+    if (answer) return answer;
   }
   return null;
 }
@@ -612,15 +1385,22 @@ export function decideEdit(input, cwd, platform = process.platform) {
 // The hook
 // ---------------------------------------------------------------------------------------------------
 
+/** The tools that run a command, and the shell each one's command is written for. */
+export const COMMAND_TOOLS = Object.freeze({ Bash: 'bash', PowerShell: 'powershell', Monitor: 'bash' });
+/** The tools that edit a file. */
+export const EDIT_TOOLS = Object.freeze(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
+
 /** The guard's answer for one PreToolUse payload: `{ decision, reason }`, or null to stay silent. */
-export function decide(payload, platform = process.platform) {
+export function decide(payload, given = {}) {
   const tool = payload?.tool_name;
   const input = payload?.tool_input;
-  if (tool === 'Bash' || tool === 'PowerShell') {
+  const ctx = contextFor(payload, typeof given === 'string' ? { platform: given } : given);
+  if (Object.hasOwn(COMMAND_TOOLS, tool)) {
+    if (tool === 'Monitor' && typeof input?.command !== 'string' && input?.ws !== undefined) return null; // a WebSocket watch runs no command
     if (typeof input?.command !== 'string') throw new Error(`the ${tool} call carries no command to read`);
-    return decideCommand(input.command, tool === 'PowerShell' ? 'powershell' : 'bash');
+    return decideCommand(input.command, COMMAND_TOOLS[tool], ctx);
   }
-  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') return decideEdit(input, payload.cwd, platform);
+  if (EDIT_TOOLS.includes(tool)) return decideEdit(input, ctx);
   return null; // a tool hooks.json doesn't send here
 }
 

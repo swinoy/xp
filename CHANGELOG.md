@@ -4,6 +4,33 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.20
+
+- **The guard reads a command the way bash does** (D50). A redirection is no longer taken for the
+  program, so `>/dev/null git push --force` is denied and `>/dev/null git push` asks; a script handed to a
+  shell through a here-document, a here-string or a pipe from `echo` is read as commands; a wrapper's own
+  options are skipped (`sudo -Hu www`, `env -S`, `setsid`, `bash -oc pipefail`); and a long option counts
+  under any prefix git takes for it, so `git reset --ha` is `--hard`.
+- **A recursive delete is judged by what it deletes, not by `-f`.** `rm -r src`, `find . -delete` and
+  `Remove-Item -Recurse src` are denied now, with or without force, and `rm -rf node_modules` passes: a
+  throwaway folder named exactly (`node_modules`, `dist`, `build`, `coverage`, `.cache`, `__pycache__`,
+  `.pytest_cache`, `.next`) or a single file may go. A `find` whose tests choose what it deletes asks.
+- **More ways to lose uncommitted work are denied:** `git stash clear`, `git switch --discard-changes`, a
+  forced `checkout` or `worktree remove`. A push from another branch onto the base branch, such as
+  `git push origin HEAD:main` from a worktree, is denied too; a push of the base branch itself still asks.
+- **Where the guard can't read a line to its end, it asks** instead of passing it: a script piped into a
+  shell from a download, a program a variable names, a line nested too deep.
+- **It reads PowerShell and cmd by their own grammar too:** parentheses in PowerShell hold an expression,
+  not the end of the command, and `cmd /c` scripts keep cmd's quotes and `^` escapes; from Git Bash,
+  `cmd //c` is read as the `cmd /c` it is. Variables the line set, brace expansion, ANSI-C quoting and a
+  pipe continued on the next line are read as bash reads them.
+- **Fewer false blocks:** `Remove-Item … -ErrorAction SilentlyContinue`, `git log -S --no-verify`, dry
+  runs such as `git clean -fdn`, and `rm -rf packages/*/node_modules` pass now.
+- **A shell write into a protected path asks,** as the same edit through an edit tool does: `echo X > .env`,
+  `sed -i` on a workflow, `Set-Content`.
+- **The Monitor tool's commands are guarded too.** The matcher named only Bash and PowerShell, which missed
+  Monitor on the Claude Code the evals run; it is now tested against the tool names Claude Code lists.
+
 ## 0.1.19
 
 - **A recommendation says how it knows the fact it rests on.** A challenge's verdict, a plan's hand-back and

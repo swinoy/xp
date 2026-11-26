@@ -379,7 +379,7 @@ for one stage needs that stage to run in a forked context of its own.
 
 ## D35 · The guards ship as plugin hooks
 
-*2026-11-13 · the author*
+*2026-11-13 · the author · refined by D50*
 
 At Level 1 the guards are hooks inside the plugin, at `plugins/xp/hooks/`, loaded wherever xp is loaded.
 They deny the destructive commands in every class (rule 4), ask before every push and every pull request
@@ -578,6 +578,61 @@ scan before it merges.
 **Why:** going public publishes all of it at once (D14), and a check whose failure prints what it found
 would publish the name in a public CI log. The fork rule and the check for commits taken off a branch
 settle the two open items that waited for this step.
+
+## D50 · A deny needs a harm that can't be undone, and every guard rule is proven both ways
+
+*2026-11-26 · the author's rule, Claude's details · refines D35*
+
+The guard denies only what can't be put back: uncommitted work thrown away, a tree deleted, a branch
+overwritten on the remote, or work landed on the base branch past its pull request. Anything less asks,
+or passes. Three rules follow from it:
+
+- **Recursion is judged by its target, not by `-f`.** A recursive delete is denied with or without
+  force (`rm -r`, `find -delete`, `Remove-Item -Recurse`, `rd /s`), unless each target is a single file
+  or a throwaway folder named exactly: `node_modules`, `dist`, `build`, `coverage`, `.cache`,
+  `__pycache__`, `.pytest_cache` and `.next`, each rebuilt by a tool and holding no one's work. A `find`
+  whose tests choose what it deletes asks, since only running it shows what they match. git's other ways
+  to throw uncommitted work away are denied too: `stash clear`, `switch --discard-changes`, a forced
+  `checkout` or `worktree remove`, `rm -rf`, and the plumbing that does the same (`checkout-index -af`,
+  `read-tree -u --reset`, `update-ref -d` on a branch or the stash), as is turning git's hooks off with
+  `-c core.hooksPath`. A dry run is no harm: `git clean -n` passes, and `git push --force --dry-run` asks
+  as any push does.
+- **Commands are read the way their shell reads them.** A redirection is no word of the command: bash's
+  grammar lets one precede it or sit anywhere inside it, so `>/dev/null git push -f` runs git. A pipe or a
+  chain carries on past the end of a line. A here-document, a here-string, a process substitution or a
+  pipe from `echo`, `printf` or `cat` hands a shell its script, which is read as commands, and so is the
+  string `trap`, `git submodule foreach` or `git rebase -x` runs. A variable the line set is put in, an
+  unquoted one split into words, and braces and ANSI-C quoting are expanded as bash expands them. A
+  wrapper's own options are skipped (`sudo -Hu www`, `env -S`, `npx rimraf@5`, `pnpm exec`, `cross-env`,
+  `wsl`), and so is an assignment after one. A long option counts under every prefix git accepts for it:
+  git's command-line conventions let an unambiguous prefix stand for the whole option, so `--ha` is
+  `--hard`. PowerShell's parentheses hold an expression, not the command's end, and its typographic dashes
+  and quotes count as plain ones; cmd's script is read with cmd's own grammar, where `#` and `'` are
+  ordinary and `^` escapes. Where the reading stops, at a script piped in from a download, a program or a
+  script a variable names, parameters splatted from one, or a line nested more than eight levels deep, the
+  guard asks; it never lets such a line pass silently. Beyond it, said here so nobody takes them for
+  covered: a payload in another language (`python -c`, until Level 3), an alias or a script file, a string
+  bash evaluates later in another form (`${x@P}`, an array subscript in arithmetic), git's own autocorrect
+  and `push.default`, an MCP server's tools, and three left by choice as more nuisance than harm: husky's
+  `HUSKY=0`, `git reset --merge`, and file names a pipe hands to `xargs rm`.
+- **A push from another branch onto the base branch is denied**, such as `git push origin HEAD:main`
+  from a worktree: it is a commit on the base branch by another door (rule 3). A push of the base branch
+  itself still asks, so a person's own fast-forward merge works as before.
+
+Every rule is tested in both directions: planted commands it must deny or ask about, beside near misses it
+must leave alone. The hook's matcher is tested against the tool names Claude Code itself lists when a
+session starts, never against a copy of the matcher. A shell write into a protected path asks, as the same
+edit through an edit tool does.
+
+**Why:** Level 1's guard keyed on `-f` and read redirections as words. So `rm -r src` passed while
+`rm -rf node_modules` was denied, and `>/dev/null git push --force` passed without even the push's ask:
+checked on 0.1.19, 26 of 28 such shapes passed silently. An independent read of the new guard against
+bash's, PowerShell's and cmd's grammar, each case run, then found 31 more kinds of wrong verdict, false
+blocks among them (`Remove-Item … -ErrorAction SilentlyContinue`); those fixed are planted in the tests,
+and those left are named above. A deny can't be talked past in the moment, so it is worth its friction
+only where nothing could put the work back; an ask costs one prompt. And the matcher missed Monitor, a tool
+that runs commands as Bash does, on the Claude Code the evals run
+([field-notes.md](field-notes.md#plugin-hooks-the-guards)).
 
 ## Also settled with Level 1's plan
 

@@ -212,7 +212,7 @@ it.
 | Every skill within its budgets (D36) | `tests/budget.test.mjs` | laptop, then every PR |
 | The blind check: nothing the model reads or runs names the game, nothing it runs imports the game's files, and nothing it runs prints a game word, even after a quest is scored (D40) | `tests/blind.test.mjs` | laptop, then every PR |
 | The facts reader: its allow-list, its read order (D45), exit codes, `--work-branch`, `--file`, the templates, the classes and their custom keys, `--session`, and `say` with flavour on and off | `tests/facts.test.mjs` | laptop, then every PR |
-| The guards: planted commands both ways, protected-path and facts-file edits, the hook end to end, `hooks.json` | `tests/guard.test.mjs` | laptop, then every PR |
+| The guards: planted commands deny, ask and silent (the shell reader, recursion by target, pushes onto the base branch, where its reading stops), protected-path and facts-file edits by a tool or the shell, the hook end to end, and `hooks.json`'s matcher against the tool names Claude Code lists | `tests/guard.test.mjs` | laptop, then every PR |
 | The proof script: a red and a green record, an unmeasured run never red, the working tree's fingerprint, worktrees, and refusals that run nothing | `tests/proof.test.mjs` | laptop, then every PR |
 | The drift check, against a GitHub stand-in both ways, and this repo's footers read offline | `tests/drift.test.mjs` | laptop, then every PR |
 | The review's target: a three-dot range of full refs, and a refusal by name for each thing it can't prove | `tests/target.test.mjs` | laptop, then every PR |

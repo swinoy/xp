@@ -204,6 +204,19 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   missing, so a sandbox repo whose remote-tracking refs had no `HEAD` gained one after `git fetch`, and
   putting the repo back as it was meant deleting that ref too (2026-11-13, git 2.56 on Windows, in a
   session on Claude Code 2.1.317).
+- **git takes a long option under any unambiguous prefix.** `git reset --ha --dry-run` failed on
+  `--dry-run` alone, having read `--ha` as `--hard`, and `git clean --forc --dry-run` ran as
+  `--force --dry-run`; gitcli calls the abbreviation a convenience for typing and asks scripts to spell
+  options out (2026-11-26, git 2.56 on Windows, in the xp checkout, each with a dry run so nothing changed).
+  So the guard counts a prefix of a dangerous option as the option.
+- **bash reads a cluster of options letter by letter, values and all.** `bash -oc pipefail 'echo x'`,
+  `bash -co pipefail 'echo x'` and `bash -c -o pipefail 'echo x'` each ran `echo x`: `-o` took `pipefail`
+  as its value and `-c` made the next word the script. `env -S 'echo a' b` printed `a b`: `-S` split its
+  string into words and kept the rest after them. A redirection before the command, `2>&1 echo x` or
+  `>/dev/null echo x`, ran the command (2026-11-26, Git Bash on Windows).
+- **From Git Bash, `cmd /c` runs nothing; `cmd //c` does.** `cmd /c echo x` opened an interactive cmd,
+  its banner printed and `echo x` never ran, since MSYS rewrites a lone `/c` into a path; `cmd //c echo x`
+  and `cmd //r echo x` printed `x` (2026-11-26, Git Bash on Windows 11). The guard reads both spellings.
 - **`git remote get-url` applies `insteadOf`; `git config --get remote.origin.url` doesn't.** The first
   prints the address git will use after any `url.<base>.insteadOf` rewrite, the second the address as
   configured. `turn-in` and `quest` read the second, so they report the remote as the repo names it
@@ -310,6 +323,19 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   error: xp's guard denies a force push…"*. `git push origin main` didn't run either: under `claude -p`
   nobody can answer the prompt, so the guard's ask came back as its reason. `git status` ran (same date and
   version).
+- **A session's first event lists its tools by name, and three of them run commands.** `claude -p
+  --output-format stream-json --verbose` opens with a `system` event of subtype `init` whose `tools` array
+  names every built-in the session has. On Windows, in the clean profile, it listed 32, among them `Bash`,
+  `PowerShell` and `Monitor`, which run commands, `Read`, `Grep` and `Glob`, and `Write`, `Edit` and
+  `NotebookEdit`; there was no `MultiEdit`. In WSL it listed 24: `Monitor` again, but no `PowerShell`,
+  `Grep` or `Glob`, which Claude Code leaves out on Linux, so searches there run through `Bash`
+  (2026-11-26, 2.1.332 on Windows and 2.1.312 in WSL). The guard's matcher is tested against both lists.
+- **A `Bash` matcher sees Monitor's commands only from 2.1.314.** The hooks reference says a PreToolUse
+  hook matching `Bash` also runs on Monitor's commands, from v2.1.314, and gets them as Bash calls; one
+  whose matcher names `Monitor` gets Monitor's own input, `command`, or `ws` for a WebSocket watch, which
+  runs nothing. The evals run 2.1.312, where `Monitor` is in the list measured above, so a matcher of
+  `Bash|PowerShell` left its commands unguarded there. The guard's matcher names Monitor (read in the
+  reference on 2026-11-26; the version boundary is the reference's, not measured here).
 
 ## Hooks and skills, as the game will use them
 
