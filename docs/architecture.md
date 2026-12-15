@@ -344,8 +344,12 @@ xp/
 
 - **`.claude-plugin/marketplace.json`** names the marketplace `swinoy`, its owner, and its one plugin,
   `xp`, at `./plugins/xp`.
-- **`plugins/xp/.claude-plugin/plugin.json`** carries the name, the version, the author, the repository,
-  the MIT licence and the `skills` array.
+- **`plugins/xp/.claude-plugin/plugin.json`** carries the name, the version, the Claude Code floor, the
+  author, the repository, the MIT licence and the `skills` array.
+- **The Claude Code floor** is `engines["claude-code"]`, `>=2.1.332`: the version the clear run uses, and
+  no ceiling. From 2.1.323 Claude Code won't install, update or load xp below it; an older one ignores
+  the key, so setup's probe also checks the Claude Code it runs under against the same floor, read from
+  the manifest ([field-notes.md](field-notes.md#installing-and-updating)).
 - **The promotion invariant.** A shipped skill is in the `skills` array (as `./skills/<name>`), has its
   folder with a `SKILL.md` whose `name:` matches, and has a row in the README's `## Skills` section; a
   skill that doesn't ship is in none of the three. The array is written out, never a directory scan.

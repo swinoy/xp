@@ -8,7 +8,8 @@ adds the game.
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
 gate, fixes the docs the change made false, merges the base, reviews its own diff in capped rounds, and
-turns in a draft pull request once you type OK. A person always merges.
+turns in a draft pull request once you type OK. A person always merges. It needs Claude Code 2.1.332 or
+newer, Node 22 or newer, and on Windows, Git for Windows.
 
 The game sits on top of that. Your class decides how often a run stops for you. Experience points come
 only from evidence a script saw: a test seen failing before its fix, a review that converged, a small

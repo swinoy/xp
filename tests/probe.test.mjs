@@ -1,6 +1,8 @@
 // The probe, plugins/xp/scripts/probe.mjs: setup's read-only look at a repo. It reaches GitHub through gh, so
 // here gh and claude are stand-ins first on the child process's PATH, which answer from a table and log
-// every call, so a test can see the probe only ever asked. git is the real one, on fixture repos.
+// every call, so a test can see the probe only ever asked. git is the real one, on fixture repos. The
+// Claude Code running the tests names itself in CLAUDE_CODE_EXECPATH, which the probe asks first, so every
+// run here drops it, and a test that wants one plants its own.
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -8,6 +10,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { after, describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { PLUGIN, commitAll, fixtureRepo, git, which } from './lib/repo.mjs';
 
@@ -69,17 +72,19 @@ const GITHUB = {
   claude: [{ match: '^--version$', stdout: '2.1.999 (Claude Code)\n' }],
 };
 
-/** Runs the probe on `root` with `bin` first on PATH, answering from `table`; its JSON and gh's calls. */
-function probe(root, table = GITHUB, bin = standIns(['gh', 'claude'])) {
+/** This process's environment without PATH and without the running Claude Code's own path. */
+const inherited = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k) && k !== 'CLAUDE_CODE_EXECPATH'));
+
+/** Runs the probe on `root` with `bin` first on PATH and `extra` in its environment, answering from `table`. */
+function probe(root, table = GITHUB, bin = standIns(['gh', 'claude']), extra = {}) {
   const log = join(base, `calls-${++n}.jsonl`);
   const tableFile = join(base, `table-${n}.json`);
   writeFileSync(tableFile, JSON.stringify(table));
   writeFileSync(log, '');
-  const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k)));
   const r = spawnSync(process.execPath, [SCRIPT, '--root', root], {
     encoding: 'utf8',
     timeout: 120_000,
-    env: { ...env, PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`, XP_STUB_LOG: log, XP_STUB_TABLE: tableFile, GH_TOKEN: '', GITHUB_TOKEN: '' },
+    env: { ...inherited(), PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`, XP_STUB_LOG: log, XP_STUB_TABLE: tableFile, GH_TOKEN: '', GITHUB_TOKEN: '', ...extra },
   });
   assert.equal(r.status, 0, r.stderr);
   const calls = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -193,7 +198,7 @@ describe('probe.mjs: what blocks setup, and who fixes it', () => {
   it('gh missing: install it first', () => {
     const gitExe = which('git');
     const bin = process.platform === 'win32' ? `${standIns(['claude'])}${delimiter}${dirname(gitExe)}` : standIns(['claude'], { git: gitExe });
-    const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k)));
+    const env = inherited();
     const log = join(base, `calls-missing.jsonl`);
     const tableFile = join(base, 'table-missing.json');
     writeFileSync(log, '');
@@ -225,6 +230,53 @@ describe('probe.mjs: what blocks setup, and who fixes it', () => {
     const { answer } = probe(dir);
     assert.deepEqual([answer.origin, answer.repo, answer.base_branch, answer.issues], ['none', 'none', 'none', 'none']);
     assert.equal(answer.facts_file.origin, 'none');
+  });
+});
+
+describe('probe.mjs: the Claude Code floor, from the manifest, against the Claude Code that runs it', () => {
+  const floor = JSON.parse(readFileSync(join(PLUGIN, '.claude-plugin', 'plugin.json'), 'utf8')).engines['claude-code'].replace(/^>=/, '');
+  const need = `Claude Code ${floor} or newer`;
+  const byNeed = (answer) => answer.must_haves.find((m) => m.need === need);
+  const answering = (version, exit = 0) => ({ ...GITHUB, claude: [{ match: '^--version$', stdout: version ? `${version} (Claude Code)\n` : '', exit }] });
+
+  it('passes at the floor itself', () => {
+    const { answer } = probe(githubRepo(), answering(floor));
+    assert.equal(answer.claude, floor);
+    assert.deepEqual(byNeed(answer), { need, ok: true, blocks: true, evidence: `Claude Code: ${floor}` });
+  });
+
+  it('blocks below it, compared as numbers (2.1.99 is older than 2.1.332), and is yours to fix by updating', () => {
+    const { answer } = probe(githubRepo(), answering('2.1.99'));
+    const step = 'update Claude Code (claude update, or update the desktop app), then run setup again';
+    assert.deepEqual(byNeed(answer), { need, ok: false, blocks: true, evidence: 'Claude Code: 2.1.99', fix: { by: 'you', step } });
+  });
+
+  it("says unknown when no Claude Code answers, and doesn't block on what it couldn't see", () => {
+    const { answer } = probe(githubRepo(), answering('', 1));
+    assert.equal(answer.claude, 'unknown');
+    const step = `check that claude --version says ${floor} or newer`;
+    assert.deepEqual(byNeed(answer), { need, ok: false, blocks: false, evidence: 'Claude Code: unknown', fix: { by: 'you', step } });
+  });
+
+  it("on Windows, asks for Git for Windows by git's own version, and nowhere else", async () => {
+    const { mustHaves } = await import(pathToFileURL(SCRIPT).href);
+    const { answer } = probe(githubRepo());
+    const gfw = (git, platform) => mustHaves({ ...answer, git }, platform).find((m) => m.need === 'Git for Windows');
+    assert.deepEqual(gfw('2.56.0.windows.3', 'win32'), { need: 'Git for Windows', ok: true, blocks: true, evidence: 'git 2.56.0.windows.3' });
+    assert.deepEqual(gfw('2.45.1', 'win32'), { need: 'Git for Windows', ok: false, blocks: true, evidence: 'git 2.45.1', fix: { by: 'you', step: 'install Git for Windows, from git-scm.com' } });
+    assert.equal(gfw('2.45.1', 'linux'), undefined);
+    assert.equal(gfw('unknown', 'win32'), undefined, 'no git at all is the git must-have, said once');
+  });
+
+  it('asks the Claude Code running it before the one on PATH, and falls back to PATH when that one is gone', () => {
+    const dir = standIns(['claude-running']);
+    const running = join(dir, process.platform === 'win32' ? 'claude-running.cmd' : 'claude-running');
+    const table = { ...answering('2.1.99'), 'claude-running': [{ match: '^--version$', stdout: `${floor} (Claude Code)\n` }] };
+    const first = probe(githubRepo(), table, standIns(['gh', 'claude']), { CLAUDE_CODE_EXECPATH: running });
+    assert.equal(first.answer.claude, floor);
+    assert.deepEqual(first.calls.filter(([tool]) => tool.startsWith('claude')).map(([tool]) => tool), ['claude-running']);
+    const gone = probe(githubRepo(), answering(floor), standIns(['gh', 'claude']), { CLAUDE_CODE_EXECPATH: join(dir, 'no-such-claude.exe') });
+    assert.equal(gone.answer.claude, floor);
   });
 });
 

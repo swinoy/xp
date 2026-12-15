@@ -676,7 +676,8 @@ itself break the blind test. So the files are closed where the model reaches for
 - **The card's "fixed" count** is fix commits.
 - **No budget rises:** quest's rare paths move to a `quest/STOPS.md` sidecar, and review's scope helper to
   `scripts/scope.mjs`.
-- **The minimum Claude Code version** (`engines`) is the one the clear run uses.
+- **The minimum Claude Code version** (`engines`) is the one the clear run uses. *Set on 2026-12-15* to
+  2.1.332, the version Level 2's runs use now; the clear run confirms or raises it.
 - **1.0.0 comes after the stranger test,** with a CHANGELOG and a GitHub release.
 
 ## Questions, all settled

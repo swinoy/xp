@@ -18,7 +18,8 @@
 
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { delimiter, join, resolve } from 'node:path';
+import { delimiter, isAbsolute, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { isEntryPoint } from './entry.mjs';
 import { cloneFactsFile, gitPlaces } from './facts.mjs';
@@ -29,10 +30,12 @@ export const PROTECTED_DEFAULTS = Object.freeze(['.env*', '.github/workflows/**'
 const QUIET = { GH_PROMPT_DISABLED: '1', GH_NO_UPDATE_NOTIFIER: '1', NO_COLOR: '1' };
 
 /**
- * The file `name` runs as. On Windows, the first `.exe`, `.cmd` or `.bat` on PATH, since a program can be a
- * shim there, as an npm-installed `claude.cmd` is, which Node won't start by name; elsewhere, the name.
+ * The file `name` runs as. A full path is itself, where it exists. On Windows, the first `.exe`, `.cmd` or
+ * `.bat` on PATH, since a program can be a shim there, as an npm-installed `claude.cmd` is, which Node won't
+ * start by name; elsewhere, the name.
  */
 function onPath(name) {
+  if (isAbsolute(name)) return existsSync(name) ? name : null;
   if (process.platform !== 'win32') return name;
   for (const dir of (process.env.PATH ?? '').split(delimiter).filter(Boolean)) {
     for (const ext of ['.exe', '.cmd', '.bat']) if (existsSync(join(dir, name + ext))) return join(dir, name + ext);
@@ -64,6 +67,33 @@ const json = (text) => {
     return undefined;
   }
 };
+
+/** The lowest Claude Code xp runs on: the plugin manifest's `engines` floor, `>=x.y.z`, or null without one. */
+export function claudeFloor(manifest = fileURLToPath(new URL('../.claude-plugin/plugin.json', import.meta.url))) {
+  try {
+    return /^>=\s*(\d+\.\d+\.\d+)$/.exec(JSON.parse(readFileSync(manifest, 'utf8')).engines?.['claude-code'] ?? '')?.[1] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Whether version `v` is `floor` or newer, both x.y.z, compared as numbers. */
+export function atLeast(v, floor) {
+  const [a, b] = [v, floor].map((s) => s.split('.').map(Number));
+  const i = a.findIndex((n, k) => n !== b[k]);
+  return i === -1 || a[i] > b[i];
+}
+
+/**
+ * The version of the Claude Code running this, which names its own executable in CLAUDE_CODE_EXECPATH, or
+ * else of the `claude` on PATH; `unknown` when neither answers. The running one comes first because it is
+ * the one that loads xp: the desktop app carries its own, which can differ from the one on PATH.
+ */
+function claudeVersion(root) {
+  const version = (name) => /^\d+\.\d+\.\d+/.exec(ask(name, ['--version'], root).out)?.[0];
+  const running = process.env.CLAUDE_CODE_EXECPATH;
+  return (running && isAbsolute(running) && version(running)) || version('claude') || 'unknown';
+}
 
 /** A remote's address with any user name, password or token taken out, so it can be shown. */
 export function shownRemote(url) {
@@ -223,7 +253,7 @@ export function probe(root) {
   if (github && !view.ok) view = ask('gh', ['repo', 'view', out.repo, '--json', 'hasIssuesEnabled'], root);
   out.issues = out.repo === 'none' ? 'none' : view?.ok ? (json(view.out)?.hasIssuesEnabled ?? 'unknown') : 'unknown';
   out.node = process.version;
-  out.claude = /^\d+\.\d+\.\d+/.exec(ask('claude', ['--version'], root).out)?.[0] ?? 'unknown';
+  out.claude = claudeVersion(root);
 
   const tracked = isGit ? g('ls-files', '-z').out.split('\0').filter(Boolean) : [];
   const places = isGit ? gitPlaces(root) : null;
@@ -254,16 +284,25 @@ export function probe(root) {
   return out;
 }
 
-/** What xp needs, each with whether it's there, whether it stops setup, and who can fix it, with how. */
-function mustHaves(p) {
+/**
+ * What xp needs, each with whether it's there, whether it stops setup, and who can fix it, with how. On
+ * Windows, git must be Git for Windows (its version says `.windows.`), which brings the Git Bash that
+ * Claude Code runs xp's bash blocks in.
+ */
+export function mustHaves(p, platform = process.platform) {
   const major = Number(/^v(\d+)/.exec(p.node)?.[1] ?? 0);
   const github = !['none', 'unknown'].includes(p.repo);
+  const floor = claudeFloor() ?? '0.0.0';
+  const known = p.claude !== 'unknown';
+  const windows = platform === 'win32' && p.git !== 'unknown';
   const list = [
     { need: 'git', ok: p.git !== 'unknown', blocks: true, evidence: p.git, fix: { by: 'you', step: 'install git' } },
+    ...(windows ? [{ need: 'Git for Windows', ok: /\.windows\./.test(p.git), blocks: true, evidence: `git ${p.git}`, fix: { by: 'you', step: 'install Git for Windows, from git-scm.com' } }] : []),
     { need: 'a git repository', ok: p.is_git === true, blocks: true, evidence: p.root, fix: { by: 'you', step: 'run setup inside a clone of your GitHub repository' } },
     { need: 'a GitHub repository as origin', ok: github, blocks: true, evidence: `origin: ${p.origin}`, fix: { by: 'you', step: 'add your GitHub repository as the remote named origin' } },
     { need: 'the base branch known', ok: !['none', 'unknown'].includes(p.base_branch), blocks: true, evidence: `origin's HEAD: ${p.base_branch}`, fix: { by: 'xp', run: 'git remote set-head origin --auto' } },
     { need: 'Node.js 22 or newer', ok: major >= 22, blocks: true, evidence: p.node, fix: { by: 'you', step: 'install Node.js 22 or newer' } },
+    { need: `Claude Code ${floor} or newer`, ok: known && atLeast(p.claude, floor), blocks: known, evidence: `Claude Code: ${p.claude}`, fix: { by: 'you', step: known ? 'update Claude Code (claude update, or update the desktop app), then run setup again' : `check that claude --version says ${floor} or newer` } },
     { need: 'the GitHub CLI, signed in', ok: p.gh === 'signed in', blocks: false, evidence: `gh: ${p.gh}`, fix: { by: 'you', step: p.gh === 'missing' ? 'install the GitHub CLI, then gh auth login' : 'gh auth login' } },
     { need: 'issues switched on', ok: p.issues === true, blocks: false, evidence: `issues: ${p.issues}`, fix: p.issues === false ? { by: 'xp', run: `gh repo edit ${p.repo} --enable-issues` } : { by: 'you', step: 'sign in with gh, so xp can check' } },
   ];

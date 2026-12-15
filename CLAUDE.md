@@ -205,7 +205,7 @@ it.
 
 | Check | File | Where |
 |---|---|---|
-| Both manifests parse; names and version shape; the promotion invariant | `tests/manifests.test.mjs` | laptop, then every PR |
+| Both manifests parse; names and version shape; the Claude Code floor, as the README and product.md state it; the promotion invariant | `tests/manifests.test.mjs` | laptop, then every PR |
 | Both `--strict` validations (needs `claude` on PATH) | `tests/validate.test.mjs` | laptop, then every PR |
 | A version bump whenever `plugins/xp/` changed | `tests/version.test.mjs` | laptop, then every PR |
 | The scrub: machine paths, private names, noreply emails | `tests/scrub.test.mjs` | laptop, then every PR |
@@ -227,7 +227,7 @@ it.
 | The worktree teardown: removes a clean worktree and proves it gone, and refuses the rest, deleting nothing | `tests/retire-worktree.test.mjs` | laptop, then every PR |
 | The licences an install carries: xp's own a byte-for-byte copy of the repo's, mattpocock's MIT text, both plain files inside the plugin, every relative link in its Markdown (each footer's licence among them) resolving there, and the eval cases shipped without their results | `tests/licences.test.mjs` | laptop, then every PR |
 | The facts writer: a clone's draft and the committed file, each read back by the facts reader, and refusals that write nothing | `tests/write-facts.test.mjs` | laptop, then every PR |
-| Setup's probe: every key present, the must-haves and who fixes each, the candidates with their evidence, against a stand-in `gh` that sees only questions | `tests/probe.test.mjs` | laptop, then every PR |
+| Setup's probe: every key present, the must-haves and who fixes each, the Claude Code floor against the Claude Code running it, Git for Windows on Windows, the candidates with their evidence, against a stand-in `gh` that sees only questions | `tests/probe.test.mjs` | laptop, then every PR |
 | Evals with pressure prompts, and sandbox runs | `plugins/xp/evals/`, from Level 1 | laptop only: evals in WSL, sandbox runs in the clean profile |
 | Drift of the two skills copied from mattpocock/skills (D24) | `scripts/drift.mjs`, from `.github/workflows/drift.yml` | Actions, weekly and on demand |
 

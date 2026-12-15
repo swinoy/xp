@@ -4,6 +4,17 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.24
+
+- **xp names the oldest Claude Code it runs on: 2.1.332**, in `plugin.json`'s `engines`. From 2.1.323,
+  Claude Code won't install xp below that, and an update that asks for a newer one is skipped, leaving the
+  installed version in place. An older Claude Code ignores the floor and installs xp anyway.
+- **So setup checks the Claude Code it runs under.** Below the floor, setup stops and says to update
+  Claude Code; where no version answers, it says how to check, and goes on. It asks the running Claude
+  Code first, since the desktop app carries its own copy, which can differ from the `claude` on PATH.
+- **On Windows, setup asks for Git for Windows,** which brings the Git Bash that Claude Code runs xp's
+  commands in, and tells it by git's own version.
+
 ## 0.1.23
 
 - **An installed copy carries its licences.** An install copies only `plugins/xp/`, and both licences sat

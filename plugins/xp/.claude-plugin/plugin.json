@@ -1,6 +1,7 @@
 {
   "name": "xp",
-  "version": "0.1.23",
+  "version": "0.1.24",
+  "engines": { "claude-code": ">=2.1.332" },
   "description": "Turns a GitHub issue into a draft pull request, one quest at a time: challenge, plan, build test-first, gate, review, turn in.",
   "author": {
     "name": "Robert Braun",

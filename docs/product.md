@@ -119,8 +119,9 @@ when a run starts, and a missing one stops the run with its fix.
 | Issues switched on | The queue is read from them | `gh repo view --json hasIssuesEnabled` |
 | The GitHub CLI, signed in | Reads issues and opens pull requests | `gh auth status`, fixed by `gh auth login` |
 | git, with the default branch known | Every branch is cut from the base, and every review reads against it | `git remote set-head origin --auto` |
-| Claude Code with plugins | The skills ship as a plugin, and a run uses skills Claude Code has built in | `/plugin marketplace add swinoy/xp`, then `/plugin install xp@swinoy` (from Level 2), with a minimum Claude Code version stated in the README |
+| Claude Code 2.1.332 or newer | The skills ship as a plugin, a run uses skills Claude Code has built in, and the guards rest on hook behaviour measured on this version | `claude --version`. The plugin's `engines` names the floor, below which Claude Code won't install, update or load xp from 2.1.323 on; an older one ignores it, so setup checks the version it runs on. Installed with `/plugin marketplace add swinoy/xp`, then `/plugin install xp@swinoy` |
 | Node.js 22 or newer | Runs the small scripts: facts, test proof, save file, status line | `node --version` (D11) |
+| Git for Windows, on Windows | Brings the Git Bash that Claude Code runs xp's commands in | `git --version` ends in `.windows.<n>` |
 | Issues as the unit of work | One issue, one branch, one pull request: that is the only work style xp has | a habit, not a setting |
 
 ### Strongly recommended

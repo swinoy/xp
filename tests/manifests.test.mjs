@@ -50,6 +50,16 @@ describe('plugin.json', () => {
     assert.match(licence, /Copyright \(c\) \d{4} Robert Braun/);
   });
 
+  it('asks for a Claude Code floor and no ceiling, stated the same in the README and product.md', () => {
+    const range = plugin().engines?.['claude-code'] ?? '';
+    assert.match(range, /^>=\d+\.\d+\.\d+$/, 'engines["claude-code"] must be a floor, >=x.y.z: from 2.1.323, Claude Code won\'t install, update or load xp below it');
+    const said = `Claude Code ${range.slice(2)} or newer`;
+    for (const doc of ['README.md', 'docs/product.md']) {
+      // Markdown wraps lines anywhere, so the words are read with each run of whitespace as one space.
+      assert.ok(readFileSync(join(REPO, doc), 'utf8').replace(/\s+/g, ' ').includes(said), `${doc} doesn't say "${said}"`);
+    }
+  });
+
   it('carries skills as an explicit array: the ship list, never a directory scan', () => {
     assert.ok(Array.isArray(plugin().skills), 'plugin.json has no skills array, so what ships is no longer written down');
   });

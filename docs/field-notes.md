@@ -48,6 +48,21 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   `CLAUDE_PLUGIN_ROOT`, and the *Read from* line of `claude plugin list`, named the marketplace's own
   folder, though a copy also appeared in the cache (2026-11-24, 2.1.328, with a scratch plugin in the
   clean profile, uninstalled afterwards).
+- **`engines["claude-code"]` is a floor a marketplace from git keeps, and one in a local folder doesn't.**
+  With `">=2.1.999"` in `plugin.json`, on 2.1.332: an install from a marketplace cloned from a git URL
+  failed with *"xp" was not installed: it needs Claude Code >=2.1.999, this is 2.1.332. Run
+  `claude update`.* and exit 1. Offered as an update to an installed 0.1.23, it printed *Skipped — xp
+  stays at 0.1.23. Version 0.1.24 needs Claude Code >=2.1.999* and exit 0, and 0.1.23 stayed enabled. From
+  a marketplace in a local folder the install went through, with a note that xp "loads anyway because
+  it's read from a local folder". Claude Code 2.1.312 installed the same plugin from the same git URL with
+  no word at all: the key is read from 2.1.323, whose changelog entry says plugins outside their range are
+  not installed, updated or loaded. `--strict` validation accepts it. So setup checks the running version
+  itself (2026-12-15, 2.1.332 on Windows and 2.1.312 in WSL, in scratch profiles, with a scratch
+  marketplace whose GitHub-shaped URL git rewrote to a local bare repo).
+- **A command Claude Code runs can ask which Claude Code that is.** Its environment carries
+  `CLAUDE_CODE_EXECPATH`, the running executable. In the desktop app's Code tab it named the app's own copy,
+  2.1.345, while the `claude` on PATH was 2.1.332; under `claude -p` it named the `claude` on PATH. Setup's
+  probe asks it for `--version` before the one on PATH (2026-12-15, Windows).
 
 ## Running from the working tree
 
