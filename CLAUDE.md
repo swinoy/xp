@@ -103,11 +103,17 @@ edit to the test.
 
 ## The dev loop
 
-Until Level 2, xp is never installed. Claude Code loads it straight from the working tree:
+Build xp in a session that doesn't load this checkout's copy of it. Loaded from the working tree
+(`claude --plugin-dir ./plugins/xp`, started here), xp's guard takes this checkout's `plugins/xp/` for its
+own plugin: it closes the game's files to Claude (D50), so the session can't read the table it is
+changing, and it asks before every other edit under `plugins/xp/`. An installed xp guards only its own
+copy, its other versions and its marketplace's clone, so it doesn't stand in the way here. So:
 
-```bash
-claude --plugin-dir ./plugins/xp
-```
+- **Build** in a plain session in this checkout.
+- **Try a change** where only xp is loaded, from the working tree: in the clean profile below, from a
+  scratch clone of xp-demo beside this checkout (`claude --plugin-dir ../xp/plugins/xp`), and in evals.
+- **Dogfood** an installed copy, as anyone else gets it, in repos of your own, at local or project scope:
+  the README's Install section. An installed copy changes only when the version does.
 
 `--plugin-dir` skips config resolution (a `${user_config.KEY}` stays literal), so configuration is tested
 on an installed copy, never here. Skills call each other by full name (`xp:gate`), and evals and sandbox

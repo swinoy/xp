@@ -6,9 +6,9 @@ Each part is marked with the level that builds it, and [the repo](#the-repo) mar
 
 ## At a glance
 
-- **A Claude Code plugin,** `xp`, in a marketplace named `swinoy` (D30), so people will install
-  `xp@swinoy` from Level 2. Until then it is never installed: Claude Code loads it from the working tree
-  with `--plugin-dir`.
+- **A Claude Code plugin,** `xp`, in a marketplace named `swinoy` (D30): people install `xp@swinoy`, as
+  the README says. It is built in a session that doesn't load it, and tried from the working tree with
+  `--plugin-dir` where only xp is loaded.
 - **Eighteen skills** at launch, one for every stage of the quest map plus the disciplines, the game and
   setup (D16). `quest` picks the issue and walks the stage skills in order; each stage also runs alone.
 - **Small Node scripts** with no dependencies (D11): the facts reader, the test proof, the save file and

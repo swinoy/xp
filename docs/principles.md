@@ -52,9 +52,11 @@ flavour reaches the first list: those rules are what make the fun safe to hand t
    `turn-in`); then `quest`, which walks them in order; `learn` and `menu` last.
 3. **Engine before skin.** Level 1 prints plain words and runs with the ranger's settings. Flavour,
    classes and XP are layered on at Level 2, which proves the skin changes no rule (D15).
-4. **Run it from the working tree.** Until Level 2, Claude Code loads xp straight from the repo with
-   `--plugin-dir`, so nothing is installed or updated. CI checks the version bump from Level 0 all the
-   same.
+4. **Run it from the working tree, and build it without.** Until Level 2, Claude Code loaded xp straight
+   from the repo with `--plugin-dir`, so nothing was installed or updated; from Level 2 an installed copy
+   is used as well. A session that loads this checkout's copy can't read the game's files and asks before
+   every edit to the plugin, so xp is built in one that doesn't (CLAUDE.md says how). CI checks the
+   version bump from Level 0 all the same.
 5. **Test in a clean profile.** The author's machine also has the earlier plugins installed, with skills
    of the same names. xp is tested where only xp is loaded, in a Claude Code profile of its own
    (CLAUDE.md says how), and its skills call each other by full name (`xp:gate`), so they never reach a
