@@ -266,13 +266,15 @@ that can't be undone behind it; anything less asks or passes (D50).
   `git clean -f`, `git checkout .`, `git restore .`, `git stash clear`, `git switch --discard-changes`, a
   forced `checkout` or `worktree remove`, `git rm -rf`, or the plumbing that does the same; `git branch -D`;
   deleting or force-moving the base branch through `gh api`; and a recursive delete with or without force (`rm -r`,
-  `find -delete`, `Remove-Item -Recurse`, `rd /s`), unless each target is a single file or a throwaway
+  `find -delete`, `Remove-Item -Recurse`, `rd /s`), unless each target is a single file, a throwaway
   folder named exactly (`node_modules`, `dist`, `build`, `coverage`, `.cache`, `__pycache__`,
-  `.pytest_cache`, `.next`). A long option counts under any prefix git accepts for it, so `--ha` is
-  `--hard`. Also denied, under rule 3: a push from another branch onto the base branch, such as
-  `git push origin HEAD:main` from a worktree. The list began as the author's earlier plugin's,
-  cross-checked against `git-guardrails-claude-code` in mattpocock/skills, which added `git branch -D`,
-  `git checkout .` and `git restore .`. That list blocks every push; xp asks instead.
+  `.pytest_cache`, `.next`), or in bash a folder the same command made with `mktemp` and names whole, in
+  quotes (`D=$(mktemp -d)` … `rm -rf "$D"`); any other place in the temp folder is denied (D51). A long
+  option counts under any prefix git accepts for it, so `--ha` is `--hard`. Also denied, under rule 3: a
+  push from another branch onto the base branch, such as `git push origin HEAD:main` from a worktree. The
+  list began as the author's earlier plugin's, cross-checked against `git-guardrails-claude-code` in
+  mattpocock/skills, which added `git branch -D`, `git checkout .` and `git restore .`. That list blocks
+  every push; xp asks instead.
 - **Closed to Claude:** the files only xp's hooks read, listed in `hooks/closed.json`: the game's tables,
   its scorer, its hook, the status line and its copy in the data folder, and the save file. Read, Grep,
   Glob, an edit tool and the shell are all denied them, under any name that reaches them (a link, a

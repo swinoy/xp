@@ -334,9 +334,18 @@ describe('save.mjs scores a refusal you agreed with', () => {
     const r = refused();
     const { entry, card } = scoreRefusal(r.pending, { config: r.config, now: NOW });
     assert.deepEqual([entry.ended, entry.xp, entry.earned], ['refused', 50, { wise_refusal: 50 }]);
+    assert.match(card, /^🏁 LEVEL COMPLETE · ranger · 30 min$/m);
     assert.match(card, /^#7 turned down at the challenge\n❎ already done · you agreed$/m);
     assert.match(card, /^🏆 unlocked: 🙅 Wise Refusal$/m);
     assert.deepEqual(read(r.ledger).slice(-2).map((x) => [x.kind, x.ended ?? null]), [['agreed', null], ['end', 'refused']]);
+  });
+
+  it('says a quest turned down in under a minute took under a minute, never 0 min', () => {
+    const r = refused();
+    const { entry, card } = scoreRefusal(r.pending, { config: r.config, now: new Date('2026-11-24T10:00:20.000Z') });
+    assert.equal(entry.minutes, 0, 'the save keeps the number');
+    assert.match(card, /^🏁 LEVEL COMPLETE · ranger · under a minute$/m);
+    assert.doesNotMatch(card, /\b0 min\b/);
   });
 
   it('with flavour off, answers with one plain line and no score, while the save keeps the score', () => {

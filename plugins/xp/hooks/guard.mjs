@@ -103,7 +103,7 @@ const atLimit = (why) => ({ decision: 'ask', reason: `xp's guard can't read this
 
 /** Folders a recursive delete may take by name: each is rebuilt by a tool, and holds no work of anyone's. */
 export const THROWAWAY = Object.freeze(['node_modules', 'dist', 'build', 'coverage', '.cache', '__pycache__', '.pytest_cache', '.next']);
-const TREE = `a recursive delete, which deletes a whole tree for good: only a throwaway folder named exactly (${THROWAWAY.join(', ')}) or a single file passes`;
+const TREE = `a recursive delete, which deletes a whole tree for good: only a throwaway folder named exactly (${THROWAWAY.join(', ')}), a single file, or a folder the same command made with mktemp and names whole, in quotes ("$D" after D=$(mktemp -d)), passes`;
 const FIND_FILTERS = "what find's tests will match, and it deletes each match";
 
 // ---------------------------------------------------------------------------------------------------
@@ -859,7 +859,7 @@ function fromProc(cmd, lineDialect, shellDialect, ctx, depth, scope) {
   return judge(text, shellDialect, ctx, depth + 1, inner(scope));
 }
 
-const inner = (scope) => ({ cwd: scope.cwd, vars: { ...scope.vars } });
+const inner = (scope) => ({ cwd: scope.cwd, vars: { ...scope.vars }, fresh: new Set(scope.fresh) });
 
 // ---------------------------------------------------------------------------------------------------
 // git, gh
@@ -1112,8 +1112,8 @@ function ghRules(args, scope) {
 
 const REMOVE_ITEM = new Set(['remove-item', 'ri', 'rm', 'del', 'erase', 'rd', 'rmdir']);
 
-/** A recursive delete's targets: each a throwaway folder named exactly, or one file; otherwise denied. */
-function treeTargets(words, scope, ctx, dialect, { links = true, find = null } = {}) {
+/** A recursive delete's targets: each a throwaway folder named exactly, one file, or what mktemp made for this line; otherwise denied. */
+function treeTargets(words, scope, ctx, dialect, { links = true, find = null, cmd = null } = {}) {
   if (!words.length) return [denied(TREE)]; // its targets come from somewhere the guard can't read
   for (const w of words) {
     if (find && w.includes('{}')) {
@@ -1121,7 +1121,7 @@ function treeTargets(words, scope, ctx, dialect, { links = true, find = null } =
       if (verdict.length) return verdict;
       continue;
     }
-    if (throwaway(w, ctx) || singleFile(w, scope, ctx, dialect, links)) continue;
+    if ((dialect === 'bash' && madeHere(w, scope, cmd)) || throwaway(w, ctx) || singleFile(w, scope, ctx, dialect, links)) continue;
     return [denied(TREE)];
   }
   return [];
@@ -1180,7 +1180,7 @@ function findRules(args, cmd, dialect, ctx, depth, scope) {
   if (!starts.length) starts.push('.');
   const expr = args.slice(k);
   const filtered = expr.some((a) => FIND_TESTS.test(a));
-  const verdict = () => (starts.every((s) => throwaway(s, ctx)) ? [] : filtered ? [atLimit(FIND_FILTERS)] : [denied(TREE)]);
+  const verdict = () => (starts.every((s) => throwaway(s, ctx) || (dialect === 'bash' && madeHere(s, scope, cmd))) ? [] : filtered ? [atLimit(FIND_FILTERS)] : [denied(TREE)]);
   const found = expr.includes('-delete') ? verdict() : [];
   for (let e = 0; e < expr.length; e++) {
     if (!/^-(?:exec|execdir|ok|okdir)$/.test(expr[e])) continue;
@@ -1196,10 +1196,10 @@ function deleteRules(prog, args, cmd, dialect, ctx, depth, scope, opts) {
   const ps = dialect === 'powershell';
   if ((prog === 'rm' || prog === 'unlink') && !ps) {
     const o = scan(args);
-    if (prog === 'rm' && (o.shorts.has('r') || o.shorts.has('R') || has(o, '--recursive'))) return treeTargets(o.operands, scope, ctx, dialect, opts);
+    if (prog === 'rm' && (o.shorts.has('r') || o.shorts.has('R') || has(o, '--recursive'))) return treeTargets(o.operands, scope, ctx, dialect, { ...opts, cmd });
     return opts.find && o.operands.some((w) => w.includes('{}')) ? opts.find() : []; // `find ... -exec rm {} +` deletes what find picks
   }
-  if (prog === 'rimraf') return treeTargets(args.filter((a) => !a.startsWith('-')), scope, ctx, dialect, opts);
+  if (prog === 'rimraf') return treeTargets(args.filter((a) => !a.startsWith('-')), scope, ctx, dialect, { ...opts, cmd });
   if (prog === 'remove-item' || (ps && REMOVE_ITEM.has(prog))) {
     const p = removeItemParams(args);
     if (p.splat && !p.recurse) return [atLimit('the parameters Remove-Item gets, splatted from a variable')];
@@ -1372,7 +1372,47 @@ function assign(scope, word, ctx, dialect, ps = false) {
   const eq = word.indexOf('=');
   const name = word.slice(0, eq).replace(/^\$/, '');
   const { text, open } = expand(word.slice(eq + 1), scope, ctx, dialect);
-  scope.vars[ps ? name.toLowerCase() : name] = open ? null : text;
+  const key = ps ? name.toLowerCase() : name;
+  scope.vars[key] = open ? null : text;
+  scope.fresh?.delete(key);
+}
+
+/** A bash word that sets a variable: `NAME=value`, and `NAME+=value` and `NAME[i]=value`, which change what it holds. */
+const SETS = /^([A-Za-z_]\w*)(\[[^\]]*\])?(\+?)=/;
+
+/** A name whose value the guard can no longer know. */
+function forget(scope, name) {
+  scope.vars[name] = null;
+  scope.fresh?.delete(name);
+}
+
+/** The words that may name variables a command sets without `NAME=value`: `for NAME in`, `read NAME`, `unset NAME`, `printf -v NAME` and their kin. */
+function rebound(words) {
+  const [head, ...rest] = words;
+  if (head === 'for' || head === 'select') return rest.slice(0, 1);
+  if (head === 'printf') return rest.flatMap((w, k) => (w === '-v' ? [rest[k + 1]] : []));
+  return ['read', 'unset', 'mapfile', 'readarray', 'getopts', 'let', 'local', 'declare', 'typeset'].includes(head) ? rest : [];
+}
+
+/**
+ * Whether `word`, with the commands of its substitution, sets a name to what mktemp printed: `D=$(mktemp -d)`.
+ * That is a path mktemp has just made, or reserved, under a name of its own, so whatever it holds the line put
+ * there; or, where mktemp failed, nothing at all.
+ */
+function madeByMktemp(word, subs) {
+  if (!/^[A-Za-z_]\w*=(?:\$\(…\)|`…`)$/.test(word) || subs?.length !== 1) return false;
+  return ['mktemp', '/usr/bin/mktemp', '/bin/mktemp'].includes(subs[0].words[0]);
+}
+
+/**
+ * Whether `word` is a name this line set to what mktemp made, whole and in quotes: `"$D"`. Never `"$D/x"` or
+ * `$D` unquoted: an empty D, where mktemp failed, turns the one into `/x`, and bash splits the other.
+ */
+function madeHere(word, scope, cmd) {
+  const m = /^\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))$/.exec(word);
+  if (!m || !scope.fresh?.has(m[1] ?? m[2]) || !cmd) return false;
+  const at = cmd.words.flatMap((w, j) => (w === word ? [j] : []));
+  return at.length > 0 && at.every((j) => cmd.bare?.[j] === false);
 }
 
 /** bash's brace expansion of an unquoted word, `--{hard,quiet}` into two, a few dozen words at most. */
@@ -1442,8 +1482,12 @@ function judgeWords(words, cmd, dialect, ctx, depth, scope, opts = {}) {
     return [...found, ...fromProc(cmd, dialect, 'bash', ctx, depth, scope)]; // `source <(curl ...)`
   }
   if (prog === 'trap' && dialect === 'bash') {
-    const action = args.find((a) => a !== '--' && !/^-[lp]$/.test(a));
-    return action && action !== '-' ? [...found, ...judge(action, 'bash', ctx, depth + 1, inner(scope))] : found;
+    const pick = (list) => list.find((a) => a !== '--' && !/^-[lp]$/.test(a));
+    const action = pick(args);
+    if (!action || action === '-') return found;
+    // read now, with the variables as they stand, and again once the line is read, as written
+    scope.traps?.push(cmd.words[0] === 'trap' ? pick(cmd.words.slice(1)) : action);
+    return [...found, ...judge(action, 'bash', ctx, depth + 1, inner(scope))];
   }
   if (prog === 'eval' || prog === 'invoke-expression' || prog === 'iex') {
     const ps = prog !== 'eval';
@@ -1465,18 +1509,36 @@ function judgeCommand(cmd, dialect, ctx, depth, scope) {
   const ps = dialect === 'powershell';
   let words = cmd.words;
   let quoted = cmd.quoted;
+  let subs = cmd.subs ?? [];
   const drop = (n) => {
     words = words.slice(n);
     quoted = quoted.slice(n);
+    subs = subs.slice(n);
+  };
+  /** One bash assignment word into the scope; true where it set a name to what mktemp made. */
+  const set = (word, sub) => {
+    const [, name, index, plus] = SETS.exec(word);
+    if (index || plus) forget(scope, name);
+    else assign(scope, word, ctx, dialect);
+    return !index && !plus && madeByMktemp(word, sub);
   };
   if (dialect === 'bash') {
-    while (words.length && (BEFORE_A_COMMAND.has(words[0]) || /^[A-Za-z_]\w*=/.test(words[0]))) {
-      if (!BEFORE_A_COMMAND.has(words[0])) assign(scope, words[0], ctx, dialect);
+    const made = new Map();
+    while (words.length && (BEFORE_A_COMMAND.has(words[0]) || SETS.test(words[0]))) {
+      if (!BEFORE_A_COMMAND.has(words[0])) made.set(SETS.exec(words[0])[1], set(words[0], subs[0]));
       drop(1);
+    }
+    // An assignment before a program sets the name for that program alone: only a line of assignments keeps one.
+    if (!words.length) for (const [name, ok] of made) if (ok) scope.fresh?.add(name);
+    for (const w of rebound(words)) {
+      const name = /^[A-Za-z_]\w*/.exec(w ?? '')?.[0];
+      if (name) forget(scope, name);
     }
     if (NO_COMMAND.has(words[0])) drop(words.length);
     if (DECLARE.has(words[0])) {
-      for (const w of words.slice(1)) if (/^[A-Za-z_]\w*=/.test(w)) assign(scope, w, ctx, dialect);
+      words.slice(1).forEach((w, k) => {
+        if (SETS.test(w) && set(w, subs[k + 1])) scope.fresh?.add(SETS.exec(w)[1]);
+      });
       drop(words.length);
     }
   } else if (ps) {
@@ -1522,8 +1584,12 @@ export function judge(line, dialect = 'bash', given = {}, depth = 0, scope = nul
   if (depth > MAX_DEPTH) return [atLimit(`the command nests more than ${MAX_DEPTH} levels deep`)];
   const { commands, limits } = parse(line, dialect);
   const found = limits.map(atLimit);
-  const here = scope ?? { cwd: ctx.cwd, vars: {} };
+  const here = scope ?? { cwd: ctx.cwd, vars: {}, fresh: new Set() };
+  // A trap runs when its shell exits, with the variables as the line left them: its commands are read again then.
+  const own = here.traps === undefined;
+  if (own) here.traps = [];
   for (const cmd of commands) found.push(...judgeCommand(cmd, dialect, ctx, depth, here));
+  if (own) for (const action of here.traps.splice(0)) found.push(...judge(action, 'bash', ctx, depth + 1, inner(here)));
   return found;
 }
 

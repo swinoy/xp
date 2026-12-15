@@ -57,7 +57,7 @@ The spec lives in `docs/`, written for someone who wasn't there:
 | [product.md](docs/product.md) | The PRD: what xp is for, who it's for, what it needs, how a quest runs and how the game plays |
 | [architecture.md](docs/architecture.md) | The layers a run reads, the skills and how they call each other, the scripts, the repo and its checks |
 | [principles.md](docs/principles.md) | The rules that never bend, the game's ground rules, and how xp is built |
-| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D48, each with its reason |
+| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D51, each with its reason |
 | [field-notes.md](docs/field-notes.md) | Claude Code behaviour xp depends on, measured, with dates and versions |
 
 ## Working on xp

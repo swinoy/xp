@@ -496,7 +496,7 @@ export function renderCard({ entry, save, newly = [] }, { plain = false, again =
   if (plain) return renderPlain({ entry });
   const e = entry.evidence ?? {};
   const issue = entry.quest.split('#').pop();
-  const when = [entry.class, ...(entry.minutes != null ? [`${entry.minutes} min`] : [])].join(' · ');
+  const when = [entry.class, ...(entry.minutes != null ? [entry.minutes < 1 ? 'under a minute' : `${entry.minutes} min`] : [])].join(' · ');
   const out = [];
   if (entry.ended === 'not-counted') {
     out.push(`🏁 QUEST NOT COUNTED · ${when}`, `#${issue} → PR #${entry.pr}`);

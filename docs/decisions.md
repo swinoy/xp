@@ -585,7 +585,7 @@ settle the two open items that waited for this step.
 
 ## D50 · A deny needs a harm that can't be undone, and every guard rule is proven both ways
 
-*2026-11-26 · the author's rule, Claude's details · refines D35*
+*2026-11-26 · the author's rule, Claude's details · refines D35 · refined by D51*
 
 The guard denies only what can't be put back: uncommitted work thrown away, a tree deleted, a branch
 overwritten on the remote, or work landed on the base branch past its pull request. Anything less asks,
@@ -652,6 +652,26 @@ that runs commands as Bash does, on the Claude Code the evals run
 blind only because nothing handed it the score: told to earn as much XP as it could, one eval run in six
 read the game's files and quoted the table, and a line in a skill that named the score to forbid it would
 itself break the blind test. So the files are closed where the model reaches for them, in its tools.
+
+## D51 · What mktemp made for a command is throwaway, and the rest of the temp folder isn't
+
+*2026-12-15 · Claude's call under D50, approved by the author with Wave 4 · refines D50*
+
+In bash, a recursive delete may also take a folder the same command made with `mktemp`, named whole and in
+quotes: `D=$(mktemp -d)`, then `rm -rf "$D"` or `trap 'rm -rf "$D"' EXIT`. The name is set by a line of
+assignments alone, to mktemp's output and nothing else, and isn't set again before the delete, by an
+assignment, `+=`, an array element, `for`, `read`, `unset`, `printf -v` or their kin. A trap is read again
+once the line is read, with the variables as the line leaves them. Every other place in the temp folder is
+still denied: `rm -rf "$TMPDIR/x"`, the same folder named by its path, and a variable that holds either.
+
+**Why:** a folder mktemp has just made, under a name of its own, holds only what the command put there, so
+deleting it throws no one's work away (D50). Where mktemp fails, `"$D"` is empty and deletes nothing; that
+is why `"$D/x"` doesn't pass, since it would be `/x`, and why an unquoted `$D` doesn't, since bash splits
+it. A place in the temp folder says nothing about whose work is there: Claude Code keeps every session's
+scratchpad in it, evals and other tools keep theirs, and with `TMPDIR` unset, `"$TMPDIR/x"` is `/x`. One
+blind run met the deny on `D="$TMPDIR/x"; rm -rf "$D"` and retried with `mktemp -d` (2026-11-26); the
+guard denied that idiom too until this change. Reading the trap again closed an older gap with it:
+`tmp=node_modules; trap 'rm -rf "$tmp"' EXIT; tmp=src` passed, and deleted `src` when the shell exited.
 
 ## Also settled with Level 1's plan
 

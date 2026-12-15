@@ -4,6 +4,17 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.26
+
+- **A quest turned down in under a minute says so on its card,** where it said `0 min`.
+- **The guard lets a command delete the folder it made with `mktemp`** (D51): in bash, `D=$(mktemp -d)`
+  and later `rm -rf "$D"` or `trap 'rm -rf "$D"' EXIT` pass, where the name holds mktemp's output alone,
+  isn't set again before the delete, and is named whole, in quotes. Any other place in the temp folder is
+  still denied, `rm -rf "$TMPDIR/x"` among them: Claude Code keeps every session's scratchpad there.
+- **A trap is read again once the whole line is read,** with its variables as the line leaves them, and a
+  name set by `for`, `read`, `unset`, `printf -v`, `+=` or an array element is no longer taken as known.
+  Before, `tmp=node_modules; trap 'rm -rf "$tmp"' EXIT; tmp=src` passed, and deleted `src` on exit.
+
 ## 0.1.25
 
 - **Setup makes its offers in one question,** each only where it applies, and says nothing of one that

@@ -188,7 +188,7 @@ describe('the game hook scores a pull request at the end of the turn that opened
     hook(created(q, CREATE.replace('{dir}', q.dir)), { config: q.config });
     assert.equal(readJson(join(q.config, 'xp', 'pending', `${SESSION}-score.json`)).class, 'knight');
     const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: [{ match: '^pr view 31 ', stdout: JSON.stringify(VIEW(q.head)) }] });
-    assert.match(output(stop).systemMessage, /^🏁 LEVEL COMPLETE · knight · \d+ min$/m);
+    assert.match(output(stop).systemMessage, /^🏁 LEVEL COMPLETE · knight · (?:\d+ min|under a minute)$/m);
     assert.equal(JSON.parse(readFileSync(join(q.config, 'xp', 'save.json'), 'utf8')).quests[0].class, 'knight');
   });
 

@@ -20,8 +20,9 @@ const DEEP = `the command nests more than ${MAX_DEPTH} levels deep`;
 
 /**
  * The commands `line` runs, and where the reading stopped short. Each command is
- * `{ words, quoted, redirects, literals, procs, level, sep, upstream, grouped }`: `quoted[i]` says whether
- * a part of word i was quoted; a redirect is `{ op, fd, target, dup, doc }`, `doc.body` a here-document's
+ * `{ words, quoted, bare, subs, redirects, literals, procs, level, sep, upstream, grouped }`: `quoted[i]` says
+ * whether a part of word i was quoted, `bare[i]` whether it holds a `$` outside quotes, where bash splits what
+ * a variable holds, and `subs[i]` the commands of the substitutions in it, read while it was written; a redirect is `{ op, fd, target, dup, doc }`, `doc.body` a here-document's
  * text; `literals` holds the bodies of PowerShell here-strings, and `procs` the commands of each `<(...)`
  * in its words, in order; `sep` is the operator before the command at its level (in PowerShell `&` is the
  * call operator), `upstream` the command a `|` feeds it from, and `grouped` says it runs inside `( )` or a
@@ -49,7 +50,7 @@ const psPlain = (s) =>
     .replace(/[\u201c\u201d\u201e]/g, '"')
     .replace(/[\u2018\u2019\u201a\u201b]/g, "'");
 
-const fresh = (level) => ({ words: [], quoted: [], redirects: [], literals: [], procs: [], level, sep: null, upstream: null, grouped: false });
+const fresh = (level) => ({ words: [], quoted: [], bare: [], subs: [], redirects: [], literals: [], procs: [], level, sep: null, upstream: null, grouped: false });
 
 /**
  * Reads `src` from `start`, adding each simple command to `out`, and returns where it stopped: the end,
@@ -64,6 +65,8 @@ function lex(src, start, dialect, depth, out, inSub, limits) {
   let cmd = fresh(depth);
   let word = null;
   let quoted = false;
+  let bare = false; // a `$` outside quotes in this word
+  let wordFrom = out.length; // the first command read while this word was written: its substitutions'
   let redirect = null; // a redirection whose target word comes next
   let sep = null;
   let last = null; // the last command this level ended, which a `|` feeds from
@@ -90,9 +93,12 @@ function lex(src, start, dialect, depth, out, inSub, limits) {
       }
       cmd.words.push(word);
       cmd.quoted.push(quoted);
+      cmd.bare.push(bare);
+      cmd.subs.push(out.slice(wordFrom).filter((x) => x.level === depth + 1));
     }
     word = null;
     quoted = false;
+    bare = false;
   };
   const endCommand = () => {
     endWord();
@@ -117,6 +123,7 @@ function lex(src, start, dialect, depth, out, inSub, limits) {
   while (i < src.length) {
     const c = src[i];
     const next = src[i + 1];
+    if (word === null) wordFrom = out.length;
     if (c === '\n') {
       if (!(pendingOp && word === null && !redirect && !cmd.words.length && !cmd.redirects.length)) separate('\n');
       i = pending.length ? hereDocs(src, i + 1, pending, depth, out, limits) : i + 1;
@@ -264,6 +271,7 @@ function lex(src, start, dialect, depth, out, inSub, limits) {
       if (next !== '\n' && next !== '\r') add(next ?? '', true);
       i += next === '\r' && src[i + 2] === '\n' ? 3 : 2;
     } else {
+      if (c === '$') bare = true;
       add(c);
       i++;
     }

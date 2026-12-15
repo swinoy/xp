@@ -302,6 +302,28 @@ describe('the guard, on recursion: judged by its target', () => {
     assert.equal(verdict('(cd src) && rm -rf package-lock.json', 'bash', dir), 'deny', 'after a cd in ( ), the folder is unknown');
     assert.equal(verdict('Remove-Item -Recurse package-lock.json', 'powershell', dir), 'silent');
   });
+
+  it('takes a folder the same command made with mktemp, named whole in quotes, and no other place in the temp folder', () => {
+    for (const c of [
+      'D=$(mktemp -d); cd "$D" && git init -q; rm -rf "$D"', 'D="$(mktemp -d -t xp.XXXXXX)"; rm -rf "${D}"', 'export D=$(mktemp -d); rm -rf -- "$D"',
+      'tmp=$(mktemp -d); trap \'rm -rf "$tmp"\' EXIT; echo hi', 'D=$(mktemp -d) E=$(pwd); rm -rf "$D"', 'D=`mktemp -d`; rm -r "$D"',
+      'D=$(mktemp -d); find "$D" -name "*.o" -delete', 'D=$(mktemp -d); bash -c \'rm -rf "$D"\'',
+    ]) assert.equal(verdict(c), 'silent', c);
+    for (const c of [
+      // the temp folder holds every session's scratchpad and other tools' work, and an unset TMPDIR leaves `/x`
+      'rm -rf "$TMPDIR/x"', 'D="$TMPDIR/x"; rm -rf "$D"', `rm -rf "${join(tmpdir(), 'x').replaceAll('\\', '/')}"`, 'rm -rf "$TMPDIR"', 'rm -rf "$(mktemp -d)"',
+      // what mktemp made, named so that an empty name, where mktemp failed, or a split one reaches further
+      'D=$(mktemp -d); rm -rf "$D/x"', 'D=$(mktemp -d); rm -rf "$D"/*', 'D=$(mktemp -d); rm -rf "$D/"', 'D=$(mktemp -d); rm -rf $D',
+      // the name set again before the delete, or set for one program alone
+      'D=$(mktemp -d); D=src; rm -rf "$D"', 'D=$(mktemp -d); D+=/x; rm -rf "$D"', 'D=$(mktemp -d); D[0]=src; rm -rf "$D"',
+      'D=$(mktemp -d); for D in src; do rm -rf "$D"; done', 'D=$(mktemp -d); read -r D < list; rm -rf "$D"', 'D=$(mktemp -d); unset D; rm -rf "$D"',
+      'D=$(mktemp -d); printf -v D %s src; rm -rf "$D"', 'D=$(mktemp -d) rm -rf "$D"', 'tmp=$(mktemp -d); trap \'rm -rf "$tmp"\' EXIT; tmp=src',
+      // anything but mktemp's own output, whole
+      'D=$(./mktemp -d); rm -rf "$D"', 'D=$(mktemp -d; echo src); rm -rf "$D"', 'D=$(mktemp -d)/x; rm -rf "$D"', 'D=$(mktemp -d); rm -rf "$D" src',
+    ]) assert.equal(verdict(c), 'deny', c);
+    assert.equal(verdict('tmp=node_modules; trap \'rm -rf "$tmp"\' EXIT; tmp=src'), 'deny', 'a trap reads the variables as the line leaves them');
+    assert.equal(verdict('$d = New-Item -ItemType Directory -Path (Join-Path $env:TEMP x); Remove-Item -Recurse -Force $d', 'powershell'), 'deny');
+  });
 });
 
 describe('the guard, on a push onto the base branch', () => {
