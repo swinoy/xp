@@ -1,20 +1,86 @@
 # xp
 
-**Private, under construction: Level 1 cleared on 2026-11-19, and Level 2 is under way.** The skills
-under [Skills](#skills) ship in plain words, on top of the facts reader and the guards: Level 1's fourteen,
-and `setup`, the first of Level 2's. `/xp:quest` has taken a sandbox issue to a draft pull request. Level 2
-adds the game.
+**Private, under construction: Level 1 cleared on 2026-11-19, and Level 2 is under way.** Seventeen skills
+ship under [Skills](#skills): Level 1's fourteen, and Level 2's `setup`, `stats` and `side-quest`, on top of
+the facts reader, the guards and the game. `/xp:quest` has taken a sandbox issue to a draft pull request.
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
 gate, fixes the docs the change made false, merges the base, reviews its own diff in capped rounds, and
-turns in a draft pull request once you type OK. A person always merges. It needs Claude Code 2.1.332 or
-newer, Node 22 or newer, and on Windows, Git for Windows.
+turns in a draft pull request once you type OK. A person always merges.
 
 The game sits on top of that. Your class decides how often a run stops for you. Experience points come
 only from evidence a script saw: a test seen failing before its fix, a review that converged, a small
 diff. On top of the points come levels, titles and achievements. The agent plays blind: no skill text
 mentions XP, and the guard keeps the score's own files closed to it, so nothing in a run can chase points.
+
+## What it needs
+
+- **A GitHub repository with issues switched on.** A quest starts from an issue and ends in a draft pull
+  request.
+- **The GitHub CLI, `gh`, signed in** (`gh auth login`) as an account that can push to the repository.
+- **git, in a clone whose `origin` is on GitHub, with its default branch known.** Setup sets the branch,
+  where git doesn't know it yet, with `git remote set-head origin --auto`.
+- **Claude Code 2.1.332 or newer.** An older Claude Code may install xp anyway; setup checks the version
+  and stops below it.
+- **Node.js 22 or newer,** which runs xp's scripts and hooks.
+- **On Windows, Git for Windows,** whose bash Claude Code's Bash tool runs.
+
+## Install
+
+From a terminal:
+
+```bash
+claude plugin marketplace add swinoy/xp
+claude plugin install xp@swinoy
+```
+
+Then start Claude Code in a clone of your repository and type `/xp:setup`. It checks what xp needs,
+proposes the repo's facts with where it found each, and saves them on your typed OK.
+
+**Where xp runs.** Installed this way, at user scope, xp loads in every session in every repo, and so does
+its guard, which asks before every push. In an unattended run, such as `claude -p` or a scheduled job,
+nobody can answer, so the push is refused. To keep xp to the repos you choose, install it from inside each
+one at local or project scope instead:
+
+```bash
+claude plugin install xp@swinoy --scope local
+```
+
+`--scope local` writes `.claude/settings.local.json`, meant for your clone alone; `--scope project` writes
+`.claude/settings.json`, which the repo commits and shares.
+
+## Update
+
+```bash
+claude plugin marketplace update swinoy
+claude plugin update xp@swinoy
+```
+
+Then restart Claude Code. The first command refreshes the marketplace's copy of the repo, and the second
+installs the new version: an installed copy changes only when xp's version does.
+
+## Uninstall
+
+```bash
+claude plugin uninstall xp@swinoy
+```
+
+Add `--scope local` or `--scope project` for an install at that scope.
+
+## Where you stand
+
+Setup offers a status line: your open quest and its stage, under the input box in a terminal. The desktop
+app shows no status line, so type `/xp:stats` there.
+
+## Secrets
+
+xp has no secret scan of its own. What a quest builds reaches GitHub in a draft pull request, so a secret
+in it would too. GitHub's own checks are the net: secret scanning runs free on every public repository,
+and push protection for users, on by default for your account, stops a push that holds a known kind of
+secret to a public repository (Settings, then Code security, then *Push protection for yourself*). A
+private repository on GitHub Free or Pro gets neither, so keep secrets out of it yourself; setup proposes
+`.env*` as a path xp asks before editing.
 
 ## Status
 
@@ -69,14 +135,10 @@ need `claude` on your PATH), the version-bump rule and the scrub.
 node --test
 ```
 
-Until Level 2, xp is never installed. Claude Code loads it straight from the working tree:
-
-```bash
-claude --plugin-dir ./plugins/xp
-```
-
-Evals run in WSL, and sandbox runs in a Claude Code profile where only xp is loaded.
-[`CLAUDE.md`](CLAUDE.md) has the commands for both, and is the contract for changing anything here.
+Build xp in a session that doesn't load this checkout's copy of it: loaded from here, its guard closes
+the game's files and asks before every edit to the plugin. Evals run in WSL, and sandbox runs in a Claude
+Code profile where only xp is loaded. [`CLAUDE.md`](CLAUDE.md) has the commands for each, and is the
+contract for changing anything here.
 
 ## Credits
 

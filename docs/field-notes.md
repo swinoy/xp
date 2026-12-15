@@ -39,7 +39,9 @@ note before relying on it after an update, and date the new measurement.
   *"✔ Successfully updated marketplace"* while copying nothing new (same measurement).
 - **`claude plugin update` needs the qualified name, `<plugin>@<marketplace>`.** The bare name fails
   with *"Plugin not found"* even while `claude plugin list` shows the plugin installed (2026, date not
-  recorded).
+  recorded). On 2.1.332 the bare name worked: with one marketplace added, `claude plugin update xp` answered
+  as `claude plugin update xp@swinoy` did (2026-12-15, in a fresh profile). The README keeps the qualified
+  name, which works either way.
 
 The whole loop for an installed plugin, then: edit, bump `version`, validate both manifests,
 `claude plugin update <plugin>@<marketplace>`, restart Claude Code.
