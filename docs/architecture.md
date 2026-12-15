@@ -179,12 +179,13 @@ then a hook scores the run, once the draft pull request exists, and shows you th
   to install. `/verify` ships too, but only a person can start it, so no stage calls it.
 - **Two derived skills** (D24): `test-first` and `diagnose` are xp's own copies of `tdd` and
   `diagnosing-bugs` from [mattpocock/skills](https://github.com/mattpocock/skills). Each footer names the
-  original skill, the upstream commit it was last brought up to, and the MIT credit; the licence text goes
-  in `LICENSES/`. A weekly drift check goes red when those skills move past that commit: upstream's change
-  is read, anything worth having is ported by hand, never synced, and the pin moves. Both were copied at
-  `5beb35b`; `test-first` was brought up to `5bcbaba` on 2026-12-15. xp owns these two because they have
-  to produce the evidence XP counts: every test runs through the proof script. The rule: call what xp only
-  reads the output of; own what has to produce its evidence.
+  original skill, the upstream commit it was last brought up to, and the MIT credit, and links the
+  licence text in the plugin's own `LICENSES/`, since an install copies only `plugins/xp/`. A weekly drift
+  check goes red when those skills move past that commit: upstream's change is read, anything worth having
+  is ported by hand, never synced, and the pin moves. Both were copied at `5beb35b`; `test-first` was
+  brought up to `5bcbaba` on 2026-12-15. xp owns these two because they have to produce the evidence XP
+  counts: every test runs through the proof script. The rule: call what xp only reads the output of; own
+  what has to produce its evidence.
 
 ### Budgets (D36)
 
@@ -325,15 +326,16 @@ xp/
 │   ├── .claude-plugin/plugin.json   ✓ the skills array is the ship list
 │   ├── skills/                      ✓ gate/ test-first/ diagnose/ scribe/ challenge/ plan/ build/ docs/ sync/ review/ turn-in/ quest/ learn/ menu/ setup/; the game from Level 2
 │   ├── hooks/                       ✓ hooks.json guard.mjs shell.mjs closed.json game.mjs: the guards, their shell reader, the files closed to Claude, and the game's hook
-│   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1)
+│   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1); shipped, without results/
 │   ├── classes/                     ✓ knight.md ranger.md scout.md flavour.json: the classes and the words (Level 2)
 │   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
 │   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs statusline.mjs; tutorial (Level 2)
-│   └── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline; detectors in tests/lib/
+│   ├── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
+│   ├── LICENSES/                    ✓ mattpocock's MIT text, for the two derived skills
+│   └── LICENSE                      ✓ a copy of the repo's, so an installed copy carries both licences
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline, licences; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
-├── LICENSES/                        ✓ mattpocock's MIT text, for the two derived skills
 ├── .github/workflows/               ✓ ci.yml drift.yml
 └── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md ✓  CONTRIBUTING.md
 ```
@@ -365,7 +367,8 @@ Every skill is proven twice: by its eval, then on a real repo.
   near-miss case, a prompt the skill must not fire on, is `tool_used` on `Skill` with `min: 0`, `max: 0`
   and `arm: both`.
 - **Runs:** one run per case and no baseline while a skill is built; the full run, with the no-plugin
-  baseline, once per wave. Results land in `plugins/xp/evals/results/`, which git ignores.
+  baseline, once per wave. Results land in `plugins/xp/evals/results/`, which git ignores, so an installed
+  copy carries every case and none of their results.
 - **Sandbox runs** happen in the clean profile, where only xp is loaded, on the issues of
   `swinoy/xp-demo`, each on a throwaway branch that is never merged.
 

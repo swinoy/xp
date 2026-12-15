@@ -84,8 +84,8 @@ Made by Robert Braun. Ported from the author's earlier private plugins.
 - [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): xp's `test-first` and `diagnose` are
   its own copies of the `tdd` and `diagnosing-bugs` skills there, each pinned to the upstream commit it
   was last brought up to and credited in its footer, with the licence text in
-  [LICENSES/](LICENSES/mattpocock-MIT.txt). A weekly check goes red when either moves on upstream. For the
-  whole set, install that plugin.
+  [plugins/xp/LICENSES/](plugins/xp/LICENSES/mattpocock-MIT.txt). A weekly check goes red when either
+  moves on upstream. For the whole set, install that plugin.
 - [obra/superpowers](https://github.com/obra/superpowers): four ideas and no skills. Every eval gets
   pressure prompts that are written first and seen to fail. Reviewer comments become findings, and each
   one is checked against the code. A test run that errors, or finds no test, is no failing test: the proof
@@ -95,4 +95,7 @@ Made by Robert Braun. Ported from the author's earlier private plugins.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). An install copies only `plugins/xp/`, so the plugin carries both licences
+itself: [its own copy of this one](plugins/xp/LICENSE), and mattpocock's in
+[plugins/xp/LICENSES/](plugins/xp/LICENSES/mattpocock-MIT.txt). It carries the eval cases too, in
+`plugins/xp/evals/`, where the eval runner reads them, but never their results, which git ignores.

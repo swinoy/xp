@@ -4,6 +4,16 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.23
+
+- **An installed copy carries its licences.** An install copies only `plugins/xp/`, and both licences sat
+  outside it, so the footers of `test-first` and `diagnose` pointed at a file no install had. mattpocock's
+  MIT text moves to `plugins/xp/LICENSES/`, xp's own licence is copied to `plugins/xp/LICENSE`, and both
+  footers link inside the plugin. A test keeps the copy the same as the repo's `LICENSE`, both files plain
+  (no links), and every relative link in the plugin's Markdown resolving inside it.
+- **The eval cases ship with it**, in `plugins/xp/evals/`, where the eval runner reads them; their results
+  don't, since git ignores them.
+
 ## 0.1.22
 
 - **`test-first` is brought up to mattpocock/skills' newest `tdd`** (`5bcbaba`). Upstream added one

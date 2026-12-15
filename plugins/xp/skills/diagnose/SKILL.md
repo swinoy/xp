@@ -57,4 +57,4 @@ Read `${CLAUDE_SKILL_DIR}/DIAGNOSE.md` and follow it. If `${CLAUDE_SKILL_DIR}` i
 answer is this file's own folder: `DIAGNOSE.md` sits beside it. Don't go looking anywhere else.
 
 ---
-_Derived from [mattpocock/skills@5beb35b](https://github.com/mattpocock/skills/tree/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/diagnosing-bugs) (`diagnosing-bugs`). MIT licence, copyright (c) 2026 Matt Pocock: [LICENSES/mattpocock-MIT.txt](../../../../LICENSES/mattpocock-MIT.txt)._
+_Derived from [mattpocock/skills@5beb35b](https://github.com/mattpocock/skills/tree/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/diagnosing-bugs) (`diagnosing-bugs`). MIT licence, copyright (c) 2026 Matt Pocock: [LICENSES/mattpocock-MIT.txt](../../LICENSES/mattpocock-MIT.txt)._
