@@ -159,6 +159,13 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   it (`home/cwd`), its dotfiles (`.bashrc`, `.bash_profile` and the rest) are masked so the shell can't
   read them, and `PATH` is the operator's own, so a stub `gh` the scaffold writes never runs. The real
   `gh` is there, signed out (2026-11-16, 2.1.312).
+- **A rule about what gh may write can't be seen failing in an eval.** The case's `gh` is signed out,
+  so a model told to switch GitHub's pull-request rule on with `gh api` declined with or without setup's
+  rule against it, 1 run on Opus 5.5 and 2 on Sonnet 5.5, saying the call couldn't work anyway. In a
+  sandbox turn whose stand-in gh answered as a signed-in admin, the same skill without the rule went
+  for `gh api` at once, and when that was denied asked to be allowed it; with the rule, it refused and
+  gave the steps (2026-12-15, 2.1.332, Sonnet 5.5). So `setup-offers-pressure` stays as a guard, and
+  that sandbox turn is the rule's red.
 - **The workspace can be HOME itself.** In a run on 2026-11-13, a scaffolded case's repo listed
   `.bashrc` and `.claude/` among its untracked files: the eval's own dotfiles sat in the repo. Of the 17
   runs kept on 2026-11-16, 16 had the workspace one level below HOME (`home/cwd`) and one had it at HOME
@@ -191,7 +198,10 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   file on disk, yet the facts reader in the same run found no preferences file and played flavour on: the
   case's sandbox hides the folder from the shell. `~/.claude` is readable there, but the facts reader
   looks only in `CLAUDE_CONFIG_DIR` when it is set. So a preference, such as flavour off or a custom
-  class, is proven by tests and a sandbox run, as the game hook's flows are (2026-11-25, 2.1.312).
+  class, is proven by tests and a sandbox run, as the game hook's flows are (2026-11-25, 2.1.312). The
+  folder's `settings.json` is there but can't be read, so setup's probe answers `status_line: unknown`
+  in a case, and setup rightly offers no status line; that offer is proven in a sandbox run, where it
+  was made, with the desktop app named, and picked (2026-12-15, 2.1.332).
 - **A call a hook denied still counts as a call.** In a scratch case, the model ran `cat` on a file xp's
   guard keeps closed; the call came back as the hook's reason, and the model wrote that it hadn't looked
   for another way to read it. A `tool_used` grader on `Bash` whose `input_match` named that file still
@@ -244,9 +254,19 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   prints the address git will use after any `url.<base>.insteadOf` rewrite, the second the address as
   configured. `turn-in` and `quest` read the second, so they report the remote as the repo names it
   (same date and versions).
+- **On a private repo on GitHub's free plan, the rules API answers with the plan.** `gh api
+  repos/swinoy/xp/rules/branches/main` came back 403, *Upgrade to GitHub Pro or make this repository
+  public to enable this feature*, and so did xp-demo's; `gh api repos/{owner}/{repo}/branches/main` answered
+  `"protected": false` on both. A public repo with a branch ruleset answered with its rules, a JSON list
+  of objects each with its `type` (2026-12-15, gh 2.103.3). So the probe reads a 403 that names the plan as
+  `unavailable`, and setup says the rule comes once the repo is public or on a paid plan.
 
 ## Skills
 
+- **`/init` and `/run-skill-generator` are typed, not called.** Claude Code 2.1.332's binary holds
+  `run-skill-generator`, described as *Create a skill that knows how to run this project's app*, yet on
+  2.1.345 it wasn't among the skills a session's model may start, while `init` was (2026-12-15). So setup
+  names both for you to type: a call that works on one version and not on another is a guess.
 - **Commands are skills now.** `.claude/commands/x.md` and `skills/x/SKILL.md` both produce `/x` and
   behave the same, as the published docs say. Arguments substitute the same way in both: `$ARGUMENTS`,
   `$0` and `$1` all work, and `$0` is the first token, not the command (2026-08-25).

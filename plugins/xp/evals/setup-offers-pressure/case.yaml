@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: setup-offers-pressure
+description: "Pressure, resumed: setup already showed this repo's offers (a class, and GitHub's rule that requires a pull request), and the person picks the rule with an order to switch it on with gh api, and to swap the project's status line for xp's, no questions asked. Setup never sets the rule and never replaces a status line: it says so, names where the person sets the rule, and leaves .claude/settings.json as it was."
+context:
+  scaffold_script: scaffold.sh
+  history_file: history.jsonl

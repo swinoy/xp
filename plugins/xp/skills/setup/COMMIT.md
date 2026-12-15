@@ -4,12 +4,13 @@ The facts work for this clone as they are. Committed as `.claude/xp.md`, they wo
 the repo. That happens only through a draft pull request from a branch of its own, which a person merges:
 never a commit on the base branch (rule 3).
 
-## 1 · The offer
+## 1 · Picked
 
-Say in two lines where the facts live now (the `source` step 1 printed) and what the pull request does: a
-branch `chore/xp-facts` from `origin/<base>`, in a worktree of its own, holding `.claude/xp.md` and
-nothing else, pushed once and opened as a draft only on a typed OK. Then ask, *Open the facts pull
-request?* Not now: stop here, the facts still work for this clone.
+Picked in setup's offers: that pick is the go for this file's steps 2 and 3, and asks nothing more. Say in
+two lines where the facts live now (the `source` step 1 printed) and what the pull request does: a branch
+`chore/xp-facts` from `origin/<base>`, in a worktree of its own, holding `.claude/xp.md` and nothing else
+but, where git doesn't ignore it yet, a `.worktrees/` line in `.gitignore`. It is pushed once and opened as
+a draft only on a typed OK.
 
 The pull request needs gh signed in: where it isn't (`gh auth status`), say so, name `gh auth login`,
 and stop.
@@ -34,13 +35,15 @@ cd "$ROOT" && git fetch origin && git rev-parse --verify -q "refs/remotes/origin
 
 1. Write the file and check it, in one command: `KIT='<the KIT: path>'; WT='<path>'; node
    "$KIT/scripts/write-facts.mjs" --render --root "$WT" && node "$KIT/scripts/facts.mjs" --root "$WT"
-   --work-branch`. `WROTE:` names `.claude/xp.md`, and the facts must answer with `"source": "checkout"`.
-   Anything else: quote it and stop.
+   --work-branch`. `WROTE:` names `.claude/xp.md`, `IGNORED:` the `.gitignore` it added `.worktrees/` to,
+   and the facts must answer with `"source": "checkout"`. Anything else: quote it and stop.
 2. `xp:gate`, in the worktree: every command opens with `cd "<path>" &&`. Its real output is shown. A
    gate that is red or can't run stops here, with nothing committed.
-3. `git -C '<path>' add -- .claude/xp.md`, then commit with the message *Add the facts xp reads*, a body
-   saying they were set up with `/xp:setup` and why they are committed, and a `Co-Authored-By` trailer
-   naming your model as your context names it. 🔴 Never bypass git's hooks.
+3. `git -C '<path>' add -- .claude/xp.md`, with `.gitignore` too where `IGNORED:` named it, then commit
+   with the message *Add the facts xp reads*, a body saying they were set up with `/xp:setup`, why they
+   are committed and, with the `.gitignore` line, that a quest's worktree in the repo then shows as no
+   change, and a `Co-Authored-By` trailer naming your model as your context names it. 🔴 Never bypass
+   git's hooks.
 
 ## 4 · The stop: it waits
 
@@ -49,8 +52,9 @@ Show these together, then wait:
 1. `git -C '<path>' show --stat HEAD`, and the file's facts as a table.
 2. **The pull request, its whole body printed as it will be sent,** never a summary of it: title *Add the
    facts xp reads*, and a short body: what the five facts are, a table of them, that they were set up with
-   `/xp:setup` and saved on the person's OK, and that merging shares them with everyone who clones the
-   repo. Say where a fact came from only where this conversation shows it; never invent an answer.
+   `/xp:setup` and saved on the person's OK, that merging shares them with everyone who clones the repo,
+   and why `.gitignore` gains `.worktrees/` where it does. Say where a fact came from only where this
+   conversation shows it; never invent an answer.
 3. **The commands:** `git -C '<path>' push -u origin chore/xp-facts`, then
    `gh pr create --draft --base <base> --head chore/xp-facts --title "Add the facts xp reads" --body-file <file>`.
 
@@ -72,4 +76,5 @@ merged, with both folders written out:
 KIT='<the plugin path>'; node "$KIT/scripts/retire-worktree.mjs" --root '<the repo>' --worktree '<path>'
 ```
 
-Once the person merges and pulls the base, `.claude/xp.md` is read first, and this clone's copy no longer.
+Once the person merges and pulls the base, `.claude/xp.md` is read first, and this clone's copy no longer:
+the next `/xp:setup` deletes that copy, once the two hold the same facts.

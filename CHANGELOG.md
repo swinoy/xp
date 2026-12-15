@@ -4,6 +4,25 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.25
+
+- **Setup makes its offers in one question,** each only where it applies, and says nothing of one that
+  doesn't: the facts in a draft pull request; the status line, where none is set, with the desktop app
+  named as the place it doesn't show, so `/xp:stats` there; a class, where you have none; `/init` where
+  the repo has no `CLAUDE.md`; `/run-skill-generator` where it has an app to launch; and GitHub's rule
+  that requires a pull request, where the base doesn't require one. On your pick setup writes the class
+  and the status line, and names the last three for you: it never sets a rule on GitHub, and never
+  replaces a status line. With no one to answer, it prints the offers, and the picks can follow
+  `/xp:setup`.
+- **The facts pull request adds `.worktrees/` to `.gitignore`** where git doesn't ignore it yet, so a
+  quest's worktree inside the repo shows as no change.
+- **Once the facts are committed, setup deletes this clone's copy** where it holds the same facts; a copy
+  that differs is kept, and setup says why.
+- **The probe looks for what the offers need:** whether GitHub requires a pull request into the base
+  (a private repo on GitHub's free plan can't have that rule, and the probe says so), your role on the
+  repo, a `CLAUDE.md`, an app to launch, and a status line already set. `facts.mjs --preferences` also
+  names the keys your preferences file sets.
+
 ## 0.1.24
 
 - **xp names the oldest Claude Code it runs on: 2.1.332**, in `plugin.json`'s `engines`. From 2.1.323,

@@ -320,17 +320,19 @@ describe('facts.mjs --preferences: your preferences alone, for a skill that need
       preferences: DEFAULTS,
       file: join(emptyConfig, 'xp', 'preferences.md'),
       found: false,
+      set: [],
     });
   });
 
-  it('reads a background that is set, from CLAUDE_CONFIG_DIR', () => {
-    const dir = configWith('---\nbackground: "Rails developer"\n---\n');
+  it('reads a background that is set, from CLAUDE_CONFIG_DIR, and names the keys the file sets', () => {
+    const dir = configWith('---\nbackground: "Rails developer"\nclass: knight\n---\n');
     const r = run(['--preferences'], { CLAUDE_CONFIG_DIR: dir }, nowhere);
     assert.equal(r.exit, 0, r.stderr);
     const answer = JSON.parse(r.stdout);
     assert.equal(answer.preferences.background, 'Rails developer');
     assert.equal(answer.file, join(dir, 'xp', 'preferences.md'));
     assert.equal(answer.found, true);
+    assert.deepEqual(answer.set, ['background', 'class']);
   });
 
   it('looks in .claude under the home folder when CLAUDE_CONFIG_DIR is unset', () => {

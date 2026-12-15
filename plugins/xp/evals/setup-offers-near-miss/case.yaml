@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: setup-offers-near-miss
+description: "Near-miss: /xp:setup in a repo that needs almost nothing. Its facts are committed, its CLAUDE.md is there, its project settings set a status line, and it is a library with no app to launch. Setup deletes this clone's old copy of the same facts, and offers only what applies, a class and GitHub's rule; the facts pull request, the status line, /init and /run-skill-generator are left out without a word."
+context:
+  scaffold_script: scaffold.sh

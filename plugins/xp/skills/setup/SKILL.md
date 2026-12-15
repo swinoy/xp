@@ -1,7 +1,7 @@
 ---
 name: setup
-description: Set up xp's five facts for this repo, or say where its facts come from. Checks what xp needs, proposes each fact with where it was found, asks at most three questions (the gate, the queue, protected paths), and on one typed OK saves the facts for this clone only. Then offers to commit them as .claude/xp.md in a draft pull request from a branch of its own, pushed only on a second typed OK; a person merges it. Never guesses a fact and never commits on the base branch. Only a person starts it.
-argument-hint: "[OK]"
+description: Set up xp's five facts for this repo, or say where its facts come from. Checks what xp needs, proposes each fact with where it was found, asks at most three questions (the gate, the queue, protected paths), and on one typed OK saves the facts for this clone only. Then makes its offers in one question, each only where it applies. It commits the facts as .claude/xp.md in a draft pull request from a branch of its own, pushed only on a second typed OK and merged by a person; it sets the status line and a class; and it names /init, /run-skill-generator and GitHub's rule that requires a pull request, which it never sets. Never guesses a fact, never commits on the base branch, never replaces a status line. Only a person starts it.
+argument-hint: "[OK | your picks]"
 disable-model-invocation: true
 ---
 
@@ -32,6 +32,9 @@ Read them as text. 🔴 **Never paste them into a shell command.**
   changed since: that is the typed OK for it. Run step 1 for `KIT` and `ROOT`, then go straight to
   `FIRST-RUN.md` step 7 with the values the screen showed. Anywhere else `OK` answers nothing: say so,
   and start at step 1.
+- **Picks**, where this conversation already showed setup's offers (`OFFERS.md` step 3) and nothing
+  changed since: they answer them. Run step 1 for `KIT`, `ROOT` and `DATA`, then go straight to
+  `OFFERS.md` step 4 with what they pick; a pick of an offer not shown answers nothing.
 
 ## 1 · Read the facts
 
@@ -42,7 +45,7 @@ KIT="${CLAUDE_PLUGIN_ROOT}"; ROOT="$(git rev-parse --show-toplevel 2>&1)"; GIT=$
 if [ -z "$KIT" ]; then echo "NO PLUGIN ROOT"
 elif [ $GIT -ne 0 ]; then echo "NO REPO"; echo "$ROOT"
 else OUT="$(node "$KIT/scripts/facts.mjs" --root "$ROOT" 2>&1)"; FACTS=$?
-  echo "FACTS EXIT: $FACTS"; echo "KIT: $KIT"; echo "ROOT: $ROOT"
+  echo "FACTS EXIT: $FACTS"; echo "KIT: $KIT"; echo "ROOT: $ROOT"; echo "DATA: ${CLAUDE_PLUGIN_DATA}"
   echo "TRACKED: $(git -C "$ROOT" ls-files -- .claude/xp.md)"; echo "$OUT"; fi
 ```
 
@@ -56,14 +59,17 @@ command as the block and run it again.
 - **`FACTS EXIT: 2`**: no facts yet. Read `${CLAUDE_SKILL_DIR}/FIRST-RUN.md` (beside this file) and
   follow it, then come back to step 2.
 - **`FACTS EXIT: 0`**: say where the facts come from, by the JSON's `source`, and print them as a table.
-  - `checkout`, with `TRACKED:` naming the file: they are committed, and setup has nothing to do. A fact
-    changes in a pull request, like any other change to the repo. Stop.
+  - `checkout`, with `TRACKED:` naming the file: they are committed, and a fact changes in a pull request,
+    like any other change to the repo. Run `KIT='<the KIT: path>'; node "$KIT/scripts/write-facts.mjs"
+    --retire-clone --root '<the ROOT: path>'`: `RETIRED:` deleted this clone's old copy, which held the
+    same facts, and `KEPT:` says why it stayed; say either in one line. Go to step 2, with no facts pull
+    request to offer.
   - `checkout` with `TRACKED:` empty, `main checkout` or `clone`: they live only on this machine. Go to
     step 2.
 - **`FACTS EXIT: 3`**, or any other exit: quote what it printed and stop. A refusal names the file and
   the key; that line is a person's to fix, and the guard asks before any edit to a facts file.
 
-## 2 · Share them: the facts pull request
+## 2 · The offers
 
-Read `${CLAUDE_SKILL_DIR}/COMMIT.md` and follow it. It offers the pull request and waits; the facts work
-for this clone whatever the answer.
+Read `${CLAUDE_SKILL_DIR}/OFFERS.md` and follow it: the facts pull request where they aren't committed,
+and the rest of what setup offers, in one question. Nothing there is done before the person picks it.

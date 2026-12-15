@@ -44,9 +44,10 @@
 // facts and the file, and reads nothing else.
 //
 // `--preferences` reads your preferences alone, for a skill that needs no facts: `learn` pitches its
-// lessons at your background in any folder, whether the repo has xp's facts or not. It answers with every
-// preference resolved, the file they are read from and whether that file exists, so a skill can show you
-// where to set one. It never exits 2.
+// lessons at your background in any folder, whether the repo has xp's facts or not, and setup offers a
+// class only where you haven't set one. It answers with every preference resolved, the file they are read
+// from, whether that file exists and the keys it sets, so a skill can show you where to set one. It never
+// exits 2.
 //
 // Exit codes, which the skills branch on:
 //   0  the answer, as JSON on stdout
@@ -372,13 +373,22 @@ export function readProjectFacts(root) {
 export function readPreferences(dir = configDir()) {
   const file = join(dir, 'xp', 'preferences.md');
   const found = readDataFile(file, file, () => null);
-  const set = found ? validate(PREFERENCES, found, file, 'preferences') : {};
+  const set = found ? preferencesFrom(found, file) : {};
+  const preferences = Object.fromEntries(Object.entries(PREFERENCES).map(([k, spec]) => [k, Object.hasOwn(set, k) ? set[k] : spec.def]));
+  return { file: found ? file : null, preferences, set: Object.keys(set) };
+}
+
+/** The keys a preferences file's text sets, each checked as `readPreferences` checks it: for setup's writer. */
+export const parsePreferences = (raw, label = 'your preferences') => preferencesFrom(entriesOf(raw, label), label);
+
+/** The preferences in a frontmatter's entries; a custom class's keys are refused under any other class. */
+function preferencesFrom(found, file) {
+  const set = validate(PREFERENCES, found, file, 'preferences');
   const mixed = Object.keys(CLASS_KEYS).filter((k) => Object.hasOwn(set, k));
   if (mixed.length && set.class !== 'custom') {
     throw new Refused(`${file}: ${mixed.map((k) => `\`${k}\``).join(', ')} ${mixed.length === 1 ? 'is' : 'are'} read only with \`class: custom\`: set that class, or remove ${mixed.length === 1 ? 'it' : 'them'}`);
   }
-  const preferences = Object.fromEntries(Object.entries(PREFERENCES).map(([k, spec]) => [k, Object.hasOwn(set, k) ? set[k] : spec.def]));
-  return { file: found ? file : null, preferences, set: Object.keys(set) };
+  return set;
 }
 
 const classCache = new Map();
@@ -617,8 +627,8 @@ function main(argv) {
     if (preferencesOnly) {
       if (root !== undefined || workBranch || session !== null) throw new Usage('`--preferences` reads your preferences alone: give it no `--root`, `--session` or `--work-branch`');
       const dir = configDir();
-      const { file, preferences } = readPreferences(dir);
-      process.stdout.write(`${JSON.stringify({ preferences, file: join(dir, 'xp', 'preferences.md'), found: file !== null }, null, 2)}\n`);
+      const { file, preferences, set } = readPreferences(dir);
+      process.stdout.write(`${JSON.stringify({ preferences, file: join(dir, 'xp', 'preferences.md'), found: file !== null, set }, null, 2)}\n`);
       return 0;
     }
     if (root === undefined) throw new Usage('`--root` is required');

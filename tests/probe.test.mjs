@@ -64,13 +64,18 @@ function standIns(tools, extra = {}) {
 const GITHUB = {
   gh: [
     { match: '^auth status$', stdout: 'Logged in to github.com\n' },
-    { match: '^repo view demo/todo --json hasIssuesEnabled,projectsV2$', stdout: JSON.stringify({ hasIssuesEnabled: true, projectsV2: { Nodes: [{ number: 3, title: 'Roadmap', closed: false }] } }) },
+    { match: '^repo view demo/todo --json hasIssuesEnabled,projectsV2,viewerPermission$', stdout: JSON.stringify({ hasIssuesEnabled: true, projectsV2: { Nodes: [{ number: 3, title: 'Roadmap', closed: false }] }, viewerPermission: 'ADMIN' }) },
+    { match: '^api repos/demo/todo/rules/branches/main$', stdout: JSON.stringify([{ type: 'pull_request', parameters: {} }]) },
     { match: '^label list --repo demo/todo', stdout: JSON.stringify([{ name: 'bug' }, { name: 'ready' }, { name: 'Ready for dev' }]) },
     { match: '^api repos/demo/todo/milestones\\?state=open&per_page=100$', stdout: JSON.stringify([{ title: 'later', due_on: null }, { title: 'v1', due_on: '2026-12-01T08:00:00Z' }]) },
     { match: '^project field-list 3 --owner demo --format json$', stdout: JSON.stringify({ fields: [{ name: 'Title' }, { name: 'Status', options: [{ name: 'Todo' }, { name: 'In progress' }, { name: 'Done' }] }] }) },
   ],
   claude: [{ match: '^--version$', stdout: '2.1.999 (Claude Code)\n' }],
 };
+
+/** A configuration folder with no settings in it, so no run here reads the settings of whoever runs the tests. */
+const NO_CONFIG = join(base, 'no-config');
+mkdirSync(NO_CONFIG);
 
 /** This process's environment without PATH and without the running Claude Code's own path. */
 const inherited = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k) && k !== 'CLAUDE_CODE_EXECPATH'));
@@ -84,7 +89,7 @@ function probe(root, table = GITHUB, bin = standIns(['gh', 'claude']), extra = {
   const r = spawnSync(process.execPath, [SCRIPT, '--root', root], {
     encoding: 'utf8',
     timeout: 120_000,
-    env: { ...inherited(), PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`, XP_STUB_LOG: log, XP_STUB_TABLE: tableFile, GH_TOKEN: '', GITHUB_TOKEN: '', ...extra },
+    env: { ...inherited(), PATH: `${bin}${delimiter}${process.env.PATH ?? process.env.Path ?? ''}`, XP_STUB_LOG: log, XP_STUB_TABLE: tableFile, GH_TOKEN: '', GITHUB_TOKEN: '', CLAUDE_CONFIG_DIR: NO_CONFIG, ...extra },
   });
   assert.equal(r.status, 0, r.stderr);
   const calls = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
@@ -110,7 +115,7 @@ function githubRepo(files = {}, { url = 'https://github.com/demo/todo.git', head
   return dir;
 }
 
-const READ_ONLY = /^(?:auth status|repo view|label list|api repos\/[\w.-]+\/[\w.-]+\/milestones\?state=open&per_page=100|project field-list)\b/;
+const READ_ONLY = /^(?:auth status|repo view|label list|api repos\/[\w.-]+\/[\w.-]+\/(?:milestones\?state=open&per_page=100|rules\/branches\/[\w.\/-]+|branches\/[\w.\/-]+)$|project field-list)\b/;
 
 describe('probe.mjs: a GitHub repo, read and never changed', () => {
   const root = githubRepo({
@@ -132,6 +137,10 @@ describe('probe.mjs: a GitHub repo, read and never changed', () => {
     assert.equal(answer.claude, '2.1.999');
     assert.equal(answer.node, process.version);
     assert.ok(answer.must_haves.every((m) => m.ok), JSON.stringify(answer.must_haves));
+  });
+
+  it("says who merges: GitHub's rule on the base, from its rulesets, and your permission", () => {
+    assert.deepEqual(answer.merges, { rule: true, you: 'admin' });
   });
 
   it('lists every gate candidate with where it was found, the umbrella script before the CI steps', () => {
@@ -280,6 +289,55 @@ describe('probe.mjs: the Claude Code floor, from the manifest, against the Claud
   });
 });
 
+describe("probe.mjs: what setup's offers need", () => {
+  // The stand-in answers with the first row that matches, so these rows win over GITHUB's.
+  const ghWith = (rows) => ({ ...GITHUB, gh: [...rows, ...GITHUB.gh] });
+  const view = (permission) => ({ match: '^repo view', stdout: JSON.stringify({ hasIssuesEnabled: true, projectsV2: { Nodes: [] }, viewerPermission: permission }) });
+  const rules = (answer) => ({ match: '^api repos/demo/todo/rules/branches/main$', ...answer });
+  const branch = (isProtected) => ({ match: '^api repos/demo/todo/branches/main$', stdout: JSON.stringify({ name: 'main', protected: isProtected }) });
+  const merges = (rows) => probe(githubRepo(), ghWith(rows)).answer.merges;
+
+  it("reads GitHub's pull-request rule on the base: rulesets, then classic protection where you can read it", () => {
+    assert.deepEqual(merges([view('WRITE'), rules({ stdout: '[]' }), branch(false)]), { rule: false, you: 'write' });
+    const classic = { match: '^api repos/demo/todo/branches/main/protection$', stdout: JSON.stringify({ required_pull_request_reviews: { required_approving_review_count: 0 } }) };
+    assert.deepEqual(merges([view('ADMIN'), rules({ stdout: '[]' }), branch(true), classic]), { rule: true, you: 'admin' });
+    assert.deepEqual(merges([view('WRITE'), rules({ stdout: '[]' }), branch(true)]), { rule: 'unknown', you: 'write' }, 'only an admin can read classic protection');
+  });
+
+  it('says unavailable where GitHub refuses rules for the plan, and unknown where it refuses for another reason', () => {
+    const plan = { stderr: 'gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)\n', exit: 1 };
+    assert.deepEqual(merges([view('ADMIN'), rules(plan), branch(false)]), { rule: 'unavailable', you: 'admin' });
+    assert.deepEqual(merges([view('ADMIN'), rules({ stderr: 'gh: Not Found (HTTP 404)\n', exit: 1 })]), { rule: 'unknown', you: 'admin' });
+    const signedOut = { ...GITHUB, gh: [{ match: '^auth status$', stderr: 'not logged in\n', exit: 1 }] };
+    assert.deepEqual(probe(githubRepo(), signedOut).answer.merges, { rule: 'unknown', you: 'unknown' });
+  });
+
+  it('finds a CLAUDE.md at the root or in .claude/, or none', () => {
+    assert.equal(probe(githubRepo()).answer.claude_md, 'none');
+    assert.equal(probe(githubRepo({ 'CLAUDE.md': '# Notes\n' })).answer.claude_md, 'CLAUDE.md');
+    assert.equal(probe(githubRepo({ '.claude/CLAUDE.md': '# Notes\n' })).answer.claude_md, '.claude/CLAUDE.md');
+  });
+
+  it('finds an app by its first sign, with where it was found, and none in a library', () => {
+    assert.equal(probe(githubRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node --test', start: 'node server.js' } }) })).answer.app, 'package.json\'s "start" script');
+    assert.equal(probe(githubRepo({ 'public/index.html': '<!doctype html>\n' })).answer.app, 'public/index.html, a web page');
+    assert.equal(probe(githubRepo({ 'manage.py': '# django\n' })).answer.app, 'manage.py, a Django project');
+    assert.equal(probe(githubRepo({ 'package.json': JSON.stringify({ scripts: { test: 'node --test' } }), 'lib/index.js': '' })).answer.app, 'none');
+  });
+
+  it('says which settings file sets a status line, none, or unknown where one is not JSON', () => {
+    const settings = { statusLine: { type: 'command', command: 'echo hi' } };
+    assert.equal(probe(githubRepo()).answer.status_line, 'none');
+    assert.equal(probe(githubRepo({ '.claude/settings.json': JSON.stringify(settings) })).answer.status_line, 'project');
+    assert.equal(probe(githubRepo({ '.claude/settings.local.json': JSON.stringify(settings) })).answer.status_line, 'local');
+    assert.equal(probe(githubRepo({ '.claude/settings.json': '{ "statusLine": ' })).answer.status_line, 'unknown');
+    const config = join(base, 'config-with-status-line');
+    mkdirSync(config);
+    writeFileSync(join(config, 'settings.json'), JSON.stringify(settings));
+    assert.equal(probe(githubRepo(), GITHUB, standIns(['gh', 'claude']), { CLAUDE_CONFIG_DIR: config }).answer.status_line, 'user');
+  });
+});
+
 describe('probe.mjs: the gate and the facts files, from the repo alone', () => {
   it("proposes node --test where only node's default test names point at one", () => {
     const { answer } = probe(githubRepo({ 'test/app.test.mjs': "import 'node:test';\n", 'app.mjs': '' }));
@@ -310,8 +368,9 @@ describe('probe.mjs: the gate and the facts files, from the repo alone', () => {
     mkdirSync(plain);
     const keys = Object.keys(probe(plain).answer);
     assert.deepEqual(keys, [
-      'root', 'git', 'is_git', 'origin', 'repo', 'base_branch', 'gh', 'issues', 'node', 'claude', 'facts_file', 'gate_candidates',
-      'package_json', 'queue_candidates', 'queue_note', 'protected_defaults', 'protected_candidates', 'backlog', 'ignored', 'must_haves',
+      'root', 'git', 'is_git', 'origin', 'repo', 'base_branch', 'gh', 'issues', 'merges', 'node', 'claude', 'facts_file',
+      'gate_candidates', 'package_json', 'queue_candidates', 'queue_note', 'protected_defaults', 'protected_candidates', 'backlog',
+      'ignored', 'claude_md', 'app', 'status_line', 'must_haves',
     ]);
     assert.equal(probe(plain).answer.is_git, false);
   });

@@ -111,9 +111,11 @@ or a pull request.
 `/xp:quest 12` works in a GitHub repo that never ran setup. It checks what xp needs, detects what it can,
 asks at most three questions (the gate, the queue, protected paths), and on one typed OK saves the answers
 for this clone, as `xp/facts.md` in its git folder, where every worktree of the clone finds them. `setup`
-is that same step, run on its own, and it then offers to commit the facts as `.claude/xp.md` in a draft
-pull request from a branch of their own, which a person merges, so nothing lands on the base branch
-(rule 3, D45). At Level 1 the facts file was filled in by hand from `plugins/xp/templates/xp.md`.
+is that same step, run on its own, and it then makes its offers in one question, each only where it
+applies: to commit the facts as `.claude/xp.md` in a draft pull request from a branch of their own, which
+a person merges, so nothing lands on the base branch (rule 3, D45); the status line; a class; and, named
+for you to do, `/init`, `/run-skill-generator` and GitHub's rule that requires a pull request. At Level 1
+the facts file was filled in by hand from `plugins/xp/templates/xp.md`.
 
 ## The skills
 
@@ -136,7 +138,7 @@ pull request from a branch of their own, which a person merges, so nothing lands
 | `/xp:learn` | Learn a concept from your own code, ending with a short quiz; from Level 3, one question after each quest if you switch it on | you or Claude | 1 |
 | **Setup and game** | | | |
 | `/xp:menu` | Every skill and what it does, read from the plugin's own manifest | you or Claude | 1 |
-| `/xp:setup` | Checks what xp needs, asks at most three questions, saves this clone's facts on your OK, and offers to commit them in a draft pull request. Later in Level 2 it also offers the status line, the built-in `/init` where the repo has no `CLAUDE.md`, and `/run-skill-generator` where it has an app | you | 2 |
+| `/xp:setup` | Checks what xp needs, asks at most three questions, and saves this clone's facts on your OK. Then makes its offers in one question, each only where it applies: the facts in a draft pull request, the status line where none is set, a class where you have none, and, named for you and never done for you, the built-in `/init` where the repo has no `CLAUDE.md`, `/run-skill-generator` where it has an app, and GitHub's rule that requires a pull request. Once the facts are committed, it deletes the clone's copy that holds the same | you | 2 |
 | `/xp:stats` | Your save file: level, XP, your class beside what it does, achievements, recent quests; with flavour off, a plain record. A hook answers it, blocking the prompt with the answer as its reason, so the model never sees your XP (D44) | you | 2 |
 | `/xp:side-quest` | One small thing: a finding the review wrote down, or a good first issue, recommended with two alternatives; it starts nothing, and files a finding as an issue only through `scribe` on your typed OK | you or Claude | 2 |
 | `/xp:tutorial` | A guided first quest on your own private copy of the demo repo (D47) | you | 2 |
@@ -210,8 +212,8 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `target.mjs` | Resolves the range a review round reads (the branch, the base, at least one commit between them), refuses by name whatever it can't prove, and hands back the facts in the same answer | 1 |
 | `propose.mjs` | Writes down a finding nobody is fixing or filing, dated, where the `backlog` fact says: a line in a file, or a new file in a folder; with `backlog: none` it writes nothing. `--list` reads every finding back, for `side-quest` | 1 |
 | `retire-worktree.mjs` | Takes a build's worktree away without ever following a link, refuses one with uncommitted work, and proves its folder gone; turn-in prints it for you to run | 1 |
-| `probe.mjs` | Setup's look at a repo, asking git and gh only questions: the must-haves with who can fix each, the gate, queue and protected-path candidates with where each was found, the backlog by its shape, and any facts file already there | 2 |
-| `write-facts.mjs` | Setup's one way to write the facts: `--draft` saves this clone's facts from your answers, `--render` writes `.claude/xp.md` for the facts pull request, and `--dry-run` shows either first. Nothing is written that the facts reader doesn't read back as given, and a write goes through a file renamed into place (D45) | 2 |
+| `probe.mjs` | Setup's look at a repo, asking git and gh only questions: the must-haves with who can fix each, the gate, queue and protected-path candidates with where each was found, the backlog by its shape, any facts file already there, and what the offers need: whether GitHub requires a pull request into the base and who you are on the repo, a `CLAUDE.md`, an app to launch, and a status line already set | 2 |
+| `write-facts.mjs` | Setup's one writer: `--draft` saves this clone's facts from your answers, `--render` writes `.claude/xp.md` for the facts pull request, and `.worktrees/` into `.gitignore` where git doesn't ignore it, `--retire-clone` deletes the clone's copy once the committed file holds the same facts, `--preference` sets one of your preferences, and `--status-line` your settings' `statusLine`, never replacing one; `--dry-run` shows any of them first. Nothing is written that the facts reader doesn't read back as given, and a write goes through a file renamed into place (D45) | 2 |
 | `ledger.mjs` | Appends to and reads the receipts ledger, `xp/receipts.jsonl` in the clone's git folder, folds each quest's receipts into its state, finds the open quest by issue, branch or session, and assigns proof records to a quest by branch, time and ancestry (D39). It also keeps the small notes a hook reads instead of running git: which quest a session plays, and what waits for the next prompt | 2 |
 | `quest.mjs` | Starts a quest and mints its id, or resumes the open quest for the same issue with the stage it goes on from, prints the run's header and the checkpoints its class waits at, notes the class a quest plays for its later stages, and records the challenge's verdict and the review's stop as it prints them, so print and receipt can't disagree; a line it couldn't record is still printed, and the run goes on (D39) | 2 |
 | `gate.mjs` | Runs the gate command from the facts, refuses one the guard would stop, prints the last 40 lines of its output, its log and its exit code, and records the run as green, red, can't run or none; the gate skill runs it instead of the command (D39) | 2 |
