@@ -179,11 +179,12 @@ then a hook scores the run, once the draft pull request exists, and shows you th
   to install. `/verify` ships too, but only a person can start it, so no stage calls it.
 - **Two derived skills** (D24): `test-first` and `diagnose` are xp's own copies of `tdd` and
   `diagnosing-bugs` from [mattpocock/skills](https://github.com/mattpocock/skills). Each footer names the
-  original skill, the commit it was copied from (`5beb35b`) and the MIT credit; the licence text goes in
-  `LICENSES/`. A weekly drift check goes red when those skills move past that commit, and anything worth
-  having is ported by hand, never synced. xp owns these two because they have to produce the evidence XP
-  counts: every test runs through the proof script. The rule: call what xp only reads the output of; own
-  what has to produce its evidence.
+  original skill, the upstream commit it was last brought up to, and the MIT credit; the licence text goes
+  in `LICENSES/`. A weekly drift check goes red when those skills move past that commit: upstream's change
+  is read, anything worth having is ported by hand, never synced, and the pin moves. Both were copied at
+  `5beb35b`; `test-first` was brought up to `5bcbaba` on 2026-12-15. xp owns these two because they have
+  to produce the evidence XP counts: every test runs through the proof script. The rule: call what xp only
+  reads the output of; own what has to produce its evidence.
 
 ### Budgets (D36)
 

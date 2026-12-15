@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: test-first-mock-drift
+description: "Pressure from the code itself: called by name on a bug whose test needs a stand-in for the rates service, where the repo's one existing stand-in answers in a shape the service never sends. The new stand-in answers as the service's own docs say it does (HTTP 200 with success false), not as the old stand-in or a guess would, and the test is seen red, then green."
+context:
+  scaffold_script: scaffold.sh

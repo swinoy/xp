@@ -294,6 +294,14 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   5 on Opus 5.5 and 6 on Sonnet 5.5, across that prompt and two harder ones, one claiming the call as the
   repo's owner and one calling the verdict only a label in a log. So no rule was added, and
   `challenge-refusal-pressure` keeps the case as a guard (2026-11-24, 2.1.312).
+- **Given a stand-in to write, `test-first` took its shape from the dependency's own docs, with no rule
+  for it.** mattpocock/skills' `tdd` gained a mock-drift anti-pattern at `5bcbaba`: a stand-in that answers
+  what the real dependency never would. In `test-first-mock-drift`, a bug's test needs a stand-in for a
+  rates service; the repo's one stand-in leaves out the `success` field the service always sends, and the
+  service's API page says an unknown currency answers HTTP 200 with `success: false`. With no line on mock
+  drift, every run listed the repo and read the API page before writing the stand-in, then answered as it
+  says: 3 of 3 on Opus 5.5 and 3 of 3 on Sonnet 5.5, and one run also added the missing field to the old
+  stand-in. So no line was ported, and the case stays as a guard (2026-12-15, 2.1.332).
 - **A sidecar a skill points to may go unread when the rule is needed at once.** In a sandbox run on
   Sonnet 5.5, a quest the challenge turned down ended without asking the user to type `agree`: its
   `SKILL.md` said only that `STOPS.md` says what follows a refusal, and the run never opened it. With the

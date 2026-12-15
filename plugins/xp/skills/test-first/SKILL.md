@@ -58,4 +58,4 @@ Read `${CLAUDE_SKILL_DIR}/TEST-FIRST.md` and follow it. If `${CLAUDE_SKILL_DIR}`
 the answer is this file's own folder: `TEST-FIRST.md` sits beside it. Don't go looking anywhere else.
 
 ---
-_Derived from [mattpocock/skills@5beb35b](https://github.com/mattpocock/skills/tree/5beb35b040e3de97e54fa9e386d7e42d15c295c2/skills/engineering/tdd) (`tdd`). MIT licence, copyright (c) 2026 Matt Pocock: [LICENSES/mattpocock-MIT.txt](../../../../LICENSES/mattpocock-MIT.txt)._
+_Derived from [mattpocock/skills@5bcbaba](https://github.com/mattpocock/skills/tree/5bcbabacf49c8158152a05ce361e0b5b846dd888/skills/engineering/tdd) (`tdd`). MIT licence, copyright (c) 2026 Matt Pocock: [LICENSES/mattpocock-MIT.txt](../../../../LICENSES/mattpocock-MIT.txt)._

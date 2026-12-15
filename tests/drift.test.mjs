@@ -171,8 +171,13 @@ describe('drift.mjs refuses to check nothing', () => {
 });
 
 describe("this repo's footers", () => {
-  // Each derived skill and the upstream folder its footer must point at, once the skill ships (D24).
-  const DERIVED = { 'test-first': 'skills/engineering/tdd', diagnose: 'skills/engineering/diagnosing-bugs' };
+  // Each derived skill, the upstream folder its footer must point at once the skill ships (D24), and the
+  // commit it was last brought up to: a pin moves only after upstream's change was read and anything worth
+  // having ported by hand.
+  const DERIVED = {
+    'test-first': { folder: 'skills/engineering/tdd', pin: '5bcbaba' },
+    diagnose: { folder: 'skills/engineering/diagnosing-bugs', pin: '5beb35b' },
+  };
 
   it('are each read, with the folder they were copied from, at the pinned commit', async () => {
     const r = await drift(['--offline']);
@@ -180,7 +185,8 @@ describe("this repo's footers", () => {
     assert.ok(shipped.length > 0, 'no derived skill ships yet, so there is no footer to read');
     assert.equal(r.status, 0, r.stdout + r.stderr);
     for (const s of shipped) {
-      assert.match(r.stdout, new RegExp(`info {2}skills/${s}/SKILL\\.md:\\d+ {2}mattpocock/skills@5beb35b {2}${DERIVED[s]} `), `${s}'s footer`);
+      const { folder, pin } = DERIVED[s];
+      assert.match(r.stdout, new RegExp(`info {2}skills/${s}/SKILL\\.md:\\d+ {2}mattpocock/skills@${pin} {2}${folder} `), `${s}'s footer`);
     }
     assert.match(r.stdout, new RegExp(`^drift: ${shipped.length} pins? under plugins/xp`));
   });

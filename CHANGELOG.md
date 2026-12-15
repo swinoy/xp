@@ -4,6 +4,16 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.22
+
+- **`test-first` is brought up to mattpocock/skills' newest `tdd`** (`5bcbaba`). Upstream added one
+  anti-pattern, mock drift: a stand-in for a boundary that answers what the real dependency never would.
+  xp's copy held it without a line for it: given a bug whose test needs a stand-in for a rates service,
+  where the repo's only stand-in leaves out a field the service always sends, 6 runs of 6 (3 on Opus 5.5,
+  3 on Sonnet 5.5) read the service's own docs first and answered as they say. A line is added only when
+  an eval fails without it, so none was, and the case, `test-first-mock-drift`, stays as a guard. The
+  footer's pin moves to `5bcbaba`, which turns the weekly drift check green.
+
 ## 0.1.21
 
 - **The game's own files are closed to Claude** (D50). Its tables, its scorer, its hook, the status line

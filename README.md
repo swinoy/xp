@@ -82,9 +82,10 @@ Evals run in WSL, and sandbox runs in a Claude Code profile where only xp is loa
 Made by Robert Braun. Ported from the author's earlier private plugins.
 
 - [mattpocock/skills](https://github.com/mattpocock/skills) (MIT): xp's `test-first` and `diagnose` are
-  its own copies of the `tdd` and `diagnosing-bugs` skills there, each pinned to the commit it was copied
-  from and credited in its footer, with the licence text in [LICENSES/](LICENSES/mattpocock-MIT.txt). A
-  weekly check goes red when either moves on upstream. For the whole set, install that plugin.
+  its own copies of the `tdd` and `diagnosing-bugs` skills there, each pinned to the upstream commit it
+  was last brought up to and credited in its footer, with the licence text in
+  [LICENSES/](LICENSES/mattpocock-MIT.txt). A weekly check goes red when either moves on upstream. For the
+  whole set, install that plugin.
 - [obra/superpowers](https://github.com/obra/superpowers): four ideas and no skills. Every eval gets
   pressure prompts that are written first and seen to fail. Reviewer comments become findings, and each
   one is checked against the code. A test run that errors, or finds no test, is no failing test: the proof

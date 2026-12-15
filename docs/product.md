@@ -151,9 +151,9 @@ and the evals catch drift after an update.
 ([field-notes.md](field-notes.md)). One name to ignore: the built-in `/debug` troubleshoots
 Claude Code itself, not your code, so `diagnose` stays xp's. Nothing built in writes a failing test
 first either, so `test-first` stays xp's too. Both are xp's own copies of skills from
-[mattpocock/skills](https://github.com/mattpocock/skills), each pinned to the commit it was copied from,
-and xp uses its copies even where that plugin is installed, so a quest plays the same on every machine
-(D24).
+[mattpocock/skills](https://github.com/mattpocock/skills), each pinned to the upstream commit it was last
+brought up to, and xp uses its copies even where that plugin is installed, so a quest plays the same on
+every machine (D24).
 
 ### Used when present
 

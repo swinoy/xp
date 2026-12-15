@@ -251,6 +251,10 @@ Each footer names the original skill, the commit it was copied from (`5beb35b`) 
 nothing else. A weekly drift check goes red when those skills move past that commit; anything worth
 having is ported by hand, never synced.
 
+*Brought up to date on 2026-12-15:* upstream's `tdd` gained a mock-drift anti-pattern at `5bcbaba`.
+`test-first` held it without a line in an eval case built for it, so nothing was ported, and its pin moved
+to `5bcbaba`. `diagnose` stays at `5beb35b`, which upstream hasn't moved past.
+
 **Why:** built-ins ship with Claude Code and are pinned by its minimum version, while a third-party
 plugin is a separate install that moves on its own schedule. xp's `test-first` must also run every test
 through the proof script, where XP comes from, and the original can't know about that. The rule: call
