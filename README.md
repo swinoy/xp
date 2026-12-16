@@ -55,6 +55,10 @@ claude plugin install xp@swinoy --scope local
 `--scope local` writes `.claude/settings.local.json`, meant for your clone alone; `--scope project` writes
 `.claude/settings.json`, which the repo commits and shares.
 
+**Running it headless.** Plain `claude -p` grants no shell, so xp's skills can't run its scripts: `/xp:quest`
+and `/xp:setup` stop at their first step and say why. Start it with `--permission-mode auto`, or grant the
+shell with `--allowedTools`; the push still waits for a typed OK, which a headless run can't give.
+
 ## Update
 
 ```bash

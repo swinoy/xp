@@ -420,6 +420,14 @@ Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones
   in the clean profile answered `AskUserQuestion: no` (2026-11-17, 2.1.317), and an eval case gets only
   the tools its `allowed_tools` names. So `learn` takes a missing AskUserQuestion tool to mean nobody is
   there to answer, and states what it assumed instead of asking.
+- **Plain `claude -p` grants no shell, so a skill stops at its first block.** In the clean profile, with no
+  `--allowedTools` and no permission mode, `/xp:quest 2` had its facts block denied, then the facts script
+  alone, said that script needs an approval nobody could give, and ended at its first step, changing
+  nothing. `/xp:setup` had both denied, and the read of its own sidecar in the plugin's folder too; it read
+  `.claude/xp.md` itself to show the facts, and saved nothing. Started with `--permission-mode auto`, the
+  default of a terminal session, the same setup read the facts through the script and printed its offers
+  (2026-12-16, 2.1.332, Sonnet 5.5). The push still waits for a typed OK headless, so a quest there ends
+  at turn-in's stop at the latest ([plugin hooks](#plugin-hooks-the-guards)).
 - **The built-in `/verify` is a person's alone.** Asked which skills its Skill tool offered, a `claude -p`
   session in the clean profile answered `verify: no`, `run: yes`, `simplify: yes`, though `verify` was in
   the same session's list of skills and slash commands. Inside a quest, the model said there was no
