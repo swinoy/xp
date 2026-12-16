@@ -4,6 +4,21 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.28
+
+- **`/xp:tutorial`, a guided first quest** (D47). From an empty folder, on your typed OK, it makes your own
+  private copy of xp's demo repo from its template, `<your login>/xp-practice`, and says to open it. In the
+  copy it explains the five facts in plain words and, on your typed OK, files the practice issues the
+  template carries. Then it explains your class in plain words and recommends the planted bug, which you
+  start with `/xp:quest <n>`. Once a pull request closes a practice issue, it says what comes next: merge it
+  yourself, `/xp:stats` and `/xp:side-quest`, your own repo, and deleting the copy when you're done.
+- **Started inside a repo that isn't a copy, such as your own project, it asks for an empty folder
+  instead,** so the copy is never cloned inside your work.
+- **`tutorial.mjs` reads where you stand and does the two writes:** `--root` names the stage, `--make-copy`
+  makes and clones the copy, and `--seed` files the issues. A rerun makes nothing twice: an existing copy is
+  offered for reuse or the new one takes another name, and issues are matched by title, open or closed.
+- **Eighteen skills:** the manifest, the README and the menu list the tutorial.
+
 ## 0.1.27
 
 - **A quest under Claude Code's sandbox gets past the build** (D52). From Claude Code 2.1.323 the sandbox

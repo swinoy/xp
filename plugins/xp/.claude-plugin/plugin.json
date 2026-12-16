@@ -1,6 +1,6 @@
 {
   "name": "xp",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "engines": { "claude-code": ">=2.1.332" },
   "description": "Turns a GitHub issue into a draft pull request, one quest at a time: challenge, plan, build test-first, gate, review, turn in.",
   "author": {
@@ -27,6 +27,7 @@
     "./skills/menu",
     "./skills/setup",
     "./skills/stats",
-    "./skills/side-quest"
+    "./skills/side-quest",
+    "./skills/tutorial"
   ]
 }

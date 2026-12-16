@@ -220,7 +220,7 @@ All in `plugins/xp/scripts/`, Node with no dependencies, tested with `node:test`
 | `save.mjs` | Imported only by the game's hook: reads the receipts, the diff and the pull request, prices them against the XP table, and writes the save file; its own command line only reads (D40, D41) | 2 |
 | `statusline.mjs` | Prints the status line from the session's note, your flavour, the save file and the quest's `skill` receipts: class, level, quest, how far along the map, XP, or with flavour off where the class waits, the issue and the stage. It runs no git and imports nothing of xp's, so the game hook copies it with `game/titles.json` into the plugin's data folder at a session's start, and `save.mjs` takes the level arithmetic from it; `--print-command` prints the settings command (D43) | 2 |
 | `scope.mjs` | Review's scope gate: for each line a finding points at, whether the branch introduced it or only exposed it, by blame and ancestry, and UNKNOWN where it can't tell, which stops the round; moved out of the skill so no budget rises | 2 |
-| `tutorial.mjs` | Makes your private copy of the demo repo and seeds its practice issues, each on your OK (D47) | 2 |
+| `tutorial.mjs` | The tutorial's look and its two GitHub writes (D47): where you stand (`make-copy`, `open-copy`, `seed`, `play` or `done`), your private copy of the demo repo made from its template, and its practice issues filed from the files the template carries. The skill runs each write on your typed OK, and a rerun makes nothing twice: an existing copy is offered for reuse, and issues are matched by title | 2 |
 
 ### Scoring: receipts in, XP out (Level 2)
 
@@ -333,11 +333,11 @@ xp/
 │   ├── evals/                       ✓ one folder per case, <skill>-<case>/ (Level 1); shipped, without results/
 │   ├── classes/                     ✓ knight.md ranger.md scout.md flavour.json: the classes and the words (Level 2)
 │   ├── game/                        ✓ xp.json achievements.json titles.json: the game's tables (Level 2)
-│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs statusline.mjs; tutorial (Level 2)
+│   ├── scripts/                     ✓ facts.mjs entry.mjs proof.mjs target.mjs propose.mjs retire-worktree.mjs probe.mjs write-facts.mjs scope.mjs ledger.mjs quest.mjs gate.mjs save.mjs statusline.mjs tutorial.mjs
 │   ├── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
 │   ├── LICENSES/                    ✓ mattpocock's MIT text, for the two derived skills
 │   └── LICENSE                      ✓ a copy of the repo's, so an installed copy carries both licences
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline, licences; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline, licences, tutorial; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
 ├── .github/workflows/               ✓ ci.yml drift.yml

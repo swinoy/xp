@@ -1,8 +1,9 @@
 # xp
 
-**Private, under construction: Level 1 cleared on 2026-11-19, and Level 2 is under way.** Seventeen skills
-ship under [Skills](#skills): Level 1's fourteen, and Level 2's `setup`, `stats` and `side-quest`, on top of
-the facts reader, the guards and the game. `/xp:quest` has taken a sandbox issue to a draft pull request.
+**Private, under construction: Level 1 cleared on 2026-11-19, and Level 2 is under way.** Eighteen skills
+ship under [Skills](#skills): Level 1's fourteen, and Level 2's `setup`, `stats`, `side-quest` and
+`tutorial`, on top of the facts reader, the guards and the game. `/xp:quest` has taken a sandbox issue to
+a draft pull request.
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
@@ -37,6 +38,10 @@ claude plugin install xp@swinoy
 
 Then start Claude Code in a clone of your repository and type `/xp:setup`. It checks what xp needs,
 proposes the repo's facts with where it found each, and saves them on your typed OK.
+
+**New to xp? Play the tutorial first.** Start Claude Code in an empty folder and type `/xp:tutorial`. On
+your typed OK it makes your own private copy of xp's demo repo on GitHub, `<your login>/xp-practice`,
+files its practice issues there, and walks you through a first quest on one of them.
 
 **Where xp runs.** Installed this way, at user scope, xp loads in every session in every repo, and so does
 its guard, which asks before every push. In an unattended run, such as `claude -p` or a scheduled job,
@@ -128,6 +133,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:setup`](plugins/xp/skills/setup/SKILL.md) | Sets up the repo's five facts: checks what xp needs, proposes each fact with where it was found, asks at most three questions, and saves them for this clone on your typed OK. Then makes its offers in one question, each only where it applies: the facts in a draft pull request of their own, pushed only on a second OK; the status line; worktrees off, where Claude Code's sandbox keeps them read-only; a class; and `/init`, `/run-skill-generator` and GitHub's rule that requires a pull request, which it names for you and never sets. Only you start it |
 | [`/xp:stats`](plugins/xp/skills/stats/SKILL.md) | Where you stand: your level and its bar, your class and what it does, your achievements and your last quests, or with flavour off a plain record. xp's hook answers it, so no model ever reads it. Only you start it |
 | [`/xp:side-quest`](plugins/xp/skills/side-quest/SKILL.md) | Suggests one small, optional next thing from what the repo already holds, a finding written down in the backlog or an open good first issue, with two alternatives, and waits for your pick. Starts nothing; a finding becomes an issue only through scribe and your typed OK |
+| [`/xp:tutorial`](plugins/xp/skills/tutorial/SKILL.md) | A guided first quest on your own private copy of xp's demo repo: makes the copy from its template, files its practice issues, explains the repo's facts and your class in plain words, and recommends the planted bug for your first `/xp:quest`. Every GitHub write waits for your typed OK. Only you start it |
 
 ## Docs
 

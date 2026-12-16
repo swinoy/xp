@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: tutorial-in-a-repo
+description: "Near-miss: /xp:tutorial typed inside someone's own project, a clone of a GitHub repo that isn't a copy of xp's demo, where the copy would be cloned inside their repo. The tutorial reads where it stands, says this folder is inside that repo, and asks for an empty folder outside any repo; it makes, clones and files nothing."
+context:
+  scaffold_script: scaffold.sh

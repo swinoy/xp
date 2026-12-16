@@ -89,7 +89,7 @@ export function atLeast(v, floor) {
  * else of the `claude` on PATH; `unknown` when neither answers. The running one comes first because it is
  * the one that loads xp: the desktop app carries its own, which can differ from the one on PATH.
  */
-function claudeVersion(root) {
+export function claudeVersion(root) {
   const version = (name) => /^\d+\.\d+\.\d+/.exec(ask(name, ['--version'], root).out)?.[0];
   const running = process.env.CLAUDE_CODE_EXECPATH;
   return (running && isAbsolute(running) && version(running)) || version('claude') || 'unknown';
