@@ -94,8 +94,9 @@ worktree there: it stops and asks to carry on in your checkout, on the quest's o
 Setup sees the sandbox and offers to turn worktrees off, so the build branches in place without asking.
 Two more things meet a quest there. A headless run reaches no host the sandbox hasn't been told to allow,
 GitHub included: list `github.com` and `api.github.com` in `sandbox.network.allowedDomains`, and `gh` and
-git sign in from inside it as usual. And your Claude configuration folder can't be written from inside it,
-so a quest under the sandbox plays unscored for now.
+git sign in from inside it as usual. And your Claude configuration folder can't be written from inside it:
+the game still scores a quest when its pull request opens, but its card leaves the stages it can't see
+unticked, the status line doesn't show the quest, and agreeing with a refusal isn't counted, for now.
 
 ## Secrets
 

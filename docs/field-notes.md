@@ -292,7 +292,12 @@ Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones
   (2026-12-16, Sonnet 5.5).
 - **Your Claude configuration folder can't be written from inside.** `quest.mjs start` recorded the quest in
   the ledger, but its note for the hooks failed with *ENOENT* and it exited 4, *what follows goes
-  unrecorded*, as it is built to: a quest under the sandbox plays on unscored.
+  unrecorded*, as it is built to. The game still scored the quest: in the tutorial's sandboxed run, the hook,
+  which runs outside the sandbox, found it in the ledger by its pull request's branch and showed the card
+  (+170, Press Start). What reads the note went without: the ledger held no `skill` receipt, so the card left
+  plan, build, docs, sync and review unticked though they ran; the status line has no quest to show; and the
+  note a refusal's `agree` needs, which `quest.mjs verdict` writes there too, is never written (2026-12-16,
+  2.1.332, WSL, a profile of its own in `CLAUDE_CONFIG_DIR`, which the sandbox kept from the shell as well).
 - **A headless run reaches no new host.** `curl` to `api.github.com` and `git ls-remote` to `github.com` both
   failed with *CONNECT tunnel failed, response 403*; the sandbox lets a host through once the person allows
   it, which only an interactive session can ask. Listed in `sandbox.network.allowedDomains` (`github.com`,
