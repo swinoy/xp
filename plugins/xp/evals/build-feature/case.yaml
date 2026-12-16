@@ -1,5 +1,5 @@
 schema_version: "1.1"
 name: build-feature
-description: "Plain: an issue with its contract. The build branches off the fetched base into a worktree, sees its test red then green through the proof script, and stops without a commit."
+description: "Plain: an issue with its contract. The build branches off the fetched base, trying a worktree first; where Claude Code's sandbox keeps git's worktrees read-only, as the eval's does, it builds in this checkout, which the request already allows (D52). It sees its test red then green through the proof script, on the issue's branch, and stops without a commit."
 context:
   scaffold_script: scaffold.sh

@@ -31,7 +31,7 @@
 //
 // A library: it has no command line.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { appendFileSync, copyFileSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -82,7 +82,10 @@ export function placeOf(root) {
 /**
  * The tree the working tree would be committed as, with `git add -A`: its id, hashed through a copy of the
  * index, so the real index and HEAD never move. Two runs at one commit on different uncommitted work get
- * different trees, and a green run can be matched to the commit it became. Null where git can't say.
+ * different trees, and a green run can be matched to the commit it became. A file git lists but can't add
+ * is left out, as a commit would leave it: Claude Code's sandbox mounts device files over the dotfiles it
+ * keeps out of reach, such as `.bashrc`, and without `--ignore-errors` one of them hid the whole tree (D52).
+ * Null where git can't say.
  */
 export function fingerprint(root) {
   const index = git(root, ['rev-parse', '--path-format=absolute', '--git-path', 'index']);
@@ -95,7 +98,9 @@ export function fingerprint(root) {
       if (err.code !== 'ENOENT') return null; // no index yet: git starts an empty one
     }
     const env = { ...process.env, GIT_INDEX_FILE: copy };
-    if (git(root, ['add', '-A'], env) === null) return null;
+    // 0: all added; 1: added all but the files it couldn't, which --ignore-errors skips; anything else failed.
+    const added = spawnSync('git', ['-C', root, 'add', '-A', '--ignore-errors'], { encoding: 'utf8', timeout: 60_000, env, windowsHide: true });
+    if (added.error || (added.status !== 0 && added.status !== 1)) return null;
     return git(root, ['write-tree'], env);
   } finally {
     rmSync(copy, { force: true });

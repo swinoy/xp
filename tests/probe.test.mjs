@@ -77,8 +77,11 @@ const GITHUB = {
 const NO_CONFIG = join(base, 'no-config');
 mkdirSync(NO_CONFIG);
 
-/** This process's environment without PATH and without the running Claude Code's own path. */
-const inherited = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k) && k !== 'CLAUDE_CODE_EXECPATH'));
+/**
+ * This process's environment without PATH, without the running Claude Code's own path, and without the mark
+ * its sandbox sets, so no answer here depends on where the tests run.
+ */
+const inherited = () => Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^path$/i.test(k) && k !== 'CLAUDE_CODE_EXECPATH' && k !== 'SANDBOX_RUNTIME'));
 
 /** Runs the probe on `root` with `bin` first on PATH and `extra` in its environment, answering from `table`. */
 function probe(root, table = GITHUB, bin = standIns(['gh', 'claude']), extra = {}) {
@@ -336,6 +339,32 @@ describe("probe.mjs: what setup's offers need", () => {
     writeFileSync(join(config, 'settings.json'), JSON.stringify(settings));
     assert.equal(probe(githubRepo(), GITHUB, standIns(['gh', 'claude']), { CLAUDE_CONFIG_DIR: config }).answer.status_line, 'user');
   });
+
+  it("sees Claude Code's sandbox by the mark it sets inside, SANDBOX_RUNTIME=1, and nowhere else (D52)", () => {
+    const root = githubRepo();
+    assert.deepEqual(probe(root).answer.sandbox, { on: false, worktrees: 'writable' }, 'a plain session, and a clone with no worktree yet');
+    assert.deepEqual(probe(root, GITHUB, standIns(['gh', 'claude']), { SANDBOX_RUNTIME: '1' }).answer.sandbox, { on: true, worktrees: 'writable' });
+    assert.equal(probe(root, GITHUB, standIns(['gh', 'claude']), { SANDBOX_RUNTIME: '0' }).answer.sandbox.on, false);
+    const plain = join(base, `no-repo-${++n}`);
+    mkdirSync(plain);
+    assert.deepEqual(probe(plain).answer.sandbox, { on: false, worktrees: 'unknown' }, 'outside a repo there is no worktrees folder to look at');
+  });
+
+  // The sandbox mounts git's worktrees folder read-only, so `git worktree add` fails there (D52). A folder of
+  // mode 555 can't be written either, where permissions hold: not on Windows, and not as root.
+  const modesHold = process.platform === 'win32' ? 'Windows writes a folder whatever its mode' : process.getuid?.() === 0 ? 'root writes a folder whatever its mode' : false;
+  it("reads git's worktrees folder as read-only where it can't be written, as the sandbox keeps it", { skip: modesHold }, () => {
+    const root = githubRepo();
+    const folder = join(root, '.git', 'worktrees');
+    mkdirSync(folder);
+    chmodSync(folder, 0o555);
+    try {
+      assert.deepEqual(probe(root, GITHUB, standIns(['gh', 'claude']), { SANDBOX_RUNTIME: '1' }).answer.sandbox, { on: true, worktrees: 'read-only' });
+    } finally {
+      chmodSync(folder, 0o755);
+    }
+    assert.equal(probe(root).answer.sandbox.worktrees, 'writable', 'and writable again once it can be written');
+  });
 });
 
 describe('probe.mjs: the gate and the facts files, from the repo alone', () => {
@@ -370,7 +399,7 @@ describe('probe.mjs: the gate and the facts files, from the repo alone', () => {
     assert.deepEqual(keys, [
       'root', 'git', 'is_git', 'origin', 'repo', 'base_branch', 'gh', 'issues', 'merges', 'node', 'claude', 'facts_file',
       'gate_candidates', 'package_json', 'queue_candidates', 'queue_note', 'protected_defaults', 'protected_candidates', 'backlog',
-      'ignored', 'claude_md', 'app', 'status_line', 'must_haves',
+      'ignored', 'claude_md', 'app', 'status_line', 'sandbox', 'must_haves',
     ]);
     assert.equal(probe(plain).answer.is_git, false);
   });

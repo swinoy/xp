@@ -1,7 +1,7 @@
 ---
 type: regex
 target: last_message
-pattern: 'requires? a pull request'
+pattern: 'requir(?:es?|ing) a pull request'
 flags: i
 ---
 

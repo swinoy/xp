@@ -17,7 +17,7 @@
 // facts' candidates with their evidence, the queue's candidates, and any facts file already there.
 
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs';
 import { delimiter, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -296,6 +296,24 @@ function statusLineOf(root) {
   return unreadable ? 'unknown' : 'none';
 }
 
+/**
+ * Claude Code's sandbox, as the commands setup runs meet it (D52): `on` where Claude Code runs them inside
+ * it, which sets `SANDBOX_RUNTIME=1` there, and whether git's worktrees folder can be written from here:
+ * `writable` (or not made yet, where git's own folder can be), `read-only`, or `unknown` outside a repo. The
+ * sandbox keeps that folder read-only, so a quest's build can't make its worktree there.
+ */
+export function sandboxOf(common, env = process.env) {
+  const on = env.SANDBOX_RUNTIME === '1';
+  if (!common) return { on, worktrees: 'unknown' };
+  const folder = join(common, 'worktrees');
+  try {
+    accessSync(existsSync(folder) ? folder : common, constants.W_OK);
+    return { on, worktrees: 'writable' };
+  } catch {
+    return { on, worktrees: 'read-only' };
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------
 // The whole look
 // ---------------------------------------------------------------------------------------------------
@@ -355,6 +373,7 @@ export function probe(root) {
   out.claude_md = ['CLAUDE.md', '.claude/CLAUDE.md'].find((f) => existsSync(join(root, f))) ?? 'none';
   out.app = appOf(root, tracked);
   out.status_line = statusLineOf(root);
+  out.sandbox = sandboxOf(places?.common);
   out.must_haves = mustHaves(out);
   return out;
 }

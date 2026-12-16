@@ -245,12 +245,55 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   too complex to verify that it stays inside the worktree"*; `git -C <main checkout> status` and `log`,
   which *"redirect git to the shared checkout"*; and `cd <main checkout> && git rev-parse`. The same four
   ran in a control session without `EnterWorktree`. Measured with `claude -p` in the clean profile, Bash
-  allowed, in a throwaway repo (2026-11-13, 2.1.317).
+  allowed, in a throwaway repo (2026-11-13, 2.1.317). **Still so on 2.1.332:** after `EnterWorktree`, the
+  facts block every stage opens with, `ROOT="$(git rev-parse --show-toplevel 2>&1)"`, was refused as *too
+  complex to verify*, and so were `git -C <main checkout>` and `cd <main checkout> && git log`, while a
+  plain `git switch -c` and a commit in the worktree ran (2026-12-16, WSL, the sandbox on).
 - **Entering a worktree made by `git worktree add` asks first.** `EnterWorktree` with a `path` stopped to
   confirm the move, which *"moves the session's working directory and write access there, and loads
   project configuration"* from it, even with the tool allowed. Under `claude -p` that ends as a refusal;
   in a person's session it is one more stop on every quest (same run).
 - **So `build` makes its worktree with `git worktree add` and `cd`s into it** (D32).
+
+Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones of the demo repo whose
+`.claude/settings.local.json` turned the sandbox on, Bash allowed (2026-12-16, 2.1.332, Sonnet 5.5):
+
+- **The sandbox keeps `.git/worktrees` read-only, apart from the session's own worktrees.** `git worktree
+  add --no-track -b feat/9-probe .worktrees/9 origin/main` printed *fatal: could not create directory of
+  '.git/worktrees/9': Read-only file system* and exited 128, with the branch already made. A commit in a
+  worktree made outside the sandbox failed the same way, *Unable to create '.git/worktrees/7/index.lock':
+  Read-only file system*, and passed once the session was given the folder with `--add-dir`. Claude Code's
+  own instructions to the model say so, and to run such a command outside the sandbox where that is
+  allowed, else to give the person the command. The binary gates the block behind a feature flag.
+- **No setting narrower than the person's own `/add-dir` makes a worktree work there.**
+  `sandbox.excludedCommands: ["git worktree add *"]` ran the command outside the sandbox and made the
+  worktree, but its first commit failed as above. The settings schema's other key near it,
+  `allowWriteWithinDeny`, takes canonical absolute paths of folders that already exist, one per worktree.
+- **In place, everything a quest writes works.** `git switch --no-track -c` and a commit in the checkout the
+  session started in ran; so did the proof script and the ledger, which write in `.git/xp/`. So under the
+  sandbox `build` offers to carry on in the checkout, on your OK (D52).
+- **A whole quest then runs in place.** With no answer up front, `/xp:quest` on the demo's scaffold stopped
+  once, at the build's question; after `OK` it switched to its branch and ran every stage to turn-in's stop:
+  red then green with their fingerprints, the gate and its commit, docs, sync, the review with `/code-review`
+  and its read-only agent, `/simplify`, and turn-in, with `main` unmoved (Sonnet 5.5). In place, the review
+  needed no `--add-dir`, which Waves 1 and 2 gave it for a worktree in headless runs.
+- **A script can tell it is inside.** The sandbox sets `SANDBOX_RUNTIME=1` in a command's environment, which
+  a session without the sandbox didn't have, and `test -w .git/worktrees` there says not writable; setup's
+  probe reads both.
+- **The sandbox puts device files where it keeps dotfiles out of reach.** Inside it, `.bashrc`, `.gitconfig`,
+  `.gitmodules`, `.mcp.json`, `.vscode` and their kin, and folders under `.claude/` such as `agents` and
+  `skills`, stood in the repo as character devices, each listed by `git status` as untracked, and none of
+  them on disk once the session ended. `git add -A` stopped at the first with *can only add regular files,
+  symbolic links or git-directories*, which left every proof record without its fingerprint until the
+  fingerprint passed `--ignore-errors`. xp stages by path, so they never reach a commit.
+- **Your Claude configuration folder can't be written from inside.** `quest.mjs start` recorded the quest in
+  the ledger, but its note for the hooks failed with *ENOENT* and it exited 4, *what follows goes
+  unrecorded*, as it is built to: a quest under the sandbox plays on unscored.
+- **A headless run reaches no new host.** `curl` to `api.github.com` and `git ls-remote` to `github.com` both
+  failed with *CONNECT tunnel failed, response 403*; the sandbox lets a host through once the person allows
+  it, which only an interactive session can ask. Listed in `sandbox.network.allowedDomains` (`github.com`,
+  `api.github.com` and `*.githubusercontent.com`), the same calls passed: `curl` got 200, `gh api user` named
+  the account, and `git ls-remote` read a private repository through gh's credential helper.
 
 ## Git, as xp's steps meet it
 
@@ -593,6 +636,3 @@ Open until someone measures them; each blocks the level that names it.
 - Whether two repos can hold different `userConfig` values through project-scope installs.
 - Whether two marketplaces really can't share a name on one machine, which D30 assumes (Level 2).
 - Whether the progress band can animate, and how cheaply (Level 4).
-- Whether `quest.mjs` can write its notes into the configuration folder when Claude Code's own sandbox
-  is on for the Bash tool; where it can't, a quest says it goes unrecorded and plays on unscored (Level 2,
-  before the public release).

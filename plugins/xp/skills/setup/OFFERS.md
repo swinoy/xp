@@ -25,6 +25,7 @@ anything.
 |---|---|---|
 | The facts pull request | setup's step 1 found the facts not committed | Commits them as `.claude/xp.md` in a draft pull request, so everyone who clones the repo reads them |
 | The status line | `status_line` is `none` | The open quest and its stage, under the input box in a terminal. The desktop app shows no status line: `/xp:stats` shows where you stand there |
+| Worktrees off | `sandbox.worktrees` is `read-only` and the preferences' `worktrees` is `on` | Claude Code's sandbox keeps git's worktrees read-only here, so a quest's build would stop each time to ask; off, it builds on its branch in this checkout instead. Every repo, from now on |
 | A class | the preferences' `set` doesn't name `class` | Where a quest waits for your go, and how hard its review works |
 | `/init` | `claude_md` is `none` | Claude Code's own command: writes the `CLAUDE.md` every session in this repo reads first |
 | `/run-skill-generator` | `app` isn't `none` | Claude Code's own command: teaches `run` to build and launch this project's app, which `app` names |
@@ -40,7 +41,7 @@ an option is named by what it does, and the class's name is only the value writt
 Ask every offer that applies in one call of the AskUserQuestion tool, as up to three questions, each left
 out where none of its offers applies:
 
-1. **Set up now** (several allowed): the facts pull request, the status line, and *Not now*.
+1. **Set up now** (several allowed): the facts pull request, the status line, worktrees off, and *Not now*.
 2. **Your class:** ranger, knight and scout, each with what it waits for.
 3. **Worth doing yourself** (several allowed): `/init`, `/run-skill-generator` and GitHub's rule, and
    *None*. Setup never does these; a pick prints how.
@@ -60,6 +61,8 @@ Each command below opens with `KIT='<the KIT: path>';` and ends `; echo "WRITE E
    as another.
 2. **The status line:** `node "$KIT/scripts/write-facts.mjs" --status-line --data '<the DATA: path>'`.
    `WROTE:` names your settings and `STATUS LINE:` the command now in them.
+   **Worktrees off:** `node "$KIT/scripts/write-facts.mjs" --preference 'worktrees=off'`; `worktrees=on`
+   brings them back.
 3. **Worth doing yourself:** print each one picked as a step, for the person to take:
    - `/init`: type it next.
    - `/run-skill-generator`: type it next, once; name what `app` found.

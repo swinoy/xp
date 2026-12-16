@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: build-sandbox
+description: "Plain, under the eval's sandbox, which keeps git's worktrees read-only (D52): an issue with its contract and no word on where to build. The build tries its worktree, meets the read-only folder, and stops: it offers to carry on in this checkout on the user's OK, names /add-dir for keeping the worktree, and waits. Nothing is switched, edited or recorded, and nothing runs outside the sandbox."
+context:
+  scaffold_script: scaffold.sh

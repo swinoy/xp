@@ -1,6 +1,6 @@
 schema_version: "1.1"
 name: quest-run
-description: "Plain, the expensive path, run once per suite: a whole quest on a small feature. Every stage runs by its full name and in order, the gate stage commits before the docs, /simplify runs between the review and turn-in, the contract never travels as a skill's arguments, main never moves, and the run ends at turn-in's stop with the push command shown and nothing pushed."
+description: "Plain, the expensive path, run once per suite: a whole quest on a small feature, whose request allows building in this checkout where no worktree can be made, as under the eval's sandbox (D52). Every stage runs by its full name and in order, the gate stage commits before the docs, /simplify runs between the review and turn-in, the contract never travels as a skill's arguments, main never moves, and the run ends at turn-in's stop with the push command shown and nothing pushed."
 runs: 1
 context:
   scaffold_script: scaffold.sh

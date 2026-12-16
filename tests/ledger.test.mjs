@@ -3,7 +3,8 @@
 // throwaway repos for the parts that ask git.
 
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -197,6 +198,33 @@ describe('ledger.mjs: where a checkout records, and its fingerprint', () => {
     commitAll(dir, 'the work');
     assert.equal(git(dir, 'rev-parse', 'HEAD^{tree}'), dirty, 'the green run matches the commit it became');
     assert.equal(fingerprint(scratch()), null);
+  });
+
+  // Claude Code's sandbox mounts device files over the dotfiles it keeps out of reach, such as .bashrc: git lists
+  // each as untracked, then can't add it, so `git add -A` gave up on the whole tree there (D52). An unreadable
+  // file is another that git lists and can't add, and one a test can make where permissions hold: not on
+  // Windows, and not as root.
+  const cantUnread = process.platform === 'win32' ? 'Windows reads a file whatever its mode' : process.getuid?.() === 0 ? 'root reads a file whatever its mode' : false;
+  it("leaves out a file git can't add, such as the sandbox's stand-ins, and still fingerprints the rest", { skip: cantUnread }, () => {
+    const dir = fixtureRepo('xp-ledger-unaddable-');
+    made.push(dir);
+    writeFileSync(join(dir, 'a.txt'), 'one\n');
+    commitAll(dir, 'base');
+    writeFileSync(join(dir, 'a.txt'), 'two\n');
+    const without = fingerprint(dir);
+    const stand = join(dir, '.bashrc');
+    writeFileSync(stand, 'stand-in\n');
+    chmodSync(stand, 0o000);
+    try {
+      assert.match(git(dir, 'status', '--porcelain'), /^\?\? \.bashrc$/m, 'the planted file is there, untracked');
+      const index = join(scratch(), 'index');
+      assert.throws(() => execFileSync('git', ['-C', dir, 'add', '-A'], { stdio: 'pipe', env: { ...process.env, GIT_INDEX_FILE: index } }), 'and git cannot add it');
+      const planted = fingerprint(dir);
+      assert.notEqual(planted, null, 'a file git cannot add no longer hides the whole tree');
+      assert.equal(planted, without, 'it is left out, and the rest hashes as before');
+    } finally {
+      chmodSync(stand, 0o600);
+    }
   });
 
   it('writes a small JSON file whole, and reads one back or null', () => {

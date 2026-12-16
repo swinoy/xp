@@ -347,7 +347,7 @@ is still a question to ask and a key to validate.
 
 ## D32 · Worktrees: a measurement beats a borrowed idea
 
-*2026-11-13 · the author · supersedes D27's worktree idea*
+*2026-11-13 · the author · supersedes D27's worktree idea · refined by D52*
 
 `build` makes its worktree with plain git: `git worktree add`, then `cd` into it, as the author's earlier
 plugin does. It never calls Claude Code's `EnterWorktree` tool.
@@ -672,6 +672,30 @@ scratchpad in it, evals and other tools keep theirs, and with `TMPDIR` unset, `"
 blind run met the deny on `D="$TMPDIR/x"; rm -rf "$D"` and retried with `mktemp -d` (2026-11-26); the
 guard denied that idiom too until this change. Reading the trap again closed an older gap with it:
 `tmp=node_modules; trap 'rm -rf "$tmp"' EXIT; tmp=src` passed, and deleted `src` when the shell exited.
+
+## D52 · Under Claude Code's sandbox, a quest builds in your checkout, on your OK
+
+*2026-12-16 · Claude's call, approved by the author with Wave 5 · refines D32*
+
+From 2.1.323, Claude Code's sandbox keeps a repository's `.git/worktrees` read-only, apart from the
+session's own worktrees, so `build` can't make its worktree there: `git worktree add` fails once it has made
+the branch, and so does every commit in a worktree the session wasn't given. Where it fails, `build` stops
+and offers to carry on in this checkout, on that branch, for this quest, once you type OK; or you make the
+worktree yourself and give the session the folder with `/add-dir`. A request that already says to work in
+this checkout where no worktree can be made is that OK. Setup's probe sees the sandbox, and setup offers to
+turn worktrees off, so every quest after it branches in place without asking. Rule 3 holds either way: the
+work happens on its own branch, never on the base.
+
+**Why:** measured on 2.1.332, nothing narrower makes a worktree work under the sandbox
+([field-notes.md](field-notes.md#worktrees)). `sandbox.excludedCommands` takes `git worktree add` out of
+the sandbox, but the first commit in that worktree still fails until the session is given the folder, which
+only you can do. Claude Code's own `EnterWorktree` makes a worktree whose commits pass, but its isolation
+still refuses every command that names git in a substitution, as each stage's first block does, and any git
+aimed at the main checkout, as D32 found on 2.1.317. In place, the branch, the commits, the proof records
+and the receipts all work. A switch moves your checkout off its branch under anyone working in it, which is
+why worktrees are the default, so it waits for your OK, or for the preference that gives it once for every
+quest. The tutorial's practice copy needs no worktree, since it holds nothing else, but it follows your
+preference like any repo, so the flow you learn there is the one your own repos run.
 
 ## Also settled with Level 1's plan
 

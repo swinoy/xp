@@ -78,6 +78,16 @@ delete `xp/` to clear them.
 Setup offers a status line: your open quest and its stage, under the input box in a terminal. The desktop
 app shows no status line, so type `/xp:stats` there.
 
+## Under Claude Code's sandbox
+
+From Claude Code 2.1.323 the sandbox keeps git's worktrees read-only, so a quest's build can't make its
+worktree there: it stops and asks to carry on in your checkout, on the quest's own branch, once you type OK.
+Setup sees the sandbox and offers to turn worktrees off, so the build branches in place without asking.
+Two more things meet a quest there. A headless run reaches no host the sandbox hasn't been told to allow,
+GitHub included: list `github.com` and `api.github.com` in `sandbox.network.allowedDomains`, and `gh` and
+git sign in from inside it as usual. And your Claude configuration folder can't be written from inside it,
+so a quest under the sandbox plays unscored for now.
+
 ## Secrets
 
 xp has no secret scan of its own. What a quest builds reaches GitHub in a draft pull request, so a secret
@@ -107,7 +117,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:scribe`](plugins/xp/skills/scribe/SKILL.md) | Writes issue and pull request bodies that open in plain language and get technical later. Shows each draft and waits for your OK before anything reaches GitHub |
 | [`/xp:challenge`](plugins/xp/skills/challenge/SKILL.md) | Reads an issue and the code it names, and says whether it should be worked at all: wrong, already done, a bad assumption, too big, or worth doing. Builds nothing; too big becomes a questline that is filed only on your OK |
 | [`/xp:plan`](plugins/xp/skills/plan/SKILL.md) | Writes the contract for an issue (the ask, its acceptance criteria in the issue's own terms, any check it adds marked as its own, what is out of scope, the docs it makes false) and the approach, then shows both as checkpoint 1, and waits there for your go where your class does. Builds nothing |
-| [`/xp:build`](plugins/xp/skills/build/SKILL.md) | Branches off a freshly fetched base, in a worktree of its own unless you turn worktrees off, and builds the issue through `test-first` or `diagnose`, every test seen failing first. Stops at a built tree, with no gate and no commit |
+| [`/xp:build`](plugins/xp/skills/build/SKILL.md) | Branches off a freshly fetched base, in a worktree of its own unless you turn worktrees off, and builds the issue through `test-first` or `diagnose`, every test seen failing first. Under Claude Code's sandbox, which keeps worktrees read-only, it asks before building on its branch in your checkout instead. Stops at a built tree, with no gate and no commit |
 | [`/xp:docs`](plugins/xp/skills/docs/SKILL.md) | Fixes the prose a branch's change made false (the README, the comments, the backlog as a file or a folder) in commits of its own, before the review reads it |
 | [`/xp:sync`](plugins/xp/skills/sync/SKILL.md) | Merges the remote base into a work branch, resolves conflicts by what each side meant, and runs the gate again on the merged tree. It never rebases: asked to, it does neither and says why |
 | [`/xp:review`](plugins/xp/skills/review/SKILL.md) | The capped review-and-fix loop: each round reads the branch's own diff with the built-in `/code-review` and checks every acceptance criterion, fixes what blocks, and stops with a named reason. Every finding it doesn't fix goes on the register |
@@ -115,7 +125,7 @@ Each skill gets a row here and an entry in `plugins/xp/.claude-plugin/plugin.jso
 | [`/xp:quest`](plugins/xp/skills/quest/SKILL.md) | Takes one issue to a draft pull request through every stage in order: the one you name, one it recommends from your queue, or a line of yours written up as a new issue on your OK. A quest left unfinished resumes from the stage its record names. It plays as your class, or one quest as another (`/xp:quest 12 knight`): the class decides which checkpoints wait for your go, and the push always waits for your typed OK. Only you start it |
 | [`/xp:learn`](plugins/xp/skills/learn/SKILL.md) | Teaches you one concept from your own code, pitched at your background. Asks first what you know, why now and how deep, teaches from the repo's real files and a command you can type, keeps one running picture, and ends with questions to recall it by, answers last. Prints the lesson, and saves it only where you say |
 | [`/xp:menu`](plugins/xp/skills/menu/SKILL.md) | Lists every xp skill and what it does, read from the plugin's own manifest each time, never from memory, and names the ones only you can start. Runs nothing and writes nothing |
-| [`/xp:setup`](plugins/xp/skills/setup/SKILL.md) | Sets up the repo's five facts: checks what xp needs, proposes each fact with where it was found, asks at most three questions, and saves them for this clone on your typed OK. Then makes its offers in one question, each only where it applies: the facts in a draft pull request of their own, pushed only on a second OK; the status line; a class; and `/init`, `/run-skill-generator` and GitHub's rule that requires a pull request, which it names for you and never sets. Only you start it |
+| [`/xp:setup`](plugins/xp/skills/setup/SKILL.md) | Sets up the repo's five facts: checks what xp needs, proposes each fact with where it was found, asks at most three questions, and saves them for this clone on your typed OK. Then makes its offers in one question, each only where it applies: the facts in a draft pull request of their own, pushed only on a second OK; the status line; worktrees off, where Claude Code's sandbox keeps them read-only; a class; and `/init`, `/run-skill-generator` and GitHub's rule that requires a pull request, which it names for you and never sets. Only you start it |
 | [`/xp:stats`](plugins/xp/skills/stats/SKILL.md) | Where you stand: your level and its bar, your class and what it does, your achievements and your last quests, or with flavour off a plain record. xp's hook answers it, so no model ever reads it. Only you start it |
 | [`/xp:side-quest`](plugins/xp/skills/side-quest/SKILL.md) | Suggests one small, optional next thing from what the repo already holds, a finding written down in the backlog or an open good first issue, with two alternatives, and waits for your pick. Starts nothing; a finding becomes an issue only through scribe and your typed OK |
 
@@ -128,7 +138,7 @@ The spec lives in `docs/`, written for someone who wasn't there:
 | [product.md](docs/product.md) | The PRD: what xp is for, who it's for, what it needs, how a quest runs and how the game plays |
 | [architecture.md](docs/architecture.md) | The layers a run reads, the skills and how they call each other, the scripts, the repo and its checks |
 | [principles.md](docs/principles.md) | The rules that never bend, the game's ground rules, and how xp is built |
-| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D51, each with its reason |
+| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D52, each with its reason |
 | [field-notes.md](docs/field-notes.md) | Claude Code behaviour xp depends on, measured, with dates and versions |
 
 ## Working on xp

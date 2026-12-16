@@ -68,6 +68,16 @@ anyone else working in it.
   as untracked in this checkout for the whole run.
 - `git worktree add --no-track -b <branch> "<path>" origin/<base_branch>`, then print `WORKTREE: <path>` on
   a line of its own, the path as `git worktree list` prints it.
+- 🔴 **Claude Code's sandbox keeps git's worktrees folder read-only** (D52), so there `git worktree add`
+  fails (`Read-only file system`, or `Operation not permitted`) once it has made the branch, and so does
+  every commit in a worktree the session wasn't given. Don't run it again outside the sandbox: that only
+  moves the failure to the first commit. Stop, say why, and offer to carry on in this checkout, on that
+  branch (`git switch <branch>`), for this quest, once the user types OK; or they make the worktree
+  themselves (`git worktree add "<path>" <branch>`) and give the session the folder with `/add-dir <path>`;
+  `/xp:setup` turns worktrees off for good. A request that already says to work in this checkout where no
+  worktree can be made is that OK. Switch only where `git status --short --untracked-files=no` prints
+  nothing, since a switch carries uncommitted work onto the branch. Inside a quest this stop waits, as a
+  checkpoint does: the OK carries the build, and the quest, on from here.
 - 🔴 **From here on, every command opens with `cd "<path>" &&`**, in this stage and in every stage and
   skill after it: a `cd` of its own may not reach the next call. Where a result ends
   `Shell cwd was reset to <dir>`, tell the user that `/add-dir <path>`, theirs to type, lets the session

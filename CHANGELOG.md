@@ -4,6 +4,21 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.27
+
+- **A quest under Claude Code's sandbox gets past the build** (D52). From Claude Code 2.1.323 the sandbox
+  keeps git's worktrees read-only, so `git worktree add` failed there and every quest stopped before its
+  first edit, pointing at a way on that failed again at the first commit. Now the build stops and offers
+  to carry on in your checkout, on the quest's branch, once you type OK, or you make the worktree yourself
+  and give the session the folder with `/add-dir`. A request that already says to build in the checkout
+  where no worktree can be made is that OK.
+- **Setup sees the sandbox and offers to turn worktrees off,** so every quest after it branches in place
+  without asking. The probe reports `sandbox`: whether Claude Code runs it inside the sandbox, which sets
+  `SANDBOX_RUNTIME=1` there, and whether git's worktrees folder can be written.
+- **A test run's fingerprint survives the sandbox.** The sandbox stands device files where it keeps
+  dotfiles out of reach, and `git add -A` stopped at the first, so every proof record there lost its
+  fingerprint. A file git can't add is now left out, as a commit would leave it.
+
 ## 0.1.26
 
 - **A quest turned down in under a minute says so on its card,** where it said `0 min`.
