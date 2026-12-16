@@ -52,10 +52,11 @@ export const MACHINE_PATH = new RegExp(`${LEAD}(?:${ROOTS.join('|')})|${LEAD_NO_
 export const machinePath = (text) => text.match(MACHINE_PATH)?.[0]?.trim() ?? null;
 
 /**
- * Files the machine-path scan skips: this detector and its planted controls, which have to spell out
- * the shapes they hunt. Only these two; the names scan has no exemptions at all.
+ * Files the machine-path scan skips: this detector and its planted controls, and the public check's
+ * (scripts/public-check.mjs, D48) and its test's, which have to spell out the shapes they hunt. Only these
+ * four; the names scan has no exemptions at all.
  */
-export const MACHINE_PATH_EXEMPT = ['tests/lib/scrub.mjs', 'tests/scrub.test.mjs'];
+export const MACHINE_PATH_EXEMPT = ['tests/lib/scrub.mjs', 'tests/scrub.test.mjs', 'scripts/public-check.mjs', 'tests/public-check.test.mjs'];
 
 // ---------------------------------------------------------------------------------------------------
 // (b) Private names, from a list that never enters the repo: a public list would publish what it

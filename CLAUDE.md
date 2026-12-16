@@ -221,6 +221,7 @@ it.
 | The guards: planted commands deny, ask and silent (the shell reader, recursion by target, pushes onto the base branch, where its reading stops), protected-path and facts-file edits by a tool or the shell, the files closed to Claude by every tool and the shell while the hooks still read them, the guard's own rules, the hook end to end, and `hooks.json`'s matcher against the tool names Claude Code lists | `tests/guard.test.mjs` | laptop, then every PR |
 | The proof script: a red and a green record, an unmeasured run never red, the working tree's fingerprint, worktrees, and refusals that run nothing | `tests/proof.test.mjs` | laptop, then every PR |
 | The drift check, against a GitHub stand-in both ways, and this repo's footers read offline | `tests/drift.test.mjs` | laptop, then every PR |
+| The public check (D48): its detectors both ways, its zip reader, a whole run and one pull request read against a planted repo and a stand-in gh, each planted hit found and named by its place alone, the commits the author accepted passed over for their author's address alone (D54), and its refusals | `tests/public-check.test.mjs` | laptop, then every PR |
 | The review's target: a three-dot range of full refs, and a refusal by name for each thing it can't prove | `tests/target.test.mjs` | laptop, then every PR |
 | The review's scope gate: INTRODUCED, EXPOSED or UNKNOWN by blame and ancestry, and nothing blamed against a base that doesn't resolve | `tests/scope.test.mjs` | laptop, then every PR |
 | The register's writer: a file gets a dated line, a folder a new file, `backlog: none` nothing, each finding written a receipt without its text, and `--list` reading them back | `tests/propose.test.mjs` | laptop, then every PR |
@@ -237,6 +238,7 @@ it.
 | The tutorial's script: the stage it reads from where you stand, the copy made from the template, or reused and never made twice, the practice issues filed once and matched by title, refusals that write nothing, and no game word in what it prints, against a stand-in `gh` that makes what a real one would | `tests/tutorial.test.mjs` | laptop, then every PR |
 | Evals with pressure prompts, and sandbox runs | `plugins/xp/evals/`, from Level 1 | laptop only: evals in WSL, sandbox runs in the clean profile |
 | Drift of the two skills copied from mattpocock/skills (D24) | `scripts/drift.mjs`, from `.github/workflows/drift.yml` | Actions, weekly and on demand |
+| The public check over both repos, before either turns public (D48) | `node scripts/public-check.mjs` | laptop, by hand |
 
 CI (`.github/workflows/ci.yml`) is one Ubuntu job on every pull request and every push to `main`. It
 installs Claude Code, then runs `node --test` with the private list from the secret. It never calls a

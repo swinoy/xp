@@ -570,18 +570,24 @@ deleted without asking anyone.
 
 ## D48 · Going public, checked first
 
-*2026-11-23 · Claude's call, approved by the author with Level 2's plan · settles two open items*
+*2026-11-23 · Claude's call, approved by the author with Level 2's plan · settles two open items · refined by D54*
 
 Before the flip, a public check reads both repos: every ref, every commit's identity and message, every
 issue, pull request and comment with its edit history, and the workflow logs. A hit is named by its
 place, never by the name or address it found. A commit taken off a branch can still be opened by its SHA,
 so the check reads those too, and GitHub Support is asked to purge any that carries an address that isn't
-a noreply one. A pull request from a fork skips the private-names scan by name, and gets the author's own
-scan before it merges.
+a noreply one; D54 keeps those whose address is the author's own. A pull request from a fork skips the
+private-names scan by name, and gets the author's own scan before it merges.
 
 **Why:** going public publishes all of it at once (D14), and a check whose failure prints what it found
 would publish the name in a public CI log. The fork rule and the check for commits taken off a branch
 settle the two open items that waited for this step.
+
+*Built on 2026-12-16* as `scripts/public-check.mjs`, run by hand ([architecture.md](architecture.md#the-checks-and-where-they-run-d29)).
+Besides the private names and the commit identities, it looks for an email address that isn't a noreply
+one and a path into someone's home folder, in every text GitHub would show. Its first run over both repos
+found nothing but 52 commits still served by their SHA whose author's address isn't a noreply one, which
+the author chose to keep (D54).
 
 ## D50 · A deny needs a harm that can't be undone, and every guard rule is proven both ways
 
@@ -718,6 +724,20 @@ missed a session started outside the repo. The hook already records what only th
 it already reads a command's output, as it reads `gh pr create`'s. It rebuilds the notes rather than
 copying a file the shell wrote, because a note names the ledger every later hook appends to: a hook outside
 the sandbox writes nowhere a file from inside it points.
+
+## D54 · The commits that carry the author's own address stay
+
+*2026-12-16 · the author · refines D48*
+
+The public check's first run over both repos found 52 commits that no branch holds but GitHub still serves
+by their SHA, 51 in xp and 1 in xp-demo, each with an author's address that isn't a GitHub noreply one, and
+nothing else. They stay, and no purge is asked for. `scripts/public-check-accepted.txt` lists them by SHA:
+the check looks each one up, reads it like any other commit, and passes over that one hit, its author's
+address, and nothing else. A name or a home folder in one of them would still count, and so would the same
+address on any commit not on the list. The run's last line says how many it passed over.
+
+**Why:** the address is the author's own and already public in the author's other public work, so a purge
+would hide nothing, and the flip would wait on GitHub Support for it.
 
 ## Also settled with Level 1's plan
 

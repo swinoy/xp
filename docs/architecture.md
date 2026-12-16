@@ -341,7 +341,7 @@ xp/
 │   └── LICENSE                      ✓ a copy of the repo's, so an installed copy carries both licences
 ├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline, licences, tutorial; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
-├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48)
+├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48), and public-check-accepted.txt, the commits it accepts (D54)
 ├── .github/workflows/               ✓ ci.yml drift.yml
 └── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md ✓  CONTRIBUTING.md
 ```
@@ -395,11 +395,27 @@ Every skill is proven twice: by its eval, then on a real repo.
 | Evals, with pressure prompts | Each skill does its job and holds its rule when pushed (Level 1) | laptop only, in WSL (D33), when a skill changes | model tokens, no minutes |
 | Sandbox runs | The skill works on a real repo with real issues (Level 1) | laptop only, in the clean profile | model tokens |
 | The drift check | mattpocock's two skills haven't moved past the pinned commit (Level 1) | Actions, weekly | about a minute a week |
+| The public check | Nothing GitHub would publish names someone it shouldn't: every ref and commit, the commits it still serves off every ref, every issue, pull request, review and comment with its edit history, every run's logs, releases, labels and the wiki (D48) | laptop, by hand, before a repo turns public | a few minutes |
 
 **CI** is `.github/workflows/ci.yml`: one Ubuntu job on every pull request and every push to `main`,
 cancelled when a newer push replaces it. It checks out the whole history, sets up Node 22, installs
 Claude Code from npm for the two validations, and runs `node --test`. It never calls a model, so a run
 takes a minute or two.
+
+**The public check,** `scripts/public-check.mjs`, is the scrub turned on GitHub itself, run by hand before a repo
+turns public (D48): `node scripts/public-check.mjs`. It mirrors every ref, pull requests' included, and
+reads each commit's author, committer, message, paths and added lines; asks GitHub for each commit it finds
+named off every ref (in a run's logs, the repo's activity and events, a pull request's history, the accepted
+list, a list given with `--shas`) and reads every one still served; reads every issue and
+pull request through GraphQL with each title it had, its comments and reviews, and every revision of each;
+and unzips every attempt's logs. It hunts four things: a name from the private list, an email address that
+isn't a noreply one, a path into someone's home folder, and a commit identity that isn't a noreply address. A
+hit is named by its place and never by what it found, the detectors are proven on planted controls before
+every run, and a read GitHub refuses fails the run rather than passing it. Every call is a read. The commits
+the author chose to keep (D54), listed by SHA in `scripts/public-check-accepted.txt`, are read like any other,
+but their author's address isn't counted, and the run says how many it passed over. With
+`--pull <n>` it reads one pull request instead, with each of its commits, as the author reads a fork's before
+merging it, since CI gives a fork no secrets and so runs no names scan on it (D48).
 
 **The scrub** has three detectors, each proven by a planted control before its clean run counts:
 
