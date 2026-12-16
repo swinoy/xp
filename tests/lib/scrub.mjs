@@ -81,15 +81,31 @@ export function loadNames(env = process.env, file = NAMES_FILE) {
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** A function that returns the first listed name found in a text, or null. */
-export function nameMatcher(names) {
-  const res = names.map((name) => {
+/** Each listed name as the regex that finds it: a letter or digit right beside it breaks the match. */
+const nameRes = (names) =>
+  names.map((name) => {
     const lead = /^[A-Za-z0-9]/.test(name) ? '(?<![A-Za-z0-9])' : '';
     const trail = /[A-Za-z0-9]$/.test(name) ? '(?![A-Za-z0-9])' : '';
     return { name, re: new RegExp(lead + escapeRe(name).replace(/\s+/g, '\\s+') + trail, 'i') };
   });
+
+/** A function that returns the first listed name found in a text, or null. */
+export function nameMatcher(names) {
+  const res = nameRes(names);
   return (text) => res.find(({ re }) => re.test(text))?.name ?? null;
 }
+
+/** A function that returns where in a text the first listed name starts, or -1: a failure names that place. */
+export function nameFinder(names) {
+  const res = nameRes(names);
+  return (text) => {
+    const first = Math.min(...res.map(({ re }) => text.search(re)).map((i) => (i < 0 ? Infinity : i)));
+    return first === Infinity ? -1 : first;
+  };
+}
+
+/** The line, counted from 1, that holds a text's character at `index`. */
+export const lineAt = (text, index) => text.slice(0, index).split('\n').length;
 
 // ---------------------------------------------------------------------------------------------------
 // (c) Commit emails. Every author and committer is a GitHub noreply address: a user's own
@@ -158,6 +174,17 @@ export function repoFiles(cwd) {
 export function readText(file) {
   const buf = readFileSync(file);
   return buf.subarray(0, 8000).includes(0) ? null : buf.toString('utf8');
+}
+
+/**
+ * Whether this run tests a pull request from a fork. GitHub gives such a run no secrets, so it has no
+ * private list, and its names scan is skipped by name: the author runs the public check's `--pull` on it
+ * before merging it (D48). A head repo that is gone, as a deleted fork's is, counts as a fork.
+ */
+export function fromFork(env = process.env) {
+  if (env.GITHUB_EVENT_NAME !== 'pull_request' || !env.GITHUB_EVENT_PATH || !existsSync(env.GITHUB_EVENT_PATH)) return false;
+  const pr = JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, 'utf8')).pull_request ?? {};
+  return (pr.head?.repo?.full_name ?? null) !== (pr.base?.repo?.full_name ?? null);
 }
 
 /** The pull request's title and body on a pull_request run, or null anywhere else. */

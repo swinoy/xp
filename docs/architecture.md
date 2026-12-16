@@ -339,7 +339,7 @@ xp/
 │   ├── templates/                   ✓ xp.md preferences.md: the facts and preferences examples
 │   ├── LICENSES/                    ✓ mattpocock's MIT text, for the two derived skills
 │   └── LICENSE                      ✓ a copy of the repo's, so an installed copy carries both licences
-├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline, licences, tutorial; detectors in tests/lib/
+├── tests/                           ✓ manifests, validation, version bump, scrub, budgets, blind, facts, guards, proof, drift, target, propose, retire-worktree, probe, write-facts, scope, ledger, quest, gate, save, game-hook, statusline, licences, tutorial, public-check, workflows; detectors in tests/lib/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48), and public-check-accepted.txt, the commits it accepts (D54)
 ├── .github/workflows/               ✓ ci.yml drift.yml
@@ -400,7 +400,11 @@ Every skill is proven twice: by its eval, then on a real repo.
 **CI** is `.github/workflows/ci.yml`: one Ubuntu job on every pull request and every push to `main`,
 cancelled when a newer push replaces it. It checks out the whole history, sets up Node 22, installs
 Claude Code from npm for the two validations, and runs `node --test`. It never calls a model, so a run
-takes a minute or two.
+takes a minute or two. It is safe for a public repo (D48): it runs on `pull_request`, never
+`pull_request_target`, which would hand a fork's code the secrets and a token that writes; its token only
+reads; its checkout leaves no token in `.git/config` for a later step; and `tests/workflows.test.mjs` holds
+every workflow to all three. A pull request from a fork gets no secrets, so there its names scan is skipped
+by name, and the author runs the public check's `--pull` on it before merging it.
 
 **The public check,** `scripts/public-check.mjs`, is the scrub turned on GitHub itself, run by hand before a repo
 turns public (D48): `node scripts/public-check.mjs`. It mirrors every ref, pull requests' included, and
@@ -417,7 +421,10 @@ but their author's address isn't counted, and the run says how many it passed ov
 `--pull <n>` it reads one pull request instead, with each of its commits, as the author reads a fork's before
 merging it, since CI gives a fork no secrets and so runs no names scan on it (D48).
 
-**The scrub** has three detectors, each proven by a planted control before its clean run counts:
+**The scrub** has three detectors, each proven by a planted control before its clean run counts. Every
+failure names its place (a file and line, a commit, the branch, the pull request's text) and never what it
+found, since a CI log turns public with the repo; a run over a planted repo, one of each hit in it, proves
+the output holds none of what it found:
 
 1. **Machine paths, by allow-list.** Every rooted path with a segment after the root fires, except the
    roots that are the same on every machine and Claude Code's own `~/.claude` folders. A new kind of
@@ -426,7 +433,8 @@ merging it, since CI gives a fork no secrets and so runs no names scan on it (D4
    list in the repo would publish what it hunts: on the author's machine in
    `~/.claude/xp/scrub-names.txt`, in CI in the `XP_SCRUB_NAMES` secret. It checks every file and file
    path, every commit message and commit name, the branch, and on a pull request its title and body.
-   CI fails without the list; elsewhere, with no list, the scan is skipped and says so.
+   CI fails without the list, except on a fork's pull request, where it is skipped by name; elsewhere,
+   with no list, the scan is skipped and says so.
 3. **Commit emails.** Every commit's author and committer email is a GitHub noreply address, and so is
    the email the next local commit will use. A failure names the commit and whether its author or its
-   committer is at fault, never the address itself, because a CI log turns public with the repo.
+   committer is at fault, never the address itself.

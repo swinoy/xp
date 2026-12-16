@@ -214,7 +214,8 @@ it.
 | Both manifests parse; names and version shape; the Claude Code floor, as the README and product.md state it; the promotion invariant | `tests/manifests.test.mjs` | laptop, then every PR |
 | Both `--strict` validations (needs `claude` on PATH) | `tests/validate.test.mjs` | laptop, then every PR |
 | A version bump whenever `plugins/xp/` changed | `tests/version.test.mjs` | laptop, then every PR |
-| The scrub: machine paths, private names, noreply emails | `tests/scrub.test.mjs` | laptop, then every PR |
+| The scrub: machine paths, private names, noreply emails; every failure named by its place alone, proven on a planted run, and a fork's pull request skipping the names scan by name | `tests/scrub.test.mjs` | laptop, then every PR |
+| The workflows: `pull_request`, never `pull_request_target`; a token that only reads; a checkout that leaves no token behind | `tests/workflows.test.mjs` | laptop, then every PR |
 | Every skill within its budgets (D36) | `tests/budget.test.mjs` | laptop, then every PR |
 | The blind check: nothing the model reads or runs names the game, nothing it runs imports the game's files, and nothing it runs prints a game word, even after a quest is scored (D40); only the files on the guard's closed list may name it, and each is there (D50) | `tests/blind.test.mjs` | laptop, then every PR |
 | The facts reader: its allow-list, its read order (D45), exit codes, `--work-branch`, `--file`, the templates, the classes and their custom keys, `--session`, `--preferences` with the keys a file sets, and `say` with flavour on and off | `tests/facts.test.mjs` | laptop, then every PR |
@@ -242,13 +243,17 @@ it.
 
 CI (`.github/workflows/ci.yml`) is one Ubuntu job on every pull request and every push to `main`. It
 installs Claude Code, then runs `node --test` with the private list from the secret. It never calls a
-model.
+model. A CI log turns public with the repo, so no failure prints what it found, only its place (D48). A
+pull request from a fork gets no secrets: its names scan is skipped by name, and before merging one, run
+`node scripts/public-check.mjs --pull <n>`. Workflows run on `pull_request`, never `pull_request_target`,
+with a token that only reads.
 
 **Every detector is proven by a planted control before its clean run counts.** A check that has only
 ever been seen quiet can't be told apart from one that can't fire, so each detector's test first plants
 the shape it hunts and sees it fire, and only then scans the repo; the clean run fails if its control
 didn't pass first. A new detector comes with its control. A check that can't look (no base branch to
-compare with, no private list in CI) fails rather than passing quietly.
+compare with, no private list in CI) fails rather than passing quietly; a fork's pull request, which gets
+no secrets, is the one place the list is missing by design, and its skip says so.
 
 The detectors live in `tests/lib/`, which `node --test` doesn't treat as test files, so importing them
 registers nothing twice.

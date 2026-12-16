@@ -587,7 +587,10 @@ settle the two open items that waited for this step.
 Besides the private names and the commit identities, it looks for an email address that isn't a noreply
 one and a path into someone's home folder, in every text GitHub would show. Its first run over both repos
 found nothing but 52 commits still served by their SHA whose author's address isn't a noreply one, which
-the author chose to keep (D54).
+the author chose to keep (D54). The same day CI was made safe to turn public: the scrub's failures name
+their places alone, proven on a planted run that holds one of each hit, a fork's pull request skips its
+names scan by name, and `tests/workflows.test.mjs` keeps every workflow on `pull_request`, with a token
+that only reads and a checkout that leaves none behind.
 
 ## D50 · A deny needs a harm that can't be undone, and every guard rule is proven both ways
 

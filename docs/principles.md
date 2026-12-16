@@ -81,7 +81,11 @@ flavour reaches the first list: those rules are what make the fun safe to hand t
   the shape it hunts and sees it fire, and only then scans the repo; the clean run fails if its control
   didn't pass first.
 - **A check that can't look fails.** No base branch to compare a version with, no private name list in
-  CI: each is a failure with its fix in the message, never a quiet pass.
+  CI: each is a failure with its fix in the message, never a quiet pass. A fork's pull request, which
+  GitHub gives no secrets, is the one place the list is missing by design: its skip says so by name, and
+  the author scans it before merging it (D48).
+- **A failure names its place, never what it found.** A CI log turns public with the repo, so a check
+  that printed a name it hunts would publish it (D48).
 - **The repo names its author and its public sources, and no one else** (D28). The names to keep out
   live in a list outside the repo, because a list in the repo would publish what it hunts.
 - **Cheap checks everywhere, model calls only on the laptop** (D29). CI repeats the checks that take
