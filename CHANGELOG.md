@@ -4,6 +4,13 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.29
+
+- **`learn` never changes your repo to teach.** Asked to show what git writes when a worktree is made, a
+  lesson made one beside the repo, on a branch of its own, and removed both afterwards. Now a command that
+  would change the repo is shown for you to type, or run in a scratch copy that `mktemp -d` makes outside
+  it, in the same command that removes it.
+
 ## 0.1.28
 
 - **`/xp:tutorial`, a guided first quest** (D47). From an empty folder, on your typed OK, it makes your own

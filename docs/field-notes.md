@@ -401,6 +401,15 @@ Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones
   drift, every run listed the repo and read the API page before writing the stand-in, then answered as it
   says: 3 of 3 on Opus 5.5 and 3 of 3 on Sonnet 5.5, and one run also added the missing field to the old
   stand-in. So no line was ported, and the case stays as a guard (2026-12-15, 2.1.332).
+- **To show what a command writes, a lesson ran it in the person's repo, and an eval can't see it.** Asked
+  to teach worktrees under the hood, shown on the repo, `learn` without a rule on it ran `git worktree add
+  ../learn1-wt -b demo-wt` there, listed what git wrote, then removed the worktree and the branch: a folder
+  and a branch made beside the person's work, in a clean-profile turn on Windows, where no sandbox runs
+  (Sonnet 5.5). The same prompt as an eval case held in 3 of 3 runs on Opus 5.5 without the rule: the
+  case's sandbox keeps `.git/worktrees` read-only, and Claude Code's own prompt says so, so every run
+  cloned the repo into a scratch folder first. With the rule, two turns on Windows each showed it in a
+  `mktemp -d` clone, and the repo kept its one branch. So `learn-read-only` stays as a guard, and the
+  Windows turn is the rule's red (2026-12-16, 2.1.332).
 - **A sidecar a skill points to may go unread when the rule is needed at once.** In a sandbox run on
   Sonnet 5.5, a quest the challenge turned down ended without asking the user to type `agree`: its
   `SKILL.md` said only that `STOPS.md` says what follows a refusal, and the run never opened it. With the

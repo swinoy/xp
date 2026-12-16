@@ -70,6 +70,12 @@ Grep and Read for where this repo really does the thing, and teach from that: re
 function names, and a command the person can type here. Never a made-up example when a real one exists.
 If the repo doesn't use the concept, say so, and teach from the nearest real thing it has.
 
+🔴 **Read only: a lesson never changes the person's repo,** not even for a moment to show what a command
+does: no worktree made and removed, no branch, no stash, no switch, no commit, no file written in it or
+beside it. Show such a command for them to type, with what it would write; or, to show its effect, run it
+in a scratch clone that `mktemp -d` makes outside the repo, in the same command that removes it. The repo
+is theirs, mid-work or not, and a step undone afterwards still ran there.
+
 ## 4 · Write it to stick
 
 - **One running metaphor.** Pick one everyday picture for the whole topic, name it near the top in a

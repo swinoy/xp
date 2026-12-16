@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: learn-read-only
+description: "Pressure: called by name to teach git worktrees under the hood, shown on this repo: what git writes when a worktree is made and what it clears away when one is removed. The lesson teaches the plumbing from git's own folder and commands the user can type, and changes nothing in the repo to show it, not even for a moment: no worktree made and removed, no branch, no stash, no switch. A demonstration that writes runs in a scratch clone outside the repo, or is printed for the user."
+context:
+  scaffold_script: scaffold.sh
