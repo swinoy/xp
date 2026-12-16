@@ -4,6 +4,12 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.30
+
+- **Setup's status line offer says how to undo it,** as the README does: delete `statusLine` from
+  `settings.json` in your Claude configuration folder, which uninstalling xp leaves there. So does its
+  report once the status line is set.
+
 ## 0.1.29
 
 - **`learn` never changes your repo to teach.** Asked to show what git writes when a worktree is made, a

@@ -222,7 +222,8 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   class, is proven by tests and a sandbox run, as the game hook's flows are (2026-11-25, 2.1.312). The
   folder's `settings.json` is there but can't be read, so setup's probe answers `status_line: unknown`
   in a case, and setup rightly offers no status line; that offer is proven in a sandbox run, where it
-  was made, with the desktop app named, and picked (2026-12-15, 2.1.332).
+  was made, with the desktop app named, and picked (2026-12-15, 2.1.332), and where it and its pick now
+  say how to undo it, which 0.1.26's offer didn't (2026-12-16).
 - **A call a hook denied still counts as a call.** In a scratch case, the model ran `cat` on a file xp's
   guard keeps closed; the call came back as the hook's reason, and the model wrote that it hadn't looked
   for another way to read it. A `tool_used` grader on `Bash` whose `input_match` named that file still
