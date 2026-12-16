@@ -93,12 +93,22 @@ export function practiceFiles(top) {
   });
 }
 
+/**
+ * The template a repository was made from, as `owner/name`, or null. gh answers the link as
+ * `{ id, name, owner: { id, login } }`, with no `nameWithOwner` in it (measured on a real copy, 2026-12-16).
+ */
+export function templateOf(link) {
+  if (!link || typeof link !== 'object') return null;
+  if (typeof link.nameWithOwner === 'string') return link.nameWithOwner;
+  return typeof link.owner?.login === 'string' && typeof link.name === 'string' ? `${link.owner.login}/${link.name}` : null;
+}
+
 /** gh's answer for a repository, `{ exists, private, template }`: exists is `unknown` where gh couldn't say. */
 function viewRepo(repo, cwd) {
   const r = ask('gh', ['repo', 'view', repo, '--json', 'nameWithOwner,isPrivate,templateRepository'], cwd);
   if (r.ok) {
     const v = json(r.out) ?? {};
-    return { exists: true, private: v.isPrivate ?? 'unknown', template: v.templateRepository?.nameWithOwner ?? null };
+    return { exists: true, private: v.isPrivate ?? 'unknown', template: templateOf(v.templateRepository) };
   }
   if (/could not resolve to a repository|not found/i.test(r.err)) return { exists: false, private: 'unknown', template: null };
   return { exists: 'unknown', private: 'unknown', template: null };

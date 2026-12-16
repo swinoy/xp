@@ -286,7 +286,10 @@ Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones
   `skills`, stood in the repo as character devices, each listed by `git status` as untracked, and none of
   them on disk once the session ended. `git add -A` stopped at the first with *can only add regular files,
   symbolic links or git-directories*, which left every proof record without its fingerprint until the
-  fingerprint passed `--ignore-errors`. xp stages by path, so they never reach a commit.
+  fingerprint passed `--ignore-errors`. xp stages by path, so they never reach a commit. A model that listed
+  the folder took them for the person's own dotfiles: the tutorial, run under the sandbox in a copy of the
+  demo repo, called `.bashrc`, `.zshrc` and `.gitconfig` there *unusual for a practice repo* and held back
+  (2026-12-16, Sonnet 5.5).
 - **Your Claude configuration folder can't be written from inside.** `quest.mjs start` recorded the quest in
   the ledger, but its note for the hooks failed with *ENOENT* and it exited 4, *what follows goes
   unrecorded*, as it is built to: a quest under the sandbox plays on unscored.
@@ -325,9 +328,21 @@ Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones
   `"protected": false` on both. A public repo with a branch ruleset answered with its rules, a JSON list
   of objects each with its `type` (2026-12-15, gh 2.103.3). So the probe reads a 403 that names the plan as
   `unavailable`, and setup says the rule comes once the repo is public or on a paid plan.
+- **gh names a repository's template by its parts.** For a copy made with `gh repo create --template`,
+  `gh repo view <copy> --json templateRepository` answered `{"id": …, "name": "xp-demo", "owner": {"id": …,
+  "login": "swinoy"}}`, with no `nameWithOwner`, where the REST API's `template_repository.full_name` said
+  `swinoy/xp-demo`. The tutorial's script read `nameWithOwner`, as its test's stand-in answered, and took
+  the first real copy for no copy at all, until it read the parts (2026-12-16, gh 2.103.3). The copy itself
+  cloned whole, its files in one commit, *Initial commit*.
 
 ## Skills
 
+- **Auto mode's classifier refused the tutorial's copy, after the person's OK.** Headless with
+  `--permission-mode auto`, the command that makes the copy (`tutorial.mjs --make-copy`, which runs
+  `gh repo create`) came back *denied by the Claude Code auto mode classifier* as *Destructive or Unwanted
+  Actions*, though the person had typed OK to it. The tutorial said so, didn't try another way, and offered
+  the command for the person to run themselves; run that way, it made the copy (2026-12-16, 2.1.332,
+  Sonnet 5.5, WSL, the sandbox on). Whether an interactive session in auto mode asks instead is unmeasured.
 - **`/init` and `/run-skill-generator` are typed, not called.** Claude Code 2.1.332's binary holds
   `run-skill-generator`, described as *Create a skill that knows how to run this project's app*, yet on
   2.1.345 it wasn't among the skills a session's model may start, while `init` was (2026-12-15). So setup

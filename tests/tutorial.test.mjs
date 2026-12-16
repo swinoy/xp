@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import { COPY_NAME, TEMPLATE, parsePractice } from '../plugins/xp/scripts/tutorial.mjs';
+import { COPY_NAME, TEMPLATE, parsePractice, templateOf } from '../plugins/xp/scripts/tutorial.mjs';
 import { gameWords } from './lib/blind.mjs';
 import { PLUGIN, commitAll, fixtureRepo, git } from './lib/repo.mjs';
 
@@ -55,7 +55,9 @@ if (a === 'api' && b === 'user') out(s.login + '\\n');
 if (a === 'repo' && b === 'view') {
   const r = s.repos[args[2]];
   if (!r) fail("GraphQL: Could not resolve to a Repository with the name '" + args[2] + "'. (repository)");
-  out(JSON.stringify({ nameWithOwner: args[2], isPrivate: r.private, templateRepository: r.template ? { nameWithOwner: r.template } : null }) + '\\n');
+  // gh's own shape for the template link, measured on a real copy (2026-12-16): no nameWithOwner in it.
+  const link = r.template ? { id: 'R_template', name: r.template.split('/')[1], owner: { id: 'U_owner', login: r.template.split('/')[0] } } : null;
+  out(JSON.stringify({ nameWithOwner: args[2], isPrivate: r.private, templateRepository: link }) + '\\n');
 }
 if (a === 'repo' && b === 'create') {
   const repo = args[2];
@@ -353,6 +355,15 @@ describe('tutorial.mjs: its practice files and its calls', () => {
     assert.deepEqual(parsePractice('---\r\ntitle: A thing\r\nlabels:\r\n---\r\nBody.\r\n').labels, []);
     assert.equal(parsePractice('---\nlabels: bug\n---\nNo title.\n'), null);
     assert.equal(parsePractice('No front matter.\n'), null);
+  });
+
+  it('reads the template link as gh answers it, by its parts, with no nameWithOwner in it', () => {
+    // gh repo view swinoy/xp-practice --json templateRepository, on the first real copy (2026-12-16, gh 2.103.3):
+    const real = JSON.parse('{"templateRepository":{"id":"R_kgDOVtOkzg","name":"xp-demo","owner":{"id":"MDQ6VXNlcjI4Njg5MjQy","login":"swinoy"}}}');
+    assert.equal(templateOf(real.templateRepository), TEMPLATE);
+    assert.equal(templateOf({ nameWithOwner: 'demo/thing' }), 'demo/thing');
+    assert.equal(templateOf(null), null);
+    assert.equal(templateOf({ name: 'xp-demo' }), null, 'without an owner it names nothing');
   });
 
   it('exits 1 on a mistake in the call', () => {

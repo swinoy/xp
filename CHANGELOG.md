@@ -4,6 +4,12 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.32
+
+- **The tutorial knows its own copy.** gh answers a repository's template link by its owner and name, with
+  no `nameWithOwner`, so `tutorial.mjs` took every real copy for no copy and, run in it, offered to make or
+  open one. It reads the parts now, and its test's stand-in answers as gh does.
+
 ## 0.1.31
 
 - **`menu-list` takes the flag's meaning in more words.** Its grader wanted a "not", and failed a right
