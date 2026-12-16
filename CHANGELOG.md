@@ -4,6 +4,15 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.33
+
+- **A quest under Claude Code's sandbox is whole again** (D53). The sandbox lets the shell write the
+  ledger but not your Claude configuration folder, where `quest.mjs` keeps a note of which quest the
+  session plays and that its next prompt answers a refusal. Without them the card left plan, build, docs,
+  sync and review unticked, the status line showed no quest, and `agree` after a refusal paid nothing. Now
+  the script goes on recorded, and xp's hook, which runs outside the sandbox, writes both notes from the
+  ledger once the command is done.
+
 ## 0.1.32
 
 - **The tutorial knows its own copy.** gh answers a repository's template link by its owner and name, with

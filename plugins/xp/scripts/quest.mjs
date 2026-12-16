@@ -53,14 +53,21 @@
 // The session's id reaches this script as `--session "${CLAUDE_SESSION_ID}"`, which Claude Code fills into
 // a skill's text, since the shell a skill runs in has none of the session's variables.
 //
+// UNDER CLAUDE CODE'S SANDBOX (D53) the shell can write the ledger, in the clone's git folder, but not your
+// configuration folder, where START's note and a refusing VERDICT's note go. Those two notes are then left
+// to xp's hook, which runs outside the sandbox and calls `noteAfter` once the command is done: it writes the
+// same notes from the ledger this script just wrote, your preferences and the call itself, never from a file
+// the shell wrote. So a note that can't be written here is no failure, and the run goes on recorded.
+//
 // Exit codes:
 //   0  printed and recorded
 //   1  a mistake in the call: an unknown argument, a flag without its value, no why, a verdict or stop
 //      that isn't one of the five
 //   2  no facts for this repo (start and status): /xp:setup sets them up
 //   3  refused: not a git repo, or facts the reader refused
-//   4  printed but not recorded: no session id, no open quest, or a write that failed. The run goes on,
-//      unrecorded. A verdict or a stop that meets an unexpected error exits 4 too; a start or a status, 3.
+//   4  printed but not recorded: no session id, no open quest, or a ledger that couldn't be written. The run
+//      goes on, unrecorded. A verdict or a stop that meets an unexpected error exits 4 too; a start or a
+//      status, 3.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync, statSync } from 'node:fs';
@@ -193,6 +200,28 @@ export function headerLines({ issue, title, settings, say }) {
   return [`WAITS: ${waits.join(', ')}`, ...header];
 }
 
+/** The class a quest plays, and its settings: the one named for the quest, else your preferences'. */
+export function playing(named, prefs) {
+  const played = named ? { class: named, from: 'quest' } : preferredClass(prefs);
+  return { played, settings: settingsFor(played.class, prefs.preferences, played.from) };
+}
+
+/** The session's note: which quest it plays, where its ledger is, and the class it plays, for the hooks and the status line. */
+export function sessionNote({ session, id, issue, repo, root, place, played, settings, title, now }) {
+  return { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, class: played.class, from: played.from, icon: iconOf(played.class), plain: settings.plain, title, at: now.toISOString() };
+}
+
+/** The note that this session's next prompt answers a refusing verdict. */
+export function refusalNote({ session, quest, issue, ledger, verdict: said, played, now }) {
+  return { v: 1, kind: 'refusal', session, quest: quest.id, issue, repo: quest.repo, ledger, verdict: said, class: played, at: now.toISOString() };
+}
+
+/** The class this session's note says it plays for `quest`, where it names one. */
+function playedFor(config, session, quest) {
+  const note = readJson(sessionFile(config, session));
+  return note?.quest === quest.id && PLAYABLE.includes(note.class) ? note.class : null;
+}
+
 /**
  * Starts a quest, or resumes the open one for the issue, with what comes next and where the work is, then
  * the class's stops and the run's header. Returns the lines printed; throws Unrecorded, whose message is
@@ -205,9 +234,7 @@ export function start({ root, issue, session, klass = null, title = '' }, { conf
   const repo = repoOf(root, place.common);
   const quests = fold(read(place.ledger));
   const open = questByIssue(quests, issue, repo);
-  const named = klass ?? open?.class ?? null;
-  const played = named ? { class: named, from: 'quest' } : preferredClass(prefs);
-  const settings = settingsFor(played.class, prefs.preferences, played.from);
+  const { played, settings } = playing(klass ?? open?.class ?? null, prefs);
   const header = headerLines({ issue, title, settings, say: sayFor(prefs.preferences.flavour, settings) });
   const unrecorded = (why) => new Unrecorded([`QUEST: #${issue} · not recorded · ${why}`, ...header].join('\n'));
   if (!isSessionId(session)) throw unrecorded('no session id reached this command, so nothing can find this quest later');
@@ -223,20 +250,23 @@ export function start({ root, issue, session, klass = null, title = '' }, { conf
     lines = [`QUEST: #${issue} · resumed · ${id} · open since ${open.started.slice(0, 16).replace('T', ' ')} UTC`, ...resumeLines(work, nextOf(open, work))];
   }
   try {
-    writeJson(sessionFile(config, session), { v: 1, session, quest: id, issue, repo, root, common: place.common, ledger: place.ledger, class: played.class, from: played.from, icon: iconOf(played.class), plain: settings.plain, title, at: now.toISOString() });
-  } catch (err) {
-    throw new Unrecorded([...lines, `QUEST: recorded in the ledger, but this session's note couldn't be written (${err.code ?? err.message}), so what follows goes unrecorded`, ...header].join('\n'));
+    writeJson(sessionFile(config, session), sessionNote({ session, id, issue, repo, root, place, played, settings, title, now }));
+  } catch {
+    // Under Claude Code's sandbox your configuration folder can't be written: xp's hook writes the note (D53).
   }
   return [...lines, ...header].join('\n');
+}
+
+/** The open quest a verdict for `issue` counts for: the one this session plays, where it is that issue's, else the issue's. */
+function verdictQuest(quests, session, issue, repo) {
+  const mine = questBySession(quests, session);
+  return mine?.issue === issue ? mine : questByIssue(quests, issue, repo);
 }
 
 /** Records the challenge's verdict for the open quest of its issue. Returns nothing; throws Unrecorded. */
 export function verdict({ root, issue, session, verdict: said }, { config = configDir(), now = new Date() } = {}) {
   const place = placeOrRefuse(root);
-  const repo = repoOf(root, place.common);
-  const quests = fold(read(place.ledger));
-  const mine = questBySession(quests, session);
-  const quest = mine?.issue === issue ? mine : questByIssue(quests, issue, repo);
+  const quest = verdictQuest(fold(read(place.ledger)), session, issue, repoOf(root, place.common));
   if (!quest) throw new Unrecorded(`not recorded: no quest is open for #${issue} here (a quest starts with /xp:quest)`);
   try {
     append(place.ledger, { at: now.toISOString(), kind: 'verdict', quest: quest.id, session: isSessionId(session) ? session : null, branch: place.branch, head: place.head, verdict: said });
@@ -248,14 +278,85 @@ export function verdict({ root, issue, session, verdict: said }, { config = conf
     return;
   }
   const pending = pendingFile(config, session, 'refusal');
-  const note = readJson(sessionFile(config, session));
-  const played = note?.quest === quest.id && PLAYABLE.includes(note.class) ? note.class : null;
   try {
-    if (REFUSING.includes(said)) writeJson(pending, { v: 1, kind: 'refusal', session, quest: quest.id, issue, repo: quest.repo, ledger: place.ledger, verdict: said, class: played, at: now.toISOString() });
+    if (REFUSING.includes(said)) writeJson(pending, refusalNote({ session, quest, issue, ledger: place.ledger, verdict: said, played: playedFor(config, session, quest), now }));
     else rmSync(pending, { force: true });
-  } catch (err) {
-    throw new Unrecorded(`recorded, but the note that the next reply answers it couldn't be written (${err.code ?? err.message})`);
+  } catch {
+    // Under Claude Code's sandbox your configuration folder can't be written: xp's hook writes the note (D53).
   }
+}
+
+/**
+ * The `start` or `verdict` call in a shell command, from its simple commands as the guard's reader gives
+ * them (`{ words, docs }`, `docs` the bodies of its here-documents): `{ command, dir, root, issue, title }`,
+ * with what the line set put into its words and `dir` the folder a folder change before it named, or null.
+ */
+export function callIn(commands) {
+  const vars = {};
+  let dir = null;
+  for (const { words: all, docs } of commands) {
+    if (all.length === 1 && /^[A-Za-z_]\w*=/.test(all[0])) {
+      const at = all[0].indexOf('=');
+      vars[all[0].slice(0, at)] = all[0].slice(at + 1);
+      continue;
+    }
+    let words = all.map((w) => w.replace(/\$\{([A-Za-z_]\w*)\}|\$([A-Za-z_]\w*)/g, (m, a, b) => vars[a ?? b] ?? m));
+    while (words.length && /^[A-Za-z_]\w*=/.test(words[0])) words = words.slice(1);
+    const prog = (words[0] ?? '').split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+    if (['cd', 'pushd', 'set-location', 'sl', 'push-location'].includes(prog)) {
+      const to = words.slice(1).find((w) => !w.startsWith('-'));
+      if (to) dir = to;
+      continue;
+    }
+    if (prog !== 'node' || !/(?:^|[\\/])quest\.mjs$/.test(words[1] ?? '')) continue;
+    const [, , command, ...rest] = words;
+    if (command !== 'start' && command !== 'verdict') return null;
+    const value = (flag) => {
+      const i = rest.indexOf(flag);
+      return i >= 0 && i + 1 < rest.length ? rest[i + 1] : null;
+    };
+    const issue = /^#?[1-9]\d{0,8}$/.test(value('--issue') ?? '') ? Number(value('--issue').replace('#', '')) : null;
+    return { command, dir, root: value('--root'), issue, title: docs[0] ?? '' };
+  }
+  return null;
+}
+
+/**
+ * After a `start` or a `verdict` ran, the notes it writes in your configuration folder, written by xp's hook
+ * where the script couldn't (D53). Every field comes from the ledger at `root`, your preferences and the call:
+ * the quest `start` printed must be open there with this session in it, and a refusing verdict must be the
+ * last one this session recorded for it. A note that is already there, as the script wrote it, stays.
+ * Returns what it wrote, `note` or `refusal`, or null.
+ */
+export function noteAfter({ command, root, issue, session, title = '', stdout = '' }, { config = configDir(), now = new Date() } = {}) {
+  if (!isSessionId(session)) return null;
+  const place = placeOf(root);
+  if (!place) return null;
+  const records = read(place.ledger);
+  const quests = fold(records);
+  if (command === 'start') {
+    const printed = /^QUEST: #(\d+) · (?:started|resumed) · (q-\d{8}-\d{6}-[0-9a-f]{4})/m.exec(stdout);
+    const quest = printed ? quests.get(printed[2]) : null;
+    if (!quest || quest.ended || quest.issue !== Number(printed[1]) || !quest.sessions.includes(session)) return null;
+    const file = sessionFile(config, session);
+    if (readJson(file)?.quest === quest.id) return null;
+    const { played, settings } = playing(quest.class, readPreferences(config));
+    writeJson(file, sessionNote({ session, id: quest.id, issue: quest.issue, repo: quest.repo, root, place, played, settings, title: readTitle(title), now }));
+    return 'note';
+  }
+  const said = /^VERDICT: (.+?) · /m.exec(stdout)?.[1];
+  const quest = said && issue ? verdictQuest(quests, session, issue, repoOf(root, place.common)) : null;
+  const last = quest ? records.filter((r) => r.kind === 'verdict' && r.quest === quest.id).at(-1) : null;
+  if (!last || last.verdict !== said || last.session !== session) return null;
+  const file = pendingFile(config, session, 'refusal');
+  if (!REFUSING.includes(said)) {
+    rmSync(file, { force: true });
+    return null;
+  }
+  const have = readJson(file);
+  if (have?.quest === quest.id && have.verdict === said) return null;
+  writeJson(file, refusalNote({ session, quest, issue, ledger: place.ledger, verdict: said, played: playedFor(config, session, quest), now }));
+  return 'refusal';
 }
 
 /** Records the review's stop for the open quest on this branch, or else this session's. Throws Unrecorded. */

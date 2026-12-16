@@ -94,9 +94,9 @@ worktree there: it stops and asks to carry on in your checkout, on the quest's o
 Setup sees the sandbox and offers to turn worktrees off, so the build branches in place without asking.
 Two more things meet a quest there. A headless run reaches no host the sandbox hasn't been told to allow,
 GitHub included: list `github.com` and `api.github.com` in `sandbox.network.allowedDomains`, and `gh` and
-git sign in from inside it as usual. And your Claude configuration folder can't be written from inside it:
-the game still scores a quest when its pull request opens, but its card leaves the stages it can't see
-unticked, the status line doesn't show the quest, and agreeing with a refusal isn't counted, for now.
+git sign in from inside it as usual. And your Claude configuration folder can't be written from inside it,
+so xp's hook, which runs outside the sandbox, writes the quest's notes there itself: the card ticks every
+stage, the status line shows the quest, and agreeing with a refusal counts, as anywhere else (D53).
 
 ## Secrets
 
@@ -149,7 +149,7 @@ The spec lives in `docs/`, written for someone who wasn't there:
 | [product.md](docs/product.md) | The PRD: what xp is for, who it's for, what it needs, how a quest runs and how the game plays |
 | [architecture.md](docs/architecture.md) | The layers a run reads, the skills and how they call each other, the scripts, the repo and its checks |
 | [principles.md](docs/principles.md) | The rules that never bend, the game's ground rules, and how xp is built |
-| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D52, each with its reason |
+| [decisions.md](docs/decisions.md) | Every decision so far, D1 to D53, each with its reason |
 | [field-notes.md](docs/field-notes.md) | Claude Code behaviour xp depends on, measured, with dates and versions |
 
 ## Working on xp

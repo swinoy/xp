@@ -2,7 +2,7 @@
 
 What xp is for, who it's for, what it needs, and how it plays. This is the spec: when this file and xp
 disagree, one of them is wrong, and the change that finds out fixes it (D17). Decisions are numbered D1
-to D52 and logged in [decisions.md](decisions.md); the rules that never bend are in
+to D53 and logged in [decisions.md](decisions.md); the rules that never bend are in
 [principles.md](principles.md), and how it's put together is in [architecture.md](architecture.md).
 
 **Status: Level 2, under way since 2026-11-23.** Level 0 built the empty plugin and its checks; Level 1

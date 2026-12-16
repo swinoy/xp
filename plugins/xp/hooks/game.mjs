@@ -8,7 +8,10 @@
 //   PreToolUse on Skill    a stage the model starts: a `skill` receipt in the quest's ledger
 //   UserPromptExpansion    a stage you type: the same receipt, marked `typed`
 //   PostToolUse            a `gh pr create` that opened a pull request, through Bash or PowerShell: a `pr`
-//                          receipt, and a score waiting
+//                          receipt, and a score waiting. And quest.mjs's `start` or `verdict`, through Bash:
+//                          under Claude Code's sandbox the shell can't write your configuration folder, so
+//                          the session's note and a refusal's note are written here, outside it, from the
+//                          ledger the script just wrote (D53)
 //   Stop                   a score waiting: the quest scored, the save written, and the level-complete card
 //                          shown to you as the hook's `systemMessage`, which the model never sees (M1)
 //   UserPromptSubmit       `/xp:stats`: blocked, with where you stand as its reason, so no model reads it
@@ -183,6 +186,22 @@ async function recordPr(payload, config) {
   writeJson(pendingFile(config, session, 'score'), { v: 1, kind: 'score', session, quest: quest.id, ledger, common, pr, class: played, at: new Date().toISOString(), attempts: 0 });
 }
 
+/**
+ * After quest.mjs's `start` or `verdict` through Bash: the notes the script writes in your configuration
+ * folder, written here where it couldn't, as under Claude Code's sandbox (D53). quest.mjs builds them from
+ * the ledger it just wrote, never from a file the shell wrote, and leaves a note the script wrote alone.
+ */
+async function noteQuest(payload, config) {
+  const command = payload.tool_input?.command;
+  if (payload.tool_name !== 'Bash' || typeof command !== 'string' || !/\bquest\.mjs\b/.test(command)) return;
+  const { parse } = await import('./shell.mjs');
+  const { callIn, noteAfter } = await import('../scripts/quest.mjs');
+  const call = callIn(parse(command, 'bash').commands.map((c) => ({ words: c.words, docs: c.redirects.filter((r) => r.doc).map((r) => r.doc.body) })));
+  if (!call) return;
+  const from = call.dir ? folderOf(payload.cwd, call.dir) : (payload.cwd ?? '.');
+  noteAfter({ ...call, root: folderOf(from, call.root ?? '.'), session: payload.session_id, stdout: String(payload.tool_response?.stdout ?? '') }, { config });
+}
+
 /** At the turn's end, a score waiting: scored, saved, and the card shown; a failed `gh` waits for the next end. */
 async function scorePending(payload, config) {
   const file = pendingFile(config, payload.session_id, 'score');
@@ -269,6 +288,11 @@ async function main() {
     case 'UserPromptExpansion':
       return logStage(payload, config);
     case 'PostToolUse':
+      try {
+        await noteQuest(payload, config);
+      } catch {
+        // It fails open, and a pull request in the same command is still read.
+      }
       return recordPr(payload, config);
     case 'Stop':
       return scorePending(payload, config);

@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { after, describe, it } from 'node:test';
@@ -80,6 +80,8 @@ const IDLE = [
   ev('UserPromptExpansion', { expansion_type: 'slash_command', command_name: 'xp:review', command_args: '1' }),
   // A command the `if` filter can't read, so the hook runs (M4), though it opens no pull request.
   ev('PostToolUse', { tool_name: 'Bash', tool_input: { command: 'echo "$(git --version)"' }, tool_response: { stdout: 'git version 2.56.0' } }),
+  // One that only names quest.mjs, which the hook reads without running git.
+  ev('PostToolUse', { tool_name: 'Bash', tool_input: { command: 'grep -n start scripts/quest.mjs' }, tool_response: { stdout: 'QUEST: #7 · started · q-20261124-100000-aaaa' } }),
   ev('Stop', { stop_hook_active: false, last_assistant_message: 'done' }),
   ev('UserPromptSubmit', { prompt: 'agree' }),
 ];
@@ -137,8 +139,8 @@ describe('the game hook fails open and keeps its idle path empty', () => {
   });
 });
 
-/** A quest in play: a repo on its work branch, its ledger, and this session's note naming it. */
-function inPlay(extra = []) {
+/** A repo with facts and a GitHub origin, on main, and a configuration folder of its own. */
+function questRepo() {
   const dir = fixtureRepo('xp-game-repo-');
   repos.push(dir);
   const config = folder('config');
@@ -148,10 +150,14 @@ function inPlay(extra = []) {
   commitAll(dir, 'base');
   git(dir, 'update-ref', 'refs/remotes/origin/main', 'main');
   git(dir, 'remote', 'add', 'origin', 'https://github.com/demo/todo.git');
-  const env = { ...process.env, CLAUDE_CONFIG_DIR: config };
-  const start = spawnSync(process.execPath, [QUEST, 'start', '--root', dir, '--issue', '7', ...extra, '--session', SESSION], { encoding: 'utf8', env });
-  const quest = /(q-\S+)/.exec(start.stdout)[1];
-  return { dir, config, env, quest, ledger: join(dir, '.git', 'xp', 'receipts.jsonl') };
+  return { dir, config, env: { ...process.env, CLAUDE_CONFIG_DIR: config }, ledger: join(dir, '.git', 'xp', 'receipts.jsonl') };
+}
+
+/** A quest in play: a repo on its work branch, its ledger, and this session's note naming it. */
+function inPlay(extra = []) {
+  const r = questRepo();
+  const start = spawnSync(process.execPath, [QUEST, 'start', '--root', r.dir, '--issue', '7', ...extra, '--session', SESSION], { encoding: 'utf8', env: r.env });
+  return { ...r, quest: /(q-\S+)/.exec(start.stdout)[1] };
 }
 
 describe('the game hook logs the stages of a quest in play', () => {
@@ -382,13 +388,164 @@ describe('the game hook answers /xp:stats itself (D44)', () => {
   });
 });
 
+describe("under Claude Code's sandbox the hook writes the notes the shell can't (D53)", () => {
+  const TITLE = 'Clear every ticked to-do at once';
+  const VIEW = (head) => ({ number: 31, url: 'https://github.com/demo/todo/pull/31', title: TITLE, isDraft: true, state: 'OPEN', headRefName: 'feat/7-clear', headRefOid: head, baseRefName: 'main', closingIssuesReferences: [{ number: 7 }], body: 'Closes #7' });
+
+  /**
+   * Runs `run` as the sandbox runs the shell: the notes' folders in your configuration folder can't be
+   * written, nor read here, which is stricter than the sandbox. What the hook wrote there before is put back
+   * afterwards, where the hooks, which run outside the sandbox, find it.
+   */
+  function sandboxed(config, run) {
+    const kinds = ['sessions', 'pending'].map((kind) => join(config, 'xp', kind));
+    mkdirSync(join(config, 'xp'), { recursive: true });
+    const kept = kinds.filter((dir) => existsSync(dir));
+    for (const dir of kept) renameSync(dir, `${dir}.outside`);
+    for (const dir of kinds) writeFileSync(dir, 'a file where the folder is, so the shell writes nothing there\n');
+    try {
+      return run();
+    } finally {
+      for (const dir of kinds) rmSync(dir, { force: true });
+      for (const dir of kept) renameSync(`${dir}.outside`, dir);
+    }
+  }
+
+  /** quest.mjs, run in the sandbox as the skill runs it, and the PostToolUse event for that Bash call. */
+  function inSandbox(q, args, input, command) {
+    const r = sandboxed(q.config, () => spawnSync(process.execPath, [QUEST, ...args], { input, encoding: 'utf8', env: q.env }));
+    const done = ev('PostToolUse', { cwd: q.dir, tool_name: 'Bash', tool_input: { command }, tool_response: { stdout: `${r.stdout}QUEST EXIT: ${r.status}\n`, stderr: r.stderr, interrupted: false } });
+    return { ...r, done };
+  }
+  /** A skill's own command for quest.mjs, the bash block in its SKILL.md, with its placeholders filled in as the model fills them. */
+  function skillCommand(skill, marker, fill) {
+    const text = readFileSync(join(PLUGIN, 'skills', skill, 'SKILL.md'), 'utf8').replace(/\r\n/g, '\n');
+    const block = [...text.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1]).find((b) => b.includes(marker));
+    assert.ok(block, `${skill}'s SKILL.md has no bash block that runs ${marker}`);
+    const filled = Object.entries(fill).reduce((s, [from, to]) => s.replaceAll(from, to), block).trimEnd();
+    assert.doesNotMatch(filled, /<[^<>\n]*>(?!&)/, `a placeholder of ${skill}'s block was left unfilled: ${filled}`);
+    return filled;
+  }
+  const startCommand = (dir, extra = '') =>
+    skillCommand('quest', 'quest.mjs" start', { '<KIT>': PLUGIN, '<ROOT>': dir, '--issue <n>': `--issue 7${extra}`, '${CLAUDE_SESSION_ID}': SESSION, "<the issue's title, on one line>": TITLE });
+  const verdictCommand = (dir, said) =>
+    skillCommand('challenge', 'quest.mjs" verdict', {
+      '<the KIT step 1 printed>': PLUGIN,
+      '<the ROOT step 1 printed>': dir,
+      '<n>': '7',
+      '${CLAUDE_SESSION_ID}': SESSION,
+      '<worth doing | wrong | already done | bad assumption | too big>': said,
+      '<why, on one line>': 'the footer already shows it',
+    });
+
+  /** A quest started in the sandbox: quest.mjs goes on recorded, and nothing is in your configuration folder yet. */
+  function started(klass = null) {
+    const q = questRepo();
+    const s = inSandbox(q, ['start', '--root', q.dir, '--issue', '7', ...(klass ? ['--class', klass] : []), '--session', SESSION], `${TITLE}\n`, startCommand(q.dir, klass ? ` --class ${klass}` : ''));
+    return { ...q, start: s, quest: /QUEST: #7 · started · (q-\S+)/.exec(s.stdout)?.[1] };
+  }
+  const note = (q) => readJson(join(q.config, 'xp', 'sessions', `${SESSION}.json`));
+  const noteOrNull = (q) => (existsSync(join(q.config, 'xp', 'sessions', `${SESSION}.json`)) ? note(q) : null);
+
+  it('the script goes on recorded, and the hook writes the session\'s note from the ledger it wrote', () => {
+    const q = started();
+    assert.equal(q.start.status, 0, `the start goes on recorded: ${q.start.stdout}${q.start.stderr}`);
+    assert.match(q.start.stdout, /^QUEST: #7 · started · q-\S+\nWAITS: push\nQUEST #7 · Clear every ticked to-do at once · 🏹 ranger\n$/);
+    assert.equal(noteOrNull(q), null, 'the shell wrote no note');
+    const r = hook(q.start.done, { config: q.config });
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(r.stdout, '', 'PostToolUse answers nothing');
+    const n = note(q);
+    const common = git(q.dir, 'rev-parse', '--path-format=absolute', '--git-common-dir');
+    assert.deepEqual(
+      [n.session, n.quest, n.issue, n.repo, n.ledger, n.common, n.class, n.from, n.icon, n.plain, n.title],
+      [SESSION, q.quest, 7, 'github:demo/todo', join(common, 'xp', 'receipts.jsonl'), common, 'ranger', 'default', '🏹', 'waits only at the push · 1 review round', TITLE],
+    );
+  });
+
+  it('then each stage leaves its receipt, and the status line shows the quest', async () => {
+    const q = started();
+    hook(q.start.done, { config: q.config });
+    hook(ev('PreToolUse', { cwd: q.dir, tool_name: 'Skill', tool_input: { skill: 'xp:plan', args: '7' } }), { config: q.config });
+    assert.deepEqual(read(q.ledger).filter((r) => r.kind === 'skill').map((r) => [r.skill, r.quest]), [['xp:plan', q.quest]]);
+    const { statusLine } = await import('../plugins/xp/scripts/statusline.mjs');
+    assert.equal(statusLine({ session_id: SESSION }, { config: q.config }), '🏹 ranger · Lv 1 · #7 Clear every ticked… · ▰▰▱▱▱▱▱▱▱ plan · 0 XP');
+  });
+
+  it("its card ticks every stage it ran, and names the class it played", () => {
+    const q = started('knight');
+    hook(q.start.done, { config: q.config });
+    const stage = (skill) => hook(ev('PreToolUse', { cwd: q.dir, tool_name: 'Skill', tool_input: { skill, args: '7' } }), { config: q.config });
+    stage('xp:challenge');
+    const v = inSandbox(q, ['verdict', '--root', q.dir, '--issue', '7', '--session', SESSION, '--verdict', 'worth doing'], 'small and clear\n', verdictCommand(q.dir, 'worth doing'));
+    assert.equal(v.status, 0, v.stderr);
+    hook(v.done, { config: q.config });
+    stage('xp:plan');
+    stage('xp:build');
+    git(q.dir, 'switch', '-q', '-c', 'feat/7-clear');
+    writeFileSync(join(q.dir, 'todo.js'), 'module.exports = { clearDone: (t) => t.filter((x) => !x.done) };\n');
+    commitAll(q.dir, 'Clear every ticked to-do at once (#7)');
+    const g = sandboxed(q.config, () => spawnSync(process.execPath, [join(PLUGIN, 'scripts', 'gate.mjs'), '--root', q.dir, '--session', SESSION], { encoding: 'utf8', env: q.env }));
+    assert.equal(g.status, 0, g.stdout + g.stderr);
+    for (const skill of ['xp:docs', 'xp:sync', 'xp:review']) stage(skill);
+    sandboxed(q.config, () => spawnSync(process.execPath, [QUEST, 'stop', '--root', q.dir, '--session', SESSION, '--stop', 'converged'], { input: 'nothing that blocks merge', encoding: 'utf8', env: q.env }));
+    hook(ev('PostToolUse', { cwd: q.dir, tool_name: 'Bash', tool_input: { command: 'gh pr create --draft --base main --head feat/7-clear --title "Clear every ticked to-do at once" --body-file body.md' }, tool_response: { stdout: 'https://github.com/demo/todo/pull/31\n' } }), { config: q.config });
+    const stop = hook(ev('Stop', { cwd: q.dir }), { config: q.config, gh: [{ match: '^pr view 31 ', stdout: JSON.stringify(VIEW(git(q.dir, 'rev-parse', 'HEAD'))) }] });
+    const card = output(stop).systemMessage;
+    assert.match(card, /^🏁 LEVEL COMPLETE · knight · /m);
+    assert.match(card, /^✓ pick ✓ challenge ✓ plan ✓ build ✓ gate$/m);
+    assert.match(card, /^✓ docs ✓ sync ✓ review ✓ turn-in$/m);
+  });
+
+  it('agree pays after a refusal, though the verdict was recorded in the sandbox', () => {
+    const q = started();
+    hook(q.start.done, { config: q.config });
+    const v = inSandbox(q, ['verdict', '--root', q.dir, '--issue', '7', '--session', SESSION, '--verdict', 'already done'], 'the footer already shows it\n', verdictCommand(q.dir, 'already done'));
+    assert.equal(v.status, 0, `the verdict goes on recorded: ${v.stderr}`);
+    assert.equal(v.stdout, 'VERDICT: already done · the footer already shows it\n');
+    assert.equal(existsSync(join(q.config, 'xp', 'pending', `${SESSION}-refusal.json`)), false, 'the shell wrote no note');
+    hook(v.done, { config: q.config });
+    const pending = readJson(join(q.config, 'xp', 'pending', `${SESSION}-refusal.json`));
+    assert.deepEqual([pending.kind, pending.quest, pending.issue, pending.verdict, pending.class], ['refusal', q.quest, 7, 'already done', 'ranger']);
+    const r = hook(ev('UserPromptSubmit', { prompt: 'agree' }), { config: q.config });
+    assert.match(output(r).reason, /^🏁 LEVEL COMPLETE[\s\S]*❎ already done · you agreed[\s\S]*wise refusal 50/);
+  });
+
+  it("writes nothing the ledger doesn't bear out: another session, a quest it never started, a verdict it never recorded", () => {
+    const q = started();
+    hook({ ...q.start.done, session_id: '9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b' }, { config: q.config });
+    assert.equal(existsSync(join(q.config, 'xp', 'sessions')), false, 'a start this session never made');
+    const forged = { ...q.start.done, tool_response: { stdout: 'QUEST: #7 · started · q-20261124-100000-beef\n' } };
+    hook(forged, { config: q.config });
+    assert.equal(existsSync(join(q.config, 'xp', 'sessions')), false, 'a quest the ledger never started');
+    hook(q.start.done, { config: q.config });
+    const said = { ...q.start.done, tool_input: { command: verdictCommand(q.dir, 'already done') }, tool_response: { stdout: 'VERDICT: already done · the footer already shows it\nQUEST EXIT: 0\n' } };
+    hook(said, { config: q.config });
+    assert.equal(existsSync(join(q.config, 'xp', 'pending')), false, 'a verdict the ledger never recorded');
+    for (const command of [`echo "node quest.mjs start --root ${q.dir}"`, `node "${PLUGIN}/scripts/quest.mjs" status --root "${q.dir}" --issue 7`]) {
+      hook({ ...q.start.done, tool_input: { command }, tool_response: { stdout: 'VERDICT: already done · x\n' } }, { config: q.config });
+    }
+    assert.equal(existsSync(join(q.config, 'xp', 'pending')), false, 'neither a mention nor another command of the script');
+  });
+
+  it('leaves alone a note the script wrote itself, outside the sandbox', () => {
+    const q = questRepo();
+    const s = spawnSync(process.execPath, [QUEST, 'start', '--root', q.dir, '--issue', '7', '--session', SESSION], { input: `${TITLE}\n`, encoding: 'utf8', env: q.env });
+    assert.equal(s.status, 0, s.stderr);
+    const file = join(q.config, 'xp', 'sessions', `${SESSION}.json`);
+    const written = readFileSync(file, 'utf8');
+    hook(ev('PostToolUse', { cwd: q.dir, tool_name: 'Bash', tool_input: { command: startCommand(q.dir) }, tool_response: { stdout: `${s.stdout}QUEST EXIT: 0\n` } }), { config: q.config });
+    assert.equal(readFileSync(file, 'utf8'), written);
+  });
+});
+
 describe('hooks.json registers the game hook', () => {
   const config = readJson(join(PLUGIN, 'hooks', 'hooks.json')).hooks;
   const mine = (event) => (config[event] ?? []).filter((e) => e.hooks.some((h) => h.args?.some((a) => a.split('/').slice(-2).join('/') === 'hooks/game.mjs')));
 
   it('on its six events, in exec form, failing open', () => {
     assert.deepEqual(mine('PreToolUse').map((e) => e.matcher), ['Skill']);
-    assert.deepEqual(mine('PostToolUse').map((e) => e.matcher), ['Bash', 'PowerShell']);
+    assert.deepEqual(mine('PostToolUse').map((e) => e.matcher), ['Bash', 'PowerShell', 'Bash']);
     for (const event of ['SessionStart', 'UserPromptExpansion', 'Stop', 'UserPromptSubmit']) assert.equal(mine(event).length, 1, event);
     for (const event of ['SessionStart', 'PreToolUse', 'UserPromptExpansion', 'PostToolUse', 'Stop', 'UserPromptSubmit']) {
       for (const entry of mine(event)) {
@@ -402,5 +559,6 @@ describe('hooks.json registers the game hook', () => {
     }
     assert.equal(mine('PostToolUse')[0].hooks[0].if, 'Bash(gh pr create *)', 'a pre-filter only: the hook reads the command again');
     assert.equal(mine('PostToolUse')[1].hooks[0].if, 'PowerShell(gh pr create *)', 'the same for PowerShell, which the Bash entry never sees');
+    assert.equal(mine('PostToolUse')[2].hooks[0].if, 'Bash(*quest.mjs *)', 'quest.mjs through Bash, whose notes the sandbox keeps from your configuration folder (D53)');
   });
 });

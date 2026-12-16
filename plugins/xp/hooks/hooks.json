@@ -97,6 +97,18 @@
             "if": "PowerShell(gh pr create *)"
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/hooks/game.mjs"],
+            "timeout": 30,
+            "if": "Bash(*quest.mjs *)"
+          }
+        ]
       }
     ],
     "Stop": [

@@ -697,6 +697,28 @@ why worktrees are the default, so it waits for your OK, or for the preference th
 quest. The tutorial's practice copy needs no worktree, since it holds nothing else, but it follows your
 preference like any repo, so the flow you learn there is the one your own repos run.
 
+## D53 · Under Claude Code's sandbox, the game's hook writes the quest's notes
+
+*2026-12-16 · Claude's call, approved by the author with Wave 6 · refines D39*
+
+`quest.mjs` keeps two notes in your Claude configuration folder for the hooks and the status line: which
+quest a session plays, and that its next prompt answers a refusing verdict. Inside Claude Code's sandbox
+the shell can write the ledger, in the clone's git folder, but not that folder. There the script goes on
+recorded, and once its command is done the game's hook, which runs outside the sandbox, writes the notes
+itself (PostToolUse on `Bash`, filtered by `Bash(*quest.mjs *)`). It builds them from the ledger the script
+just wrote, your preferences and the command itself, whose here-document carries the issue's title, and
+asks git where that ledger is. The quest `start` printed must be open there with this session in it, and a
+refusing verdict must be the last one this session recorded. A note the script wrote is left alone.
+
+**Why:** without the notes, a sandboxed quest was scored by its branch once its pull request opened, but its
+card left plan, build, docs, sync and review unticked, the status line never showed it, and `agree` after
+a refusal paid nothing (#131). The issue sketched two ways. Notes kept beside the ledger, found from the
+session's folder, would have added a search to the idle path of every hook and of the status line, and
+missed a session started outside the repo. The hook already records what only the harness sees (D39), and
+it already reads a command's output, as it reads `gh pr create`'s. It rebuilds the notes rather than
+copying a file the shell wrote, because a note names the ledger every later hook appends to: a hook outside
+the sandbox writes nowhere a file from inside it points.
+
 ## Also settled with Level 1's plan
 
 *2026-11-13 · the author*

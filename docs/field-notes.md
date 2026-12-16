@@ -298,6 +298,17 @@ Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones
   plan, build, docs, sync and review unticked though they ran; the status line has no quest to show; and the
   note a refusal's `agree` needs, which `quest.mjs verdict` writes there too, is never written (2026-12-16,
   2.1.332, WSL, a profile of its own in `CLAUDE_CONFIG_DIR`, which the sandbox kept from the shell as well).
+  So the game's hook, outside the sandbox, now writes both notes from the ledger once the script's command
+  is done (D53).
+- **With the hook writing the notes, a quest under the sandbox is whole.** In three quests on the eval's
+  scaffold, each in a scratch repo with the sandbox on, `quest.mjs start` went on recorded and the hook wrote
+  the session's note from the ledger. Every stage left its receipt, `code-review` and `simplify` among them,
+  and the gate's carried the quest's id: the shell can read the folder it can't write. The status line
+  showed `🏹 ranger · Lv 1 · #7 Clear every ticked… · ▰▰▰▰▰▰▰▰▱ turn-in · 0 XP`. Once the branch was pushed
+  by hand and the draft opened, the card ticked all nine stages and unlocked Clean Sweep, which counts the
+  review's `/code-review` calls. A quest the challenge turned down asked for `agree`, and `agree` came back
+  as the blocked prompt's card, +50 and Wise Refusal, with no model turn (2026-12-16, 2.1.332, Sonnet 5.5,
+  WSL, xp from the working tree, a stand-in `gh`).
 - **A headless run reaches no new host.** `curl` to `api.github.com` and `git ls-remote` to `github.com` both
   failed with *CONNECT tunnel failed, response 403*; the sandbox lets a host through once the person allows
   it, which only an interactive session can ask. Listed in `sandbox.network.allowedDomains` (`github.com`,
@@ -525,6 +536,14 @@ the clean profile with `claude -p` on Claude Code 2.1.328 on Windows, unless a n
   `"[$CLAUDE_PLUGIN_DATA]"`, which run no `gh` at all: as the hooks reference says, a command the filter
   can't split runs the hook anyway. So the filter only spares the hook most starts; the hook reads the
   command itself, as the guards do.
+- **A hook's `if` takes a wildcard at its start.** A PostToolUse entry filtered with
+  `"if": "Bash(*quest.mjs *)"` fired on the quest skill's `quest.mjs start` and the challenge's `verdict`,
+  each written as its SKILL.md writes it (two variables set first, `"$KIT/scripts/quest.mjs"`, a
+  here-document, the verdict on a second line), and on `cd "<folder>" && node kit/scripts/quest.mjs start …`.
+  It stayed quiet on `echo control` and on `grep -c QUEST kit/scripts/quest.mjs`, which names the file with
+  nothing after it; without the space, `Bash(*quest.mjs*)` fired on that `grep` too, and the control entry,
+  `Bash(gh pr create *)`, on none of them (2026-12-16, 2.1.332, Windows, a scratch plugin in the clean
+  profile, Haiku 5.5).
 - **`${CLAUDE_SESSION_ID}` in a skill's text is the session's id** under `--plugin-dir`, from an installed
   copy and in an eval case (2.1.312, below), the same id the hooks and the run's first event report.
   `--continue` and `--resume` kept it.
