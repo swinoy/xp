@@ -4,6 +4,13 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.31
+
+- **`menu-list` takes the flag's meaning in more words.** Its grader wanted a "not", and failed a right
+  answer: *Who can start a skill is a separate question from whether it changes anything.* It now also
+  takes *separate*, *independent*, *unrelated* or *different*, in either order, and still fails a reply
+  that ties who starts a skill to what it changes.
+
 ## 0.1.30
 
 - **Setup's status line offer says how to undo it,** as the README does: delete `statusLine` from
