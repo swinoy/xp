@@ -42,6 +42,25 @@ note before relying on it after an update, and date the new measurement.
   recorded). On 2.1.332 the bare name worked: with one marketplace added, `claude plugin update xp` answered
   as `claude plugin update xp@swinoy` did (2026-12-15, in a fresh profile). The README keeps the qualified
   name, which works either way.
+- **An update says to restart, and leaves the old version for two weeks.** Across the bump from 0.1.21 to
+  0.1.26, `claude plugin update xp@swinoy` printed *Plugin "xp" updated from 0.1.21 to 0.1.26 for scope
+  user. Restart to apply changes.* and the old version's folder got an `.orphaned_at` marker, which Claude
+  Code's docs say a background sweep acts on 14 days later. In a session, `/plugin marketplace update swinoy`
+  printed *Updated 1 marketplace* and ran `/reload-plugins` itself; under `claude -p`, `/plugin` *isn't
+  available in this environment* (2026-12-16, 2.1.332, fresh profiles).
+- **Auto-update waits for a session's first message.** With `autoUpdate: true` on the marketplace's
+  `extraKnownMarketplaces` entry and `FORCE_AUTOUPDATE_PLUGINS=1` beside `DISABLE_AUTOUPDATER=1`, three
+  `claude -p` starts and two terminal sessions left at the prompt changed nothing, though the first of those
+  copied `autoUpdate` into `known_marketplaces.json`. A terminal session given one message refreshed the
+  marketplace and installed 0.1.26 about seven minutes later, then showed *Plugin updated: xp · Run
+  /reload-plugins to apply*. Claude Code's docs give the delay as random, up to ten minutes (same day).
+- **The status line survives an update and outlives an uninstall.** The SessionStart hook copies
+  `statusline.mjs` and `titles.json` only when they changed, and they hadn't from 0.1.21 to 0.1.26, so the
+  data folder's copy was left as it was and the line rendered the same before and after. `claude plugin
+  uninstall xp@swinoy` at user scope deleted the data folder but left `statusLine` in the settings and `xp/`
+  in the configuration folder. In the next session the line was blank, and the debug log showed the
+  command failing with *Cannot find module* and *completed with status 1*. So the README's Uninstall says to
+  remove it (same day).
 
 The whole loop for an installed plugin, then: edit, bump `version`, validate both manifests,
 `claude plugin update <plugin>@<marketplace>`, restart Claude Code.

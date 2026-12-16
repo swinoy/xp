@@ -68,6 +68,11 @@ claude plugin uninstall xp@swinoy
 
 Add `--scope local` or `--scope project` for an install at that scope.
 
+If setup set your status line, remove `statusLine` from `settings.json` in your Claude configuration folder
+too. It runs a copy in xp's data folder, which uninstalling deletes: left in place, Claude Code still runs
+it, it fails, and the line goes blank. Your preferences and your save file stay in `xp/` in that folder;
+delete `xp/` to clear them.
+
 ## Where you stand
 
 Setup offers a status line: your open quest and its stage, under the input box in a terminal. The desktop
