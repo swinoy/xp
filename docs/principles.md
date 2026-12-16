@@ -67,9 +67,9 @@ flavour reaches the first list: those rules are what make the fun safe to hand t
    sandbox later becomes the public demo repo.
 7. **xp builds xp.** Once `quest` works, every change to the repo is a quest, so the repo becomes its own
    demo and its own hardest test.
-8. **Private until ready.** Going public publishes the whole history and every issue and pull request at
-   once, so all three stay clean from the first commit: the scrub runs from day one, and issue and pull
-   request texts follow the same rule (D14).
+8. **Written to be public.** The repo went public at Level 2's end with its whole history and every
+   issue and pull request at once, so all three were kept clean from the first commit, and still are: the
+   scrub runs on every change, and issue and pull request texts follow the same rule (D14, D48).
 9. **Spec first.** The repo's docs are the spec (D17). Each level begins in plan mode, turning that level
    into concrete steps for the author's OK (D18), and every change after that begins as an issue with
    acceptance criteria.

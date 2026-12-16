@@ -6,8 +6,8 @@ change that makes them false fixes them in the same pull request. Read
 [docs/principles.md](docs/principles.md) before changing behaviour, and
 [docs/decisions.md](docs/decisions.md) before reopening a settled question.
 
-**The repo is private until Level 2, then public with its whole history, issues and pull requests**
-(D14). Everything below is written so that day costs nothing.
+**The repo is public, with its whole history, issues and pull requests** (D14): it went public at the
+end of Level 2, so whatever lands here is published at once. Everything below keeps it clean.
 
 ## Names: the author and the public sources, no one else
 

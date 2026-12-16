@@ -322,7 +322,7 @@ that can't be undone behind it; anything less asks or passes (D50).
 
 ## The repo
 
-A fresh repo with no imported history, private until Level 2 (D14), and its own marketplace. Parts that
+A fresh repo with no imported history, made public at the end of Level 2 (D14), and its own marketplace. Parts that
 exist are marked ✓.
 
 ```text
@@ -343,7 +343,7 @@ xp/
 ├── docs/                            ✓ product, architecture, principles, decisions, field notes
 ├── scripts/                         ✓ drift.mjs: the weekly drift check (D24); public-check.mjs, before the flip (D48), and public-check-accepted.txt, the commits it accepts (D54)
 ├── .github/workflows/               ✓ ci.yml drift.yml
-└── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md ✓  CONTRIBUTING.md
+└── README.md ✓  CLAUDE.md ✓  LICENSE ✓  CHANGELOG.md ✓  CONTRIBUTING.md ✓  SECURITY.md ✓
 ```
 
 ### The manifests and the ship list

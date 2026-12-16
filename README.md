@@ -1,9 +1,10 @@
 # xp
 
-**Private, under construction: Level 1 cleared on 2026-11-19, and Level 2 is under way.** Eighteen skills
+**Built, and nearly at 1.0.** Level 1 cleared on 2026-11-19, and Level 2 is built: the game, setup,
+installing and the tutorial, with the repo public. It clears, and xp becomes 1.0.0, with a first quest
+recorded for this page and a stranger who installs xp and finishes the tutorial unaided. Eighteen skills
 ship under [Skills](#skills): Level 1's fourteen, and Level 2's `setup`, `stats`, `side-quest` and
-`tutorial`, on top of the facts reader, the guards and the game. `/xp:quest` has taken a sandbox issue to
-a draft pull request.
+`tutorial`, on top of the facts reader, the guards and the game.
 
 xp is a Claude Code plugin that turns a GitHub issue into a draft pull request, played as a game. One
 quest is one issue. A run challenges the issue, plans it, builds it test-first, runs the project's own
@@ -29,7 +30,8 @@ mentions XP, and the guard keeps the score's own files closed to it, so nothing 
 
 ## Install
 
-From a terminal:
+From a terminal: these lines, like every command line in this README, are the same in bash, zsh,
+PowerShell and cmd.
 
 ```bash
 claude plugin marketplace add swinoy/xp
@@ -113,7 +115,7 @@ private repository on GitHub Free or Pro gets neither, so keep secrets out of it
 |---|---|---|
 | 0 · Character creation | Both manifests, the MIT licence, CI, the contract in `CLAUDE.md`, the spec in `docs/` | cleared |
 | 1 · The forge | Fourteen skills ported in plain words, the facts reader, the guards | cleared |
-| 2 · First dungeon | The game, setup, installing, the tutorial; then the repo goes public | under way |
+| 2 · First dungeon | The game, setup, installing, the tutorial, and the repo public | built; clears with a stranger's first run |
 
 ## Skills
 
@@ -164,7 +166,7 @@ node --test
 Build xp in a session that doesn't load this checkout's copy of it: loaded from here, its guard closes
 the game's files and asks before every edit to the plugin. Evals run in WSL, and sandbox runs in a Claude
 Code profile where only xp is loaded. [`CLAUDE.md`](CLAUDE.md) has the commands for each, and is the
-contract for changing anything here.
+contract for changing anything here. [`CONTRIBUTING.md`](CONTRIBUTING.md) says what a pull request needs.
 
 ## Credits
 

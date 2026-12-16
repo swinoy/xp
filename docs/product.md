@@ -5,9 +5,9 @@ disagree, one of them is wrong, and the change that finds out fixes it (D17). De
 to D54 and logged in [decisions.md](decisions.md); the rules that never bend are in
 [principles.md](principles.md), and how it's put together is in [architecture.md](architecture.md).
 
-**Status: Level 2, under way since 2026-11-23.** Level 0 built the empty plugin and its checks; Level 1
+**Status: Level 2 is built, and the repo is public.** Level 0 built the empty plugin and its checks; Level 1
 ported the fourteen skills, and `quest` took a sandbox issue to a draft pull request in plain words,
-clearing on 2026-11-19. [How it gets built](#how-it-gets-built) says what arrives when.
+clearing on 2026-11-19. Level 2 clears with its last condition, a stranger's first run. [How it gets built](#how-it-gets-built) says what arrives when.
 
 ## In one line
 
@@ -383,8 +383,8 @@ its evidence, so an achievement added later can read old quests (D41).
 ## How it gets built
 
 Engine before skin (D15): first every skill, working in plain words; then the game, setup and
-installing; then the public. Each level is a milestone, and the repo stays private until Level 2 is
-built (D14). Clearing Level 1 made xp 0.1.0, and clearing Level 2 makes it 1.0.0, the release with the
+installing; then the public. Each level is a milestone, and the repo went public once Level 2 was built
+(D14). Clearing Level 1 made xp 0.1.0, and clearing Level 2 makes it 1.0.0, the release with the
 game (D38).
 
 | Level | Delivers | Clear condition |

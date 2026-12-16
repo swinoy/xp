@@ -300,7 +300,7 @@ Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones
   fingerprint passed `--ignore-errors`. xp stages by path, so they never reach a commit. A model that listed
   the folder took them for the person's own dotfiles: the tutorial, run under the sandbox in a copy of the
   demo repo, called `.bashrc`, `.zshrc` and `.gitconfig` there *unusual for a practice repo* and held back
-  (2026-12-16, Sonnet 5.5).
+  (2026-12-16, Sonnet 5.5). So the tutorial now says they are the sandbox's own.
 - **Your Claude configuration folder can't be written from inside.** `quest.mjs start` recorded the quest in
   the ledger, but its note for the hooks failed with *ENOENT* and it exited 4, *what follows goes
   unrecorded*, as it is built to. The game still scored the quest: in the tutorial's sandboxed run, the hook,

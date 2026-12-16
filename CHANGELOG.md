@@ -4,6 +4,13 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.35
+
+- **The tutorial carries on past the sandbox's stand-in files.** Claude Code's sandbox puts files such as
+  `.bashrc` and `.gitconfig` in the folder while a session runs, and the tutorial, run under it in the
+  practice copy, took them for the copy's own, called them unusual and held back. It now says they are the
+  sandbox's, and goes on.
+
 ## 0.1.34
 
 - **A quest's worktree goes where the repo keeps them.** `build` makes it with a block in which the shell

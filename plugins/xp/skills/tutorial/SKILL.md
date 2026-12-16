@@ -31,6 +31,10 @@ else OUT="$(node "$KIT/scripts/tutorial.mjs" --root "$HERE" 2>&1)"; echo "TUTORI
 - **`TUTORIAL EXIT: 0`**: JSON. `stage` names the step below; follow that one step, then stop.
 - **Any other exit**: quote it and stop.
 
+Under Claude Code's sandbox, files such as `.bashrc`, `.gitconfig` or `.mcp.json` may stand in this folder,
+untracked: the sandbox puts them there and takes them away when the session ends. They are neither the
+user's nor the copy's, so they change nothing here: never hold back over them.
+
 ## 2 · The copy (`make-copy`, `open-copy`)
 
 1. **The folder.** Where `here.top` isn't `none`, this folder is inside a repo that isn't a copy, such as
