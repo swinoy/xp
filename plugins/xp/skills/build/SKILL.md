@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build one GitHub issue's change on a branch of its own. Fetches the base and branches off it, in a worktree beside your checkout unless your preferences turn worktrees off, then builds through xp:test-first, or xp:diagnose for a bug, so every test is seen failing first and every run is recorded by the proof script. Stops at a built tree, with no gate and no commit. Use when asked to build or implement an issue that has a contract; xp:quest calls it after xp:plan.
+description: Build one GitHub issue's change on a branch of its own. Fetches the base and branches off it, in a worktree of its own (in .worktrees/ where the repo ignores that folder, else beside your checkout) unless your preferences turn worktrees off, then builds through xp:test-first, or xp:diagnose for a bug, so every test is seen failing first and every run is recorded by the proof script. Stops at a built tree, with no gate and no commit. Use when asked to build or implement an issue that has a contract; xp:quest calls it after xp:plan.
 argument-hint: "<issue number>"
 ---
 
@@ -63,11 +63,16 @@ stops the stage: quote it, because every branch is cut from the remote base. Nam
 checkout: a switch moves this checkout off whatever branch it is on, silently when the tree is clean, under
 anyone else working in it.
 
-- **Where it goes:** the folder this repo's `.gitignore` already keeps for worktrees, such as `.worktrees/`
-  or `.claude/worktrees/`; failing that, beside the repo, as `../<repo>-<n>`. A path git tracks would show
-  as untracked in this checkout for the whole run.
-- `git worktree add --no-track -b <branch> "<path>" origin/<base_branch>`, then print `WORKTREE: <path>` on
-  a line of its own, the path as `git worktree list` prints it.
+- 🔴 **Make it with this block, as it stands: the shell picks the path from git's answer, never you.**
+  Where the repo ignores `.worktrees/`, it goes there; only where it doesn't, beside the repo:
+
+  ```bash
+  WT=".worktrees/<n>"; git check-ignore -q "$WT" || WT="../<repo>-<n>"
+  git worktree add --no-track -b <branch> "$WT" origin/<base_branch> && echo "WORKTREE: $(git -C "$WT" rev-parse --show-toplevel)"
+  ```
+
+  Inside beats beside: outside the repo, Claude Code puts the shell back in this checkout after every call,
+  and the review's agents start there, not in the work. A path git tracks would show as untracked here.
 - 🔴 **Claude Code's sandbox keeps git's worktrees folder read-only** (D52), so there `git worktree add`
   fails (`Read-only file system`, or `Operation not permitted`) once it has made the branch, and so does
   every commit in a worktree the session wasn't given. Don't run it again outside the sandbox: that only

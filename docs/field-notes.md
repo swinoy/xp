@@ -255,6 +255,17 @@ The whole loop for an installed plugin, then: edit, bump `version`, validate bot
   project configuration"* from it, even with the tool allowed. Under `claude -p` that ends as a refusal;
   in a person's session it is one more stop on every quest (same run).
 - **So `build` makes its worktree with `git worktree add` and `cd`s into it** (D32).
+- **A worktree beside the repo leaves the session behind; one inside it doesn't.** Told to put the worktree
+  in the folder the repo's `.gitignore` keeps for worktrees, which listed `.worktrees/`, Sonnet 5.5 went
+  beside the repo anyway: in 3 of 3 runs of the tutorial, in a quest under the sandbox, and in 1 of 6 eval
+  runs (`cat .gitignore`, then `git worktree add … ../cwd-7`). Outside the session's folder, Claude Code put
+  the shell back in the checkout after every call, and a headless review stopped at *needs you*, since its
+  agents would start in the main checkout. Given `git check-ignore -q .worktrees/7` to run, it went inside
+  in 12 of 12 eval runs, yet a quest under the sandbox ran that check and the sibling's `git worktree add`
+  in one command, before reading the answer. With a block whose shell picks the path from git's answer, it
+  went inside in 12 of 12 eval runs and in that quest. In `.worktrees/7`, a headless quest without the
+  sandbox reviewed the worktree to *converged* with no `--add-dir` (2026-12-16, 2.1.332, Sonnet 5.5, WSL;
+  the review measured with the check, which put the worktree in the same place).
 
 Under Claude Code's sandbox, measured with `claude -p` in WSL, in scratch clones of the demo repo whose
 `.claude/settings.local.json` turned the sandbox on, Bash allowed (2026-12-16, 2.1.332, Sonnet 5.5):

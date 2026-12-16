@@ -84,7 +84,8 @@ Run the facts block from step 3 if this reply hasn't yet. Then say, in plain wor
   that fails before the fix and passes after it. The other practice issues are there for later.
 - **Where its build happens.** Where `sandbox.worktrees` is `read-only`, Claude Code's sandbox keeps git's
   worktrees read-only, so the build will stop once to ask to work in this checkout instead: OK is safe here,
-  since this copy holds nothing else. Otherwise it builds in a worktree beside this checkout.
+  since this copy holds nothing else. Otherwise it builds in a worktree of its own, in `.worktrees/`, which
+  this copy ignores.
 - **What asks first:** xp asks before every push, and before Claude edits your settings or xp's own files.
   That is on purpose.
 

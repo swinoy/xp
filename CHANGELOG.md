@@ -4,6 +4,15 @@ What changed in each version of xp, in plain words, newest first. Every change u
 the version, because an installed copy updates only when the version changes. Entries start at 0.1.7;
 before it, each version's commit message says what it brought.
 
+## 0.1.34
+
+- **A quest's worktree goes where the repo keeps them.** `build` makes it with a block in which the shell
+  asks git whether the repo ignores `.worktrees/`, and puts it there as `.worktrees/<n>`; only where git
+  says no does it go beside the repo. The build used to read `.gitignore` itself, and on Sonnet it read
+  `.worktrees/` there and still went beside the repo, where Claude Code puts the shell back in your checkout
+  after every call, so a headless review couldn't follow the work. In `.worktrees/` it can, with no
+  `--add-dir`.
+
 ## 0.1.33
 
 - **A quest under Claude Code's sandbox is whole again** (D53). The sandbox lets the shell write the

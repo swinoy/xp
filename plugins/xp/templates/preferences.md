@@ -20,7 +20,7 @@ out is its default. xp's facts reader refuses an unknown key or value by name.
 
 | Key | What to write | Default |
 |---|---|---|
-| `worktrees` | `on` to build each quest in a worktree of its own, beside your checkout; `off` to branch in your checkout | `on` |
+| `worktrees` | `on` to build each quest in a worktree of its own: in `.worktrees/` where your repo ignores that folder, else beside your checkout; `off` to branch in your checkout | `on` |
 | `background` | One line about you, such as "Rails developer", so `learn` can pitch its lessons at what you know | none: `learn` asks |
 | `class` | `knight` waits after the plan and after the gate, and reviews with two fix rounds; `ranger` waits only at the push, with one fix round; `scout` waits only at the push, with no review loop; `custom` mixes the keys below | `ranger` |
 | `flavour` | `off` for plain words: checkpoints, not save points, and what a class does instead of its name. It changes only words: every stop and setting stays the same, and nothing that leaves your machine is ever flavoured | `on` |
